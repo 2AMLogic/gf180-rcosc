@@ -28,7 +28,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-from pvt_sweep import PROCESS_CORNERS, TEMPS_C, VDDS_V  # noqa: E402
+from pvt_sweep import PDK_MODELS, TEMPS_C, VDDS_V, process_sections  # noqa: E402
 
 SRC = REPO / "sim" / "cmph-fix" / "rcosc_top_p3_cmphfix.spice"
 DUT = "rcosc_top_p3_probed.spice"
@@ -98,8 +98,8 @@ def request(proc: str, vdd: float) -> dict:
         "netlist": f"tb_{tag(proc, vdd)}.spice",
         "engine": "ngspice",
         "netlist_source": "extracted",
-        "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
-        "corners": {"process": [{"name": proc, "sections": [*PROCESS_CORNERS[proc], "cap_mim"]}],
+        "models": dict(PDK_MODELS),
+        "corners": {"process": [{"name": proc, "sections": process_sections(proc)}],
                     "temperature_c": TEMPS_C},
         "analysis": {"kind": "tran", "args": f"200p {TSTOP}"},
         "measurements": ms,

@@ -51,6 +51,7 @@ wf = _load_waveform_prepare()
 PROCESS_CORNERS = wf.PROCESS_CORNERS
 PROCESSES = wf.PROCESSES
 MODELS = wf.MODELS
+process_sections = wf.process_sections
 CAL_TARGETS = wf.CAL_TARGETS
 TRIM_BITS = wf.TRIM_BITS
 SRC = wf.SRC
@@ -217,8 +218,7 @@ def request(case: dict, cfg: dict) -> dict:
         "netlist_source": "schematic",
         "models": dict(MODELS),
         "corners": {
-            "process": [{"name": proc, "sections": [PROCESS_CORNERS[proc][0], PROCESS_CORNERS[proc][1],
-                                                    PROCESS_CORNERS[proc][2], "cap_mim"]}],
+            "process": [{"name": proc, "sections": process_sections(proc)}],
             "temperature_c": [case["temperature_c"]],
         },
         "analysis": {"kind": "tran",

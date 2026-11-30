@@ -58,7 +58,7 @@ here = Path(__file__).parent
 sys.path.insert(0, str(here.parent / "mc-groundwork"))  # also works under python -I
 from mismatch_inject import inject  # noqa: E402
 sys.path.insert(0, str(here.parent / "pvt"))
-from pvt_sweep import PROCESS_CORNERS  # noqa: E402
+from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
 
 SRC = here.parent / "recentre" / "p3" / "rcosc_top_p3.spice"  # default DUT; --dut overrides (issue #236)
 SEED = 20261008  # DR-0019: one recorded seed, appended to only, never re-drawn
@@ -71,7 +71,7 @@ TSTEP_FINE = "50p"  # the finer-timing sensitivity arm
 N_PILOT = 40  # issue #461 pilot: reduced draws per corner (production claim stays N_MAIN)
 TARGET_HZ = 48.0e6
 VCAL = 3.3
-PROC = {n: [*PROCESS_CORNERS[n], "cap_mim"] for n in ("tt", "ff", "ss")}
+PROC = {n: process_sections(n) for n in ("tt", "ff", "ss")}
 # Ratified limits (README target-specification table; DR-0003 Row 3, DR-0017).
 ROW4 = (-2.9, 2.0)
 ROW5 = (-10.8, 8.8)
@@ -329,7 +329,7 @@ def request(netlist: str, proc: str, n: int, fixed: bool = False, timeout_s: int
         "netlist": netlist,
         "engine": "ngspice",
         "netlist_source": "extracted",
-        "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
+        "models": dict(PDK_MODELS),
         "corners": {
             "process": [{"name": proc, "sections": PROC[proc]}],
             "temperature_c": [27],

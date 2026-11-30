@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
-from pvt_sweep import PROCESS_CORNERS  # noqa: E402
+from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
 import variant  # noqa: E402
 
 SRC = REPO / "sim" / "cmph-fix" / "rcosc_top_p3_cmphfix.spice"
@@ -35,8 +35,8 @@ def request(proc: str, code: int, vdd: float = 3.3) -> dict:
           {"name": "f_tb", "spice": f".meas tran f_tb WHEN v(clk)={m:.4f} RISE=25", "unit": "s"},
           {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"}]
     return {"netlist": f"tb_{proc}_c{code:02X}.spice", "engine": "ngspice", "netlist_source": "extracted",
-            "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
-            "corners": {"process": [{"name": proc, "sections": [*PROCESS_CORNERS[proc], "cap_mim"]}],
+            "models": dict(PDK_MODELS),
+            "corners": {"process": [{"name": proc, "sections": process_sections(proc)}],
                         "temperature_c": [27.0]},
             "analysis": {"kind": "tran", "args": "200p 1200n"}, "measurements": ms,
             "batch": {"capacity_wait_s": 600},

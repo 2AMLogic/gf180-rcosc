@@ -37,7 +37,7 @@ from _module_loader import load_module  # noqa: E402
 import git_provenance  # noqa: E402  shared git HEAD/dirty helper (#216)
 import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-from pvt_sweep import PROCESS_CORNERS, TEMPS_C, VDDS_V  # noqa: E402
+from pvt_sweep import PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections  # noqa: E402
 
 
 def _load_waveform_prepare():
@@ -216,8 +216,7 @@ def request(name: str, vdd: float, cfg: dict) -> dict:
         "netlist_source": "schematic",
         "models": dict(MODELS),
         "corners": {
-            "process": [{"name": n, "sections": [PROCESS_CORNERS[n][0], PROCESS_CORNERS[n][1],
-                                                 PROCESS_CORNERS[n][2], "cap_mim"]} for n in PROCESSES],
+            "process": [{"name": n, "sections": process_sections(n)} for n in PROCESSES],
             "temperature_c": list(TEMPS_C),
         },
         "analysis": {"kind": "dc", "args": f"VTIN 0 {vdd:g} {step:.6g}"},

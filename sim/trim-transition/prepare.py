@@ -42,6 +42,7 @@ PROCESS_CORNERS = wf.PROCESS_CORNERS
 VDDS_V = wf.VDDS_V
 PROCESSES = wf.PROCESSES
 MODELS = wf.MODELS
+process_sections = wf.process_sections
 TRIM_BITS = 8
 TEMP_C = 27.0
 
@@ -197,8 +198,7 @@ def request(name: str, vdd: float, tstop_ns: float, cfg: dict) -> dict:
         "netlist_source": "schematic",
         "models": dict(MODELS),
         "corners": {
-            "process": [{"name": n, "sections": [PROCESS_CORNERS[n][0], PROCESS_CORNERS[n][1],
-                                                 PROCESS_CORNERS[n][2], "cap_mim"]} for n in PROCESSES],
+            "process": [{"name": n, "sections": process_sections(n)} for n in PROCESSES],
             "temperature_c": [TEMP_C],
         },
         "analysis": {"kind": "tran", "args": f"{cfg['tstep']} {tstop_ns:g}n 0 {cfg['tmax']}"},

@@ -33,12 +33,12 @@ here = Path(__file__).parent
 sys.path.insert(0, str(here))  # also works under python -I
 from mismatch_inject import inject  # noqa: E402
 sys.path.insert(0, str(here.parent / "pvt"))
-from pvt_sweep import PROCESS_CORNERS  # noqa: E402
+from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
 SRC = here.parent.parent / "design" / "netlist" / "pvt_tb.spice"
 TARGET_HZ = 48.0e6
 VDD = 3.3
 VMID = VDD / 2
-PROC = {n: [*PROCESS_CORNERS[n], "cap_mim"] for n in ("tt", "ff", "ss")}
+PROC = {n: process_sections(n) for n in ("tt", "ff", "ss")}
 
 # --- DUT (same extraction as sim/pvt-postlayout/klt-pex/gen_requests.py) ----
 text = SRC.read_text().splitlines()
@@ -134,7 +134,7 @@ def request(netlist: str, procs: list[str], temps: list[float], mc: dict | None)
         "netlist": netlist,
         "engine": "ngspice",
         "netlist_source": "schematic",
-        "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
+        "models": dict(PDK_MODELS),
         "corners": {
             "process": [{"name": n, "sections": PROC[n]} for n in procs],
             "temperature_c": temps,

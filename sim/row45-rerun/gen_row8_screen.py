@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
-import pvt_sweep  # noqa: E402  PROCESS_CORNERS via gc
+import pvt_sweep  # noqa: E402  PDK_MODELS / process_sections
 import variant  # noqa: E402
 import gen_calib_requests as gc  # noqa: E402
 import gen_row5_iq_schematic as gi  # noqa: E402
@@ -119,8 +119,8 @@ def delay_request(temps, vdd: float) -> dict:
           {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"}]
     return {"netlist": f"tb_dly_v{int(round(vdd * 10)):02d}.spice", "engine": "ngspice",
             "netlist_source": "extracted",
-            "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
-            "corners": {"process": [{"name": "ff", "sections": [*pvt_sweep.PROCESS_CORNERS["ff"], "cap_mim"]}],
+            "models": dict(pvt_sweep.PDK_MODELS),
+            "corners": {"process": [{"name": "ff", "sections": pvt_sweep.process_sections("ff")}],
                         "temperature_c": list(temps)},
             "analysis": {"kind": "tran", "args": "200p 1200n"}, "measurements": ms,
             "batch": {"capacity_wait_s": 600},
@@ -211,7 +211,7 @@ if __name__ == "__main__":
         write(out, g.DUT, dut_text(name))
         for vdd in (3.3, 3.6):
             r = g.request(vdd)
-            r["corners"] = {"process": [{"name": "fs", "sections": [*pvt_sweep.PROCESS_CORNERS["fs"], "cap_mim"]}],
+            r["corners"] = {"process": [{"name": "fs", "sections": pvt_sweep.process_sections("fs")}],
                             "temperature_c": [-40.0]}
             r["batch"]["capacity_wait_s"] = 600
             write(out, r["netlist"], g.testbench(vdd, code))

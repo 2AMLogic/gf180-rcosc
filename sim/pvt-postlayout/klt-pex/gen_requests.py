@@ -24,12 +24,12 @@ from pathlib import Path
 
 here = Path(__file__).parent
 sys.path.insert(0, str(here.parent.parent / "pvt"))
-from pvt_sweep import PROCESS_CORNERS  # noqa: E402
+from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
 
 CODE = 0xA3
 VDDS = [3.0, 3.3, 3.6]
 TEMPS = [-40, 27, 85]
-PROC = {n: [*PROCESS_CORNERS[n], "cap_mim"] for n in ("tt", "ff", "ss")}
+PROC = {n: process_sections(n) for n in ("tt", "ff", "ss")}
 SRC = here.parent.parent.parent / "design" / "netlist" / "pvt_tb.spice"
 
 # Schematic-side DUT.  The schematic DUT is the `.subckt rcosc_top ... .ends`
@@ -74,7 +74,7 @@ for vdd in VDDS:
         "netlist": f"tb_{tag}.spice",
         "engine": "ngspice",
         "netlist_source": "schematic",
-        "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
+        "models": dict(PDK_MODELS),
         "corners": {
             "process": [{"name": n, "sections": s} for n, s in PROC.items()],
             "temperature_c": TEMPS,
