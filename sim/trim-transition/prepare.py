@@ -31,6 +31,7 @@ _SIM = Path(__file__).resolve().parent.parent
 if str(_SIM) not in sys.path:
     sys.path.insert(0, str(_SIM))
 from _module_loader import load_module  # noqa: E402
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS  # noqa: E402
 
 
@@ -193,24 +194,18 @@ def tb_text(vdd: float, skew: str, sched: dict, changes: list[dict], cfg: dict, 
 
 
 def request(name: str, vdd: float, tstop_ns: float, cfg: dict) -> dict:
-    return {
-        "netlist": name,
-        "engine": "ngspice",
-        "netlist_source": "schematic",
-        "models": dict(MODELS),
-        "corners": {
+    return build_request(
+        name, netlist_source="schematic",
+        corners={
             "process": [{"name": n, "sections": process_sections(n)} for n in PROCESSES],
             "temperature_c": [TEMP_C],
         },
-        "analysis": {"kind": "tran", "args": f"{cfg['tstep']} {tstop_ns:g}n 0 {cfg['tmax']}"},
-        "measurements": [
+        analysis={"kind": "tran", "args": f"{cfg['tstep']} {tstop_ns:g}n 0 {cfg['tmax']}"},
+        measurements=[
             {"name": "t_first_edge", "unit": "s",
              "spice": f".meas tran t_first_edge WHEN v(clk)={vdd / 2:.4f} RISE=1"},
         ],
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": 7200, "keep_artifacts": True, "waveforms": True,
-                    "save_mode": "netlist", "ngspice_init": ["set measureprec=8"]},
-    }
+        capacity_wait_s=1200, timeout_s=7200, waveforms=True)
 
 
 def generate(out: Path, cfg: dict | None = None, probe: str | None = None) -> dict:

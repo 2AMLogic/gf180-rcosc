@@ -35,8 +35,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS, probe_taps, trim_pin_sources  # noqa: E402
-from pvt_sweep import PDK_MODELS, TEMPS_C, VDDS_V, process_sections  # noqa: E402
+from pvt_sweep import TEMPS_C, VDDS_V, process_sections  # noqa: E402
 
 SRC = REPO / "sim" / "cmph-fix" / "rcosc_top_p3_cmphfix.spice"
 DUT = "rcosc_top_p3_probed.spice"
@@ -99,18 +100,12 @@ def request(proc: str, vdd: float, *, temps=None, freq_only: bool = False, netli
     ]
     if freq_only:  # an extraction whose net numbering differs cannot be probed: keep the frequency measurements only
         ms = [x for x in ms if x["name"].startswith("f")]
-    return {
-        "netlist": f"tb_{tag(proc, vdd)}.spice",
-        "engine": "ngspice",
-        "netlist_source": netlist_source,
-        "models": dict(PDK_MODELS),
-        "corners": {"process": [{"name": proc, "sections": process_sections(proc)}],
-                    "temperature_c": TEMPS_C if temps is None else temps},
-        "analysis": {"kind": "tran", "args": f"200p {TSTOP}"},
-        "measurements": ms,
-        "batch": {"capacity_wait_s": 600},
-        "options": {"timeout_s": 3600, "keep_artifacts": True, "ngspice_init": ["set measureprec=8"]},
-    }
+    return build_request(
+        f"tb_{tag(proc, vdd)}.spice", netlist_source=netlist_source,
+        corners={"process": [{"name": proc, "sections": process_sections(proc)}],
+                 "temperature_c": TEMPS_C if temps is None else temps},
+        analysis={"kind": "tran", "args": f"200p {TSTOP}"},
+        measurements=ms, capacity_wait_s=600, timeout_s=3600)
 
 
 def generate(out: Path, *, dut_text: str = None, codes: dict = None, vdds=None, temps=None, probes=None,

@@ -16,8 +16,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS  # noqa: E402
-from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
+from pvt_sweep import process_sections  # noqa: E402
 
 SRC = REPO / "sim" / "recentre" / "p3" / "rcosc_top_p3.spice"
 DUT = "rcosc_top_p3.spice"
@@ -88,21 +89,15 @@ def testbench(name, p):
 
 
 def request(name, p):
-    return {
-        "netlist": f"tb_{name}.spice",
-        "engine": "ngspice",
-        "netlist_source": "schematic" if p.get("dut") == "schem" else "extracted",
-        "models": dict(PDK_MODELS),
-        "corners": {
+    return build_request(
+        f"tb_{name}.spice", netlist_source="schematic" if p.get("dut") == "schem" else "extracted",
+        corners={
             "process": [{"name": p["process"], "sections": process_sections(p["process"])}],
             "temperature_c": [p["temp"]],
         },
-        "analysis": {"kind": "tran", "args": f"200p {p['tstop']}"},
-        "measurements": meas(p["vdd"], p.get("dut", "p3"), None if p.get("wave") else ("200n", "1200n")),
-        "options": {"timeout_s": 1800, "keep_artifacts": True,
-                    **({"waveforms": True, "save_mode": "netlist"} if p.get("wave") else {}),
-                    "ngspice_init": ["set measureprec=8"]},
-    }
+        analysis={"kind": "tran", "args": f"200p {p['tstop']}"},
+        measurements=meas(p["vdd"], p.get("dut", "p3"), None if p.get("wave") else ("200n", "1200n")),
+        capacity_wait_s=None, timeout_s=1800, waveforms=bool(p.get("wave")))
 
 
 def generate(out: Path):

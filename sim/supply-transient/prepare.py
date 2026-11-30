@@ -41,6 +41,7 @@ _SIM = Path(__file__).resolve().parent.parent
 if str(_SIM) not in sys.path:
     sys.path.insert(0, str(_SIM))
 from _module_loader import load_module  # noqa: E402
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS  # noqa: E402
 
 
@@ -214,27 +215,21 @@ def request(case: dict, cfg: dict) -> dict:
     ripple = case["kind"] == "ripple"
     tstop_ns = case["tstop_s"] * 1e9
     vmid = (case["vdd_from_v"] if case["kind"] == "step" else case["vdd_mean_v"]) / 2
-    return {
-        "netlist": f"tb_{case['tag']}.spice",
-        "engine": "ngspice",
-        "netlist_source": "schematic",
-        "models": dict(MODELS),
-        "corners": {
+    return build_request(
+        f"tb_{case['tag']}.spice", netlist_source="schematic",
+        corners={
             "process": [{"name": proc, "sections": process_sections(proc)}],
             "temperature_c": [case["temperature_c"]],
         },
-        "analysis": {"kind": "tran",
-                     "args": f"{cfg['ripple_tstep' if ripple else 'tstep']} {tstop_ns:.10g}n 0 "
-                             f"{cfg['ripple_tmax' if ripple else 'tmax']}"},
-        "measurements": [
+        analysis={"kind": "tran",
+                  "args": f"{cfg['ripple_tstep' if ripple else 'tstep']} {tstop_ns:.10g}n 0 "
+                          f"{cfg['ripple_tmax' if ripple else 'tmax']}"},
+        measurements=[
             {"name": "t_first_edge", "unit": "s",
              "spice": f".meas tran t_first_edge WHEN v(clk)={vmid:.4f} RISE=1"},
         ],
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": cfg["ripple_timeout_s" if ripple else "timeout_s"],
-                    "keep_artifacts": True, "waveforms": True, "save_mode": "netlist",
-                    "ngspice_init": ["set measureprec=8"]},
-    }
+        capacity_wait_s=1200, timeout_s=cfg["ripple_timeout_s" if ripple else "timeout_s"],
+        waveforms=True)
 
 
 def dut_vs_calibration(cal_source: dict) -> dict:

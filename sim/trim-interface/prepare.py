@@ -34,6 +34,7 @@ _SIM = Path(__file__).resolve().parent.parent
 if str(_SIM) not in sys.path:
     sys.path.insert(0, str(_SIM))
 from _module_loader import load_module  # noqa: E402
+from _request_builder import build_request  # noqa: E402
 import git_provenance  # noqa: E402  shared git HEAD/dirty helper (#216)
 import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
 from harness.bench import STAT_PARAMS  # noqa: E402
@@ -212,20 +213,14 @@ def tb_text(vdd: float, pin: int, bg: int, mfrac: float, cfg: dict) -> str:
 
 def request(name: str, vdd: float, cfg: dict) -> dict:
     step = cfg["step_frac"] * vdd
-    return {
-        "netlist": name,
-        "engine": "ngspice",
-        "netlist_source": "schematic",
-        "models": dict(MODELS),
-        "corners": {
+    return build_request(
+        name, netlist_source="schematic",
+        corners={
             "process": [{"name": n, "sections": process_sections(n)} for n in PROCESSES],
             "temperature_c": list(TEMPS_C),
         },
-        "analysis": {"kind": "dc", "args": f"VTIN 0 {vdd:g} {step:.6g}"},
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": 3600, "keep_artifacts": True, "waveforms": True,
-                    "save_mode": "netlist", "ngspice_init": ["set measureprec=8"]},
-    }
+        analysis={"kind": "dc", "args": f"VTIN 0 {vdd:g} {step:.6g}"},
+        capacity_wait_s=1200, timeout_s=3600, waveforms=True)
 
 
 def generate(out: Path, cfg: dict | None = None) -> dict:

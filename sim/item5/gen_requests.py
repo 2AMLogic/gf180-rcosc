@@ -46,9 +46,10 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS, trim_pin_sources  # noqa: E402
 from pvt_sweep import (  # noqa: E402
-    PROCESS_CORNERS, PDK_MODELS, TEMPS_C, VDDS_V, process_sections,
+    PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections,
 )
 
 # Calibration code: DR-0029 (amends DR-0023) re-centres it to 0xA4 on the comparator-H-fixed netlist;
@@ -95,28 +96,22 @@ def request(code: int, vdd: float) -> dict:
           "spice": ".meas tran iq_run_ua AVG v(iq_ua) FROM=200n TO=1200n", "unit": "uA"}
     if code == CAL_CODE:
         iq["limits"] = {"max": IQ_MAX_UA}   # row 8, ratified < 500 uA
-    return {
-        "netlist": f"tb_{tag(code, vdd)}.spice",
-        "engine": "ngspice",
-        "netlist_source": "extracted",
-        "models": dict(PDK_MODELS),
-        "corners": {
+    return build_request(
+        f"tb_{tag(code, vdd)}.spice", netlist_source="extracted",
+        corners={
             "process": [{"name": n, "sections": process_sections(n)}
                         for n in PROCESS_CORNERS],
             "temperature_c": TEMPS_C,
         },
-        "analysis": {"kind": "tran", "args": "200p 1200n"},
-        "measurements": [
+        analysis={"kind": "tran", "args": "200p 1200n"},
+        measurements=[
             {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={vmid:.4f} RISE=5", "unit": "s"},
             {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={vmid:.4f} RISE=25", "unit": "s"},
             {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(tb-ta)'", "unit": "Hz",
              "limits": {"min": OSC_PRESENT_HZ}},
             iq,
         ],
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": 3600, "keep_artifacts": True,
-                    "ngspice_init": ["set measureprec=8"]},
-    }
+        capacity_wait_s=1200, timeout_s=3600)
 
 
 def generate(out: Path) -> list[Path]:

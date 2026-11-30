@@ -239,7 +239,8 @@ def test_generate_executes_pvt_sweep_exactly_once(tmp_path, no_exec, monkeypatch
     monkeypatch.setattr(prepare, "load_module", counting)
     prov = prepare.generate(tmp_path / "bench", SCH, None, CORNER)
     assert calls == [("trim_dense_pvt_sweep", prepare.REPO / "sim" / "pvt" / "pvt_sweep.py", False)]
-    # that one execution fed every request's models and sections
+    # that one execution fed every request's sections; the models dict is the
+    # shared builder's (sim/_request_builder.py, #542), the same pvt_sweep definition
     for e in prov["requests"][::53]:
         req = json.loads((tmp_path / "bench" / e["request"]).read_text())
         assert req["models"] == prov["models"]

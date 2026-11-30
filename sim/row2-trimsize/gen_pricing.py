@@ -33,13 +33,13 @@ sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
 import evidence_common  # noqa: E402
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS, trim_pin_sources  # noqa: E402
-from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
+from pvt_sweep import process_sections  # noqa: E402
 import variant  # noqa: E402
 
 L07 = REPO / "sim" / "row45-rerun" / "results" / "20261112T200335Z-extract-l07" / "rcosc_top_p3_cmphfix.spice"
 DUT = "rcosc_top_variant.spice"
-MODELS = dict(PDK_MODELS)
 PROCS = ("tt", "ff", "ss")
 TEMPS = [-40.0, 27.0, 85.0]
 VDDS = (3.0, 3.3, 3.6)
@@ -67,11 +67,10 @@ def fosc_meas(vdd: float) -> list[dict]:
 
 
 def base_request(netlist: str, proc: str, temps: list[float], vdd: float, tstop: str) -> dict:
-    return {"netlist": netlist, "engine": "ngspice", "netlist_source": "extracted",
-            "models": dict(MODELS), "corners": {"process": sections(proc), "temperature_c": temps},
-            "analysis": {"kind": "tran", "args": f"200p {tstop}"},
-            "batch": {"capacity_wait_s": 600},
-            "options": {"timeout_s": 1800, "keep_artifacts": True, "ngspice_init": ["set measureprec=8"]}}
+    return build_request(netlist, netlist_source="extracted",
+                         corners={"process": sections(proc), "temperature_c": temps},
+                         analysis={"kind": "tran", "args": f"200p {tstop}"},
+                         capacity_wait_s=600, timeout_s=1800)
 
 
 def main() -> int:

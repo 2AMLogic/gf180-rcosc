@@ -36,6 +36,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(REPO / "sim"))
 import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS  # noqa: E402
 from pvt_sweep import (  # noqa: E402
     PROCESS_CORNERS, PDK_MODELS, REF_TEMP_C, REF_VDD_V, TEMPS_C, VDDS_V, process_sections, process_library_mapping,
@@ -202,25 +203,19 @@ def tb_text(vdd: float, code: int, cfg: dict, label: str) -> str:
 def request(name: str, vdd: float, procs, temps, cfg: dict) -> dict:
     """One `klt sim` request: len(procs) x len(temps) corners, one tran each."""
     vmid = vdd / 2
-    return {
-        "netlist": name,
-        "engine": "ngspice",
-        "netlist_source": "schematic",
-        "models": dict(MODELS),
-        "corners": {
+    return build_request(
+        name, netlist_source="schematic",
+        corners={
             "process": [{"name": n, "sections": process_sections(n)} for n in procs],
             "temperature_c": list(temps),
         },
-        "analysis": {"kind": "tran",
-                     "args": f"{cfg['tstep']} {cfg['tstop_ns']:g}n 0 {cfg['tmax']}"},
-        "measurements": [
+        analysis={"kind": "tran",
+                  "args": f"{cfg['tstep']} {cfg['tstop_ns']:g}n 0 {cfg['tmax']}"},
+        measurements=[
             {"name": "t_first_edge", "unit": "s",
              "spice": f".meas tran t_first_edge WHEN v(clk)={vmid:.4f} RISE=1"},
         ],
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": 3600, "keep_artifacts": True, "waveforms": True,
-                    "save_mode": "netlist", "ngspice_init": ["set measureprec=8"]},
-    }
+        capacity_wait_s=1200, timeout_s=3600, waveforms=True)
 
 
 def _cfg_from(cfg: dict | None) -> dict:

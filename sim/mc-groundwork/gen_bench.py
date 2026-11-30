@@ -32,10 +32,11 @@ from pathlib import Path
 here = Path(__file__).parent
 sys.path.insert(0, str(here.parent))
 sys.path.insert(0, str(here))  # also works under python -I
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS  # noqa: E402
 from mismatch_inject import inject  # noqa: E402
 sys.path.insert(0, str(here.parent / "pvt"))
-from pvt_sweep import PDK_MODELS, process_sections, schematic_dut_lines  # noqa: E402
+from pvt_sweep import process_sections, schematic_dut_lines  # noqa: E402
 SRC = here.parent.parent / "design" / "netlist" / "pvt_tb.spice"
 TARGET_HZ = 48.0e6
 VDD = 3.3
@@ -128,26 +129,20 @@ def bench(mismatch: int, dut_text: str = DUT_TEXT) -> str:
 
 
 def request(netlist: str, procs: list[str], temps: list[float], mc: dict | None) -> dict:
-    req = {
-        "netlist": netlist,
-        "engine": "ngspice",
-        "netlist_source": "schematic",
-        "models": dict(PDK_MODELS),
-        "corners": {
-            "process": [{"name": n, "sections": PROC[n]} for n in procs],
-            "temperature_c": temps,
-        },
-        "analysis": {"kind": "op", "args": ""},
-        "measurements": [
-            {"name": "code_sel", "expr": "$v_code", "unit": ""},
-            {"name": "f_sel_hz", "expr": "$v_fsel", "unit": "Hz"},
-            {"name": "f_hold_hz", "expr": "$v_fhold", "unit": "Hz"},
-            {"name": "resid_pct", "expr": "$v_res", "unit": "%"},
-            {"name": "hold_gap_hz", "expr": "$v_gap", "unit": "Hz"},
-        ],
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": 1800, "keep_artifacts": True},
-    }
+    req = build_request(netlist, netlist_source="schematic",
+                        corners={
+                            "process": [{"name": n, "sections": PROC[n]} for n in procs],
+                            "temperature_c": temps,
+                        },
+                        analysis={"kind": "op", "args": ""},
+                        measurements=[
+                            {"name": "code_sel", "expr": "$v_code", "unit": ""},
+                            {"name": "f_sel_hz", "expr": "$v_fsel", "unit": "Hz"},
+                            {"name": "f_hold_hz", "expr": "$v_fhold", "unit": "Hz"},
+                            {"name": "resid_pct", "expr": "$v_res", "unit": "%"},
+                            {"name": "hold_gap_hz", "expr": "$v_gap", "unit": "Hz"},
+                        ],
+                        capacity_wait_s=1200, timeout_s=1800, measureprec=False)
     if mc:
         req["monte_carlo"] = mc
     return req
@@ -171,16 +166,17 @@ def fixed_code_bench(dut_text: str = DUT_TEXT) -> str:
 
 
 def ref_request(codes: list[int]) -> dict:
-    r = request("tb_fixedcode.spice", ["tt"], [27], None)
-    r["corners"]["supply_v"] = {"vc": [float(c) for c in codes]}
-    r["analysis"] = {"kind": "tran", "args": "200p 1200n"}
-    r["measurements"] = [
-        {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={VMID:.4f} RISE=5", "unit": "s"},
-        {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={VMID:.4f} RISE=25", "unit": "s"},
-        {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(tb-ta)'", "unit": "Hz"},
-    ]
-    r["options"]["ngspice_init"] = ["set measureprec=8"]
-    return r
+    return build_request(
+        "tb_fixedcode.spice", netlist_source="schematic",
+        corners={"process": [{"name": "tt", "sections": PROC["tt"]}], "temperature_c": [27],
+                 "supply_v": {"vc": [float(c) for c in codes]}},
+        analysis={"kind": "tran", "args": "200p 1200n"},
+        measurements=[
+            {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={VMID:.4f} RISE=5", "unit": "s"},
+            {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={VMID:.4f} RISE=25", "unit": "s"},
+            {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(tb-ta)'", "unit": "Hz"},
+        ],
+        capacity_wait_s=1200, timeout_s=1800)
 
 
 def write_set(tag: str = "", inject_mismatch: bool = False) -> None:
