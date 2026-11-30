@@ -15,10 +15,12 @@ Inside the markers only, this guard fails on:
 - any ``_Generated:`` line (the renderer emits none);
 - any ``*(tag)*`` suffix — in the contiguous ``*(tag)*`` run at the end of
   a line — other than the renderer's own ``*(curated)*`` /
-  ``*(architect)*`` / ``*(hermit)*`` (the run is checked per suffix, so
-  ``*(curated)* *(held)*`` fails on ``*(held)*`` only). A ``*(tag)*``
-  earlier on the line is issue-title text the renderer interpolates
-  verbatim, not an annotation, so it is never flagged (issue #452);
+  ``*(architect)*`` / ``*(hermit)*`` and the hold markers it appends after
+  them, ``*(held)*`` and ``*(held: <reason>)*`` (the run is checked per
+  suffix, so ``*(curated)* *(blocked)*`` fails on ``*(blocked)*`` only). A
+  ``*(tag)*`` earlier on the line is issue-title text the renderer
+  interpolates verbatim, not an annotation, so it is never flagged (issue
+  #452);
 
 and on missing, duplicated or out-of-order markers. Text outside the
 markers is never checked.
@@ -49,11 +51,26 @@ SUFFIX_RE = re.compile(r"\*\(([^)]*)\)\*")
 # at the end of the line. A *(tag)* earlier on the line is title text
 # interpolated verbatim (issue #452), so only this run is checked.
 TRAILING_RUN_RE = re.compile(r"(?:\s*\*\([^)]*\)\*)+\s*$")
-# The only bullet suffixes render_plan_body() can emit: the imp/curated/epics
-# jq templates in .loom/roles/guide.md append exactly *(curated)*,
-# *(architect)* or *(hermit)* (as of 17ba6237, 2026-11-20; re-check those
-# templates before extending this set).
+# The only bullet suffixes render_plan_body() can emit (as of a39aa0d3b,
+# 2026-11-30, which resynced .loom/roles/guide.md; re-checked against
+# 80d65efe4 — re-check those templates before extending this set): the
+# imp/curated/epics jq templates append exactly *(curated)*, *(architect)*
+# or *(hermit)*, and held_sfx may then append a bare *(held)* to any bucket
+# bullet. Approved / Operator Attention rows carry approved_hold_suffix()
+# instead: *(held)*, or *(held: <reason>)* with the parked PR's non-empty,
+# sanitised park-record reason (issue #536).
 ALLOWED_SUFFIXES = frozenset({"curated", "architect", "hermit"})
+HELD_TAG = "held"
+HELD_REASON_PREFIX = "held: "
+
+
+def _suffix_allowed(tag: str) -> bool:
+    if tag in ALLOWED_SUFFIXES or tag == HELD_TAG:
+        return True
+    reason = ""
+    if tag.startswith(HELD_REASON_PREFIX):
+        reason = tag[len(HELD_REASON_PREFIX):]
+    return bool(reason.strip())
 
 
 def _occurrences(text: str, marker: str) -> list[int]:
@@ -99,7 +116,12 @@ def find_findings(root: Path) -> list[str]:
         )
         return findings
 
-    allowed = ", ".join(f"*({s})*" for s in sorted(ALLOWED_SUFFIXES))
+    allowed = ", ".join(
+        f"*({s})*"
+        for s in sorted(
+            ALLOWED_SUFFIXES | {HELD_TAG, f"{HELD_REASON_PREFIX}<reason>"}
+        )
+    )
     region_off = start_off + len(START_MARKER)
     pos = 0
     for line in text[region_off:end_off].split("\n"):
@@ -115,7 +137,7 @@ def find_findings(root: Path) -> list[str]:
         if run:
             for m in SUFFIX_RE.finditer(run.group(0)):
                 tag = m.group(1)
-                if tag not in ALLOWED_SUFFIXES:
+                if not _suffix_allowed(tag):
                     findings.append(
                         f"{PLAN_NAME}:{line_no}: suffix '*({tag})*' inside the "
                         "plan-body region is not one render_plan_body() can "
