@@ -13,13 +13,6 @@ import variant  # noqa: E402
 
 if __name__ == "__main__":
     out, name = Path(sys.argv[1]), sys.argv[2]
-    out.mkdir(parents=True, exist_ok=True)
-    src = out / "rcosc_top_variant_src.spice"
-    src.write_text(variant.build(g.SRC.read_text(), name))
-    g.SRC = src
-    g.CODES.clear()
     code = int(name[5:]) if name.startswith("ideal") else int(name[4:]) if name.startswith("ctrl") and name[4:] else 212
-    g.CODES.update({"ss": code})
-    g.TEMPS_C = [27]
-    for n in g.generate(out):
+    for n in g.generate(out, dut_text=variant.build(g.SRC.read_text(), name), codes={"ss": code}, temps=[27]):
         print(n)
