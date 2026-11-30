@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _module_loader import load_module  # noqa: E402
+from _synthetic import corner, write_report, write_wf  # noqa: E402
 
 
 def _load(name, fname):
@@ -283,38 +284,16 @@ def test_aggregate_orders_worst_verdict():
 
 # ---------------------------------------------------------------- reports --
 
-def write_wf(tmp, name, tcv):
-    t, c, v = tcv[:3]
-    d = tmp / name
-    d.mkdir()
-    (d / "waveform.raw.json").write_text(json.dumps({
-        "variables": [{"name": "time"}, {"name": "v(clk)"}, {"name": "v(vdd)"}],
-        "points": [[a, b, e] for a, b, e in zip(t, c, v)]}))
-    return str(d / "waveform.raw.json")
-
-
 def bench(tmp, tag="v33_none", events=(605.0,), tstop=1500):
     (tmp / f"schedule_{tag}.json").write_text(json.dumps(make_sched(events, tstop) | {"tag": tag}))
-
-
-def write_report(tmp, corners, **extra):
-    p = tmp / "report.json"
-    p.write_text(json.dumps({"schema_version": 3, "status": "pass", "corner_count": len(corners),
-                             "synthetic": True, "corners": corners, **extra}))
-    return p
-
-
-def corner(proc, wf=None, status="pass"):
-    return {"process": proc, "temperature_c": 27.0, "status": status,
-            "artifacts": {"waveform": wf} if wf else {}}
 
 
 def test_report_rows_and_failures(tmp_path):
     bench(tmp_path)
     good = write_wf(tmp_path, "g", clock(seq(25, 55))[:3])
     short = write_wf(tmp_path, "s", clock(seq(5, 5))[:3])
-    rep = write_report(tmp_path, [corner("tt", good), corner("ss", short), corner("ff", None),
-                                  corner("tt", good, status="error")])
+    rep = write_report(tmp_path, [corner("tt", wf=good), corner("ss", wf=short), corner("ff"),
+                                  corner("tt", wf=good, status="error")])
     rows, meta = analyze.analyse_report("v33_none", rep, tmp_path)
     assert [r["verdict"] for r in rows] == ["PASS", "FAIL", "FAIL", "FAIL"]
     assert "run ends" in rows[1]["status"] and "no waveform" in rows[2]["status"]
@@ -339,14 +318,14 @@ def test_missing_inputs_fail_explicitly(tmp_path):
     assert analyze.analyse_report("v33_none", write_report(tmp_path, []), tmp_path)[0][0]["status"] == "FAIL: report has no corners"
     assert "schedule unreadable" in analyze.analyse_report("v99_x", bad, tmp_path)[0][0]["status"]
     good = write_wf(tmp_path, "g", clock(seq(25, 55))[:3])
-    rep = write_report(tmp_path, [corner("tt", good)], corner_count=9)
+    rep = write_report(tmp_path, [corner("tt", wf=good)], corner_count=9)
     assert any("corner_count" in r["status"] for r in analyze.analyse_report("v33_none", rep, tmp_path)[0])
 
 
 def test_artifacts_root_override(tmp_path):
     bench(tmp_path)
     write_wf(tmp_path, "tt_27", clock(seq(25, 55))[:3])
-    rep = write_report(tmp_path, [corner("tt", "/elsewhere/tt_27/waveform.raw.json")])
+    rep = write_report(tmp_path, [corner("tt", wf="/elsewhere/tt_27/waveform.raw.json")])
     rows, _ = analyze.analyse_report("v33_none", rep, tmp_path, artifacts_root=tmp_path)
     assert rows[0]["verdict"] == "PASS"
 
@@ -356,11 +335,11 @@ def test_cli_exit_codes(tmp_path):
     good = write_wf(tmp_path, "g", clock(seq(25, 55))[:3])
     bad = write_wf(tmp_path, "b", clock(seq(25, 55), highs={25: 1.5 * NS})[:3])
     base = [sys.executable, "-I", str(HERE / "analyze.py"), "--bench-dir", str(tmp_path), "--synthetic"]
-    rep = write_report(tmp_path, [corner("tt", good)])
+    rep = write_report(tmp_path, [corner("tt", wf=good)])
     r = subprocess.run(base + [f"v33_none={rep}", "--outdir", str(tmp_path / "o1")], capture_output=True, text=True)
     assert r.returncode == 0 and "SYNTHETIC" in r.stdout
     rep2 = tmp_path / "rep2.json"
-    rep2.write_text(json.dumps({"corner_count": 1, "corners": [corner("tt", bad)]}))
+    rep2.write_text(json.dumps({"corner_count": 1, "corners": [corner("tt", wf=bad)]}))
     r = subprocess.run(base + [f"v33_none={rep2}", "--outdir", str(tmp_path / "o2")], capture_output=True, text=True)
     assert r.returncode == 1
 

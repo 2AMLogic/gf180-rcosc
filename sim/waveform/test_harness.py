@@ -15,9 +15,11 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import analyze  # noqa: E402
 import prepare  # noqa: E402
+from _synthetic import corner, write_report, write_wf  # noqa: E402
 
 VDD = 3.3
 CAL_RUN = prepare.REPO / "sim" / "pvt" / "results" / "20260923T030125Z"
@@ -202,31 +204,6 @@ def test_invalid_waveforms():
 
 
 # -------------------------------------------------------- report flow ------
-
-def write_report(tmp, corners, status="pass", **extra):
-    rep = {"schema_version": 3, "status": status, "corner_count": len(corners),
-           "synthetic": True, "corners": corners, **extra}
-    p = tmp / "report.json"
-    p.write_text(json.dumps(rep))
-    return p
-
-
-def write_wf(tmp, name, tcv, drop=None):
-    t, c, v = tcv
-    d = tmp / name
-    d.mkdir()
-    variables = [{"name": "time"}, {"name": "v(clk)"}, {"name": "v(vdd)"}]
-    if drop:
-        variables = [x for x in variables if x["name"] != drop]
-    pts = [[a, b, e] if not drop else [a, b] for a, b, e in zip(t, c, v)]
-    (d / "waveform.raw.json").write_text(json.dumps({"variables": variables, "points": pts}))
-    return str(d / "waveform.raw.json")
-
-
-def corner(proc, temp, wf=None, status="pass"):
-    return {"process": proc, "temperature_c": temp, "status": status,
-            "artifacts": {"waveform": wf} if wf else {}}
-
 
 def test_report_ok_failed_missing_and_exit_labels(tmp_path):
     good = write_wf(tmp_path, "g", steady())
