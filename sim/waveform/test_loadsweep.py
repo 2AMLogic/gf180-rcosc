@@ -13,7 +13,7 @@ sys.path.insert(0, str(HERE))
 import analyze  # noqa: E402
 import loadsweep as ls  # noqa: E402
 import prepare  # noqa: E402
-from test_harness import CAL_RUN, NS, P, pwl_clock, no_sim  # noqa: E402,F401
+from test_harness import CAL_RUN, NS, P, pwl_clock  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -22,7 +22,7 @@ def cal():
 
 
 @pytest.fixture
-def swept(tmp_path, cal, no_sim):  # noqa: F811
+def swept(tmp_path, cal, read_only_git):
     out = tmp_path / "sweep"
     return out, ls.prepare_sweep(out, cal)
 
