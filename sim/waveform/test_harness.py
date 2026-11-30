@@ -291,21 +291,7 @@ def test_cli_exit_code(tmp_path):
 
 # ------------------------------------------------------------- prepare -----
 
-@pytest.fixture
-def no_sim(monkeypatch):
-    """Fail if prepare shells out to anything but read-only git."""
-    real = subprocess.run
-    calls = []
-
-    def guard(cmd, *a, **k):
-        calls.append(cmd)
-        assert cmd[0] == "git" and cmd[1] in ("ls-files", "log", "rev-parse"), cmd
-        return real(cmd, *a, **k)
-    monkeypatch.setattr(prepare.subprocess, "run", guard)
-    return calls
-
-
-def test_generate_requests_offline(tmp_path, no_sim):
+def test_generate_requests_offline(tmp_path, read_only_git):
     cal = prepare.load_calibration(CAL_RUN)
     prov = prepare.generate(tmp_path, cal)
     assert cal["codes"] == {"tt": 163, "ss": 205, "ff": 89}
@@ -341,13 +327,13 @@ def test_generate_requests_offline(tmp_path, no_sim):
     assert c["campaign_dir"] == "sim/pvt/results/20260923T030125Z" and c["manifest_sha256"]
     assert c["committing_hash"] and c["campaign_git_sha"]
     assert "NOT EVIDENCE" in prov["evidence"]
-    assert all(cm[0] == "git" for cm in no_sim)
+    assert all(cm[0] == "git" for cm in read_only_git)
     # the existing startup tooling's request keys are a superset-compatible shape
     st = json.loads((prepare.REPO / "sim" / "startup" / "request_v33.json").read_text())
     assert set(st) == set(req)
 
 
-def test_probe_option_single_corner(tmp_path, no_sim):
+def test_probe_option_single_corner(tmp_path, read_only_git):
     cal = prepare.load_calibration(CAL_RUN)
     prov = prepare.generate(tmp_path, cal, probe="tt:27:3.3")
     assert len(prov["requests"]) == 1 and prov["grid"]["points"] == 1

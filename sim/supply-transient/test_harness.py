@@ -430,21 +430,7 @@ def test_artifacts_root_and_cli_exit_code(tmp_path, bench):
 
 # ------------------------------------------------------------- prepare -----
 
-@pytest.fixture
-def no_sim(monkeypatch):
-    """Fail if prepare shells out to anything but read-only git."""
-    real = subprocess.run
-    calls = []
-
-    def guard(cmd, *a, **k):
-        calls.append(cmd)
-        assert cmd[0] == "git" and cmd[1] in ("ls-files", "log", "rev-parse"), cmd
-        return real(cmd, *a, **k)
-    monkeypatch.setattr(subprocess, "run", guard)
-    return calls
-
-
-def test_generate_requests_offline(tmp_path, no_sim):
+def test_generate_requests_offline(tmp_path, read_only_git):
     cal = prepare.load_calibration(CAL_RUN)
     assert cal["codes"] == {"tt": 163, "ss": 205, "ff": 89} and cal["source"]["campaign_utc"]
     prov = prepare.generate(tmp_path / "o", cal)
@@ -505,7 +491,7 @@ def test_generate_requests_offline(tmp_path, no_sim):
     assert "NOT EVIDENCE" in pv["evidence"]
     assert "forbidden" in pv["execution"]["local_grid_fallback"] and "2851" in pv["execution"]["preflight_required"]
     assert "--backend batch" in pv["execution"]["backend"]
-    assert all(cm[0] == "git" for cm in no_sim)
+    assert all(cm[0] == "git" for cm in read_only_git)
     # the existing startup tooling's request keys are the same shape
     st = json.loads((prepare.REPO / "sim" / "startup" / "request_v33.json").read_text())
     assert set(st) == set(req)

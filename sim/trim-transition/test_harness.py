@@ -31,14 +31,7 @@ VDD = 3.3
 
 # ---------------------------------------------------------------- prepare --
 
-@pytest.fixture
-def no_sim(monkeypatch):
-    def guard(cmd, *a, **k):
-        raise AssertionError(f"offline test must not run subprocesses: {cmd}")
-    monkeypatch.setattr(subprocess, "run", guard)
-
-
-def test_bank_weighting_is_binary_in_the_schematic(no_sim):
+def test_bank_weighting_is_binary_in_the_schematic(no_run):
     """The carry choice rests on this: stage i resistor length = 2^i x stage 0."""
     text = prepare.wf.dut_block()
     ln = {int(m.group(1)): float(m.group(2))
@@ -66,7 +59,7 @@ def test_skew_orders():
     assert max(lsb.values()) == 7.0 and max(msb.values()) == 7.0
 
 
-def test_generate_requests_offline(tmp_path, no_sim):
+def test_generate_requests_offline(tmp_path, no_run):
     prov = prepare.generate(tmp_path)
     reqs = prov["requests"]
     assert len(reqs) == 9
@@ -91,7 +84,7 @@ def test_generate_requests_offline(tmp_path, no_sim):
     assert len(pts) == 27  # 3 process x 3 supply x 3 skew
 
 
-def test_pwl_matches_schedule(tmp_path, no_sim):
+def test_pwl_matches_schedule(tmp_path, no_run):
     prepare.generate(tmp_path)
     tb = (tmp_path / "tb_v33_msb_first.spice").read_text()
     sched = json.loads((tmp_path / "schedule_v33_msb_first.json").read_text())
@@ -124,7 +117,7 @@ def test_pwl_matches_schedule(tmp_path, no_sim):
         assert code == sched["changes"][-1]["to"]
 
 
-def test_probe_option(tmp_path, no_sim):
+def test_probe_option(tmp_path, no_run):
     prov = prepare.generate(tmp_path, probe="tt:3.3:none")
     assert len(prov["requests"]) == 1
     req = json.loads((tmp_path / "request_probe.json").read_text())
@@ -135,7 +128,7 @@ def test_probe_option(tmp_path, no_sim):
         prepare.generate(tmp_path / "y", probe="nonsense")
 
 
-def test_committed_requests_are_current(tmp_path, no_sim):
+def test_committed_requests_are_current(tmp_path, no_run):
     """The generated files checked into this directory equal a fresh generation."""
     prepare.generate(tmp_path)
     for f in sorted(tmp_path.iterdir()):
