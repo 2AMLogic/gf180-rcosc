@@ -14,7 +14,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
+from harness.bench import STAT_PARAMS  # noqa: E402
 from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
 
 SRC = REPO / "sim" / "recentre" / "p3" / "rcosc_top_p3.spice"
@@ -63,7 +65,7 @@ def testbench(name, p):
     vdd = p["vdd"]
     lines = [
         f"* probe {name}: {p['process']} / {p['temp']:g} C / {vdd:g} V, code 0x{CODE:02X} (gen_probes.py, issue #227)",
-        ".param sw_stat_global=0 sw_stat_mismatch=0 mc_skew=3 res_mc_skew=3 cap_mc_skew=3 fnoicor=0",
+        STAT_PARAMS,
         f'.include "{ SCHEM if p.get("dut") == "schem" else DUT }"',
         "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top",
         f"VDD vdd 0 {'DC %g' % vdd if p['ramp'] is None else 'PWL(0 0 %gn %g)' % (p['ramp'], vdd)}",
