@@ -55,10 +55,12 @@ import sys
 from pathlib import Path
 
 here = Path(__file__).parent
-sys.path.insert(0, str(here.parent / "mc-groundwork"))  # also works under python -I
+sys.path.insert(0, str(here.parent))  # also works under python -I
+sys.path.insert(0, str(here.parent / "mc-groundwork"))
 from mismatch_inject import inject  # noqa: E402
 sys.path.insert(0, str(here.parent / "pvt"))
-from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
+from pvt_sweep import process_sections  # noqa: E402
+from _request_builder import build_request  # noqa: E402
 
 SRC = here.parent / "recentre" / "p3" / "rcosc_top_p3.spice"  # default DUT; --dut overrides (issue #236)
 SEED = 20261008  # DR-0019: one recorded seed, appended to only, never re-drawn
@@ -325,21 +327,17 @@ def measurements(fixed: bool = False) -> list[dict]:
 
 
 def request(netlist: str, proc: str, n: int, fixed: bool = False, timeout_s: int = 120) -> dict:
-    return {
-        "netlist": netlist,
-        "engine": "ngspice",
-        "netlist_source": "extracted",
-        "models": dict(PDK_MODELS),
-        "corners": {
-            "process": [{"name": proc, "sections": PROC[proc]}],
-            "temperature_c": [27],
-        },
-        "analysis": {"kind": "op", "args": ""},
-        "measurements": measurements(fixed),
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": timeout_s, "keep_artifacts": False},
-        "monte_carlo": {"n": n, "seed": SEED, "vary": "mismatch"},
-    }
+    req = build_request(netlist, netlist_source="extracted",
+                        corners={
+                            "process": [{"name": proc, "sections": PROC[proc]}],
+                            "temperature_c": [27],
+                        },
+                        analysis={"kind": "op", "args": ""},
+                        measurements=measurements(fixed),
+                        capacity_wait_s=1200, timeout_s=timeout_s,
+                        keep_artifacts=False, measureprec=False)
+    req["monte_carlo"] = {"n": n, "seed": SEED, "vary": "mismatch"}
+    return req
 
 
 def limits(min_samples: int) -> dict:

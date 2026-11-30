@@ -16,8 +16,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS  # noqa: E402
-from pvt_sweep import PDK_MODELS, TEMPS_C, VDDS_V, process_sections  # noqa: E402
+from pvt_sweep import TEMPS_C, VDDS_V, process_sections  # noqa: E402
 
 NETLIST = REPO / "design" / "netlist" / "rcosc_top.spice"
 CODES = [0x00, 0x55, 0x80, 0xAA, 0xD4, 0xFF]  # 0xD4 = ss per-die calibration code (DR-0032 median die)
@@ -86,18 +87,11 @@ def bench(vdd: float, variant: str) -> str:
 def request(vdd: float, variant: str) -> dict:
     ms = [{"name": f"i_c{ci}{lv}", "spice": f".meas tran i_c{ci}{lv} AVG i(VP_c{ci}{lv}) FROM=10n TO=20n", "unit": "A"}
           for ci in range(len(CODES)) for lv in LEVELS]
-    return {
-        "netlist": f"tb_{tag(vdd, variant)}.spice",
-        "engine": "ngspice",
-        "netlist_source": "extracted",
-        "models": dict(PDK_MODELS),
-        "corners": {"process": [{"name": PROC, "sections": process_sections(PROC)}],
-                    "temperature_c": TEMPS_C},
-        "analysis": {"kind": "tran", "args": "100p 20n"},
-        "measurements": ms,
-        "batch": {"capacity_wait_s": 600},
-        "options": {"timeout_s": 1800, "keep_artifacts": True, "ngspice_init": ["set measureprec=8"]},
-    }
+    return build_request(
+        f"tb_{tag(vdd, variant)}.spice", netlist_source="extracted",
+        corners={"process": [{"name": PROC, "sections": process_sections(PROC)}], "temperature_c": TEMPS_C},
+        analysis={"kind": "tran", "args": "100p 20n"}, measurements=ms,
+        capacity_wait_s=600, timeout_s=1800)
 
 
 def generate(out: Path) -> list:

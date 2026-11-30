@@ -42,6 +42,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS  # noqa: E402
 import pexlib as L  # noqa: E402
 
@@ -96,25 +97,17 @@ def request(proc: str, tbname: str, temps, vdds, pdk_root: str | None = None) ->
         for nm, rise in (("ta", FIRST), ("tb", LAST)):
             meas.append({"name": f"{nm}_{tag}", "unit": "s",
                          "spice": f".meas tran {nm}_{tag} WHEN v(clk_{tag})=v(vmid) RISE={rise}"})
-    models = dict(L.base.PDK_MODELS)
+    req = build_request(tbname, netlist_source="extracted",
+                        corners={
+                            "process": [{"name": proc, "sections": L.base.process_sections(proc)}],
+                            "supply_v": {"VDD": list(vdds), "VHI": list(vdds)},
+                            "temperature_c": list(temps),
+                        },
+                        analysis={"kind": "tran", "args": f"{L.base.TSTEP} {TSTOP_NS}n"},
+                        measurements=meas, capacity_wait_s=1200, timeout_s=3600)
     if pdk_root:
-        models["pdk_root"] = pdk_root
-    return {
-        "netlist": tbname,
-        "engine": "ngspice",
-        "netlist_source": "extracted",
-        "models": models,
-        "corners": {
-            "process": [{"name": proc, "sections": L.base.process_sections(proc)}],
-            "supply_v": {"VDD": list(vdds), "VHI": list(vdds)},
-            "temperature_c": list(temps),
-        },
-        "analysis": {"kind": "tran", "args": f"{L.base.TSTEP} {TSTOP_NS}n"},
-        "measurements": meas,
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": 3600, "keep_artifacts": True,
-                    "ngspice_init": ["set measureprec=8"]},
-    }
+        req["models"]["pdk_root"] = pdk_root
+    return req
 
 
 def main() -> None:

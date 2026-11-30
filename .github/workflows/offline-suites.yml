@@ -14,7 +14,7 @@ name: Offline suites
 #     importlib helper used by the supply-transient, temperature, trim-interface
 #     and trim-transition generators, the sim/ PDK-provenance guards, and the
 #     shared `klt sim` request-envelope helpers PDK_MODELS / process_sections
-#     (issue #526).
+#     (issue #526) and build_request (issue #542).
 #   - temperature-offline: sim/temperature interior-temperature request
 #     generation and curvature analysis (issue #125 subset).
 #   - iq-attribution-offline: sim/iq-attribution per-stage running-Iq
@@ -78,7 +78,7 @@ jobs:
           - name: mc-groundwork-offline
             tests: sim/mc-groundwork/test_mismatch_inject.py sim/mc-groundwork/test_gen_bench.py sim/mc/test_gen_campaign.py
           - name: module-loader-offline
-            tests: sim/test_module_loader.py sim/test_pdk_provenance.py sim/test_git_provenance.py sim/test_evidence_common.py sim/test_pvt_sweep.py sim/harness/tests/test_bench.py
+            tests: sim/test_module_loader.py sim/test_pdk_provenance.py sim/test_git_provenance.py sim/test_evidence_common.py sim/test_pvt_sweep.py sim/test_request_builder.py sim/harness/tests/test_bench.py
           - name: temperature-offline
             tests: sim/temperature/test_temperature.py
           - name: item5-rows-offline

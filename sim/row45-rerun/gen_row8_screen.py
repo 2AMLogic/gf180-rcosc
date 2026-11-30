@@ -29,8 +29,9 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS, probe_taps, trim_pin_sources  # noqa: E402
-import pvt_sweep  # noqa: E402  PDK_MODELS / process_sections
+import pvt_sweep  # noqa: E402  process_sections
 import variant  # noqa: E402
 import gen_calib_requests as gc  # noqa: E402
 import gen_row5_iq_schematic as gi  # noqa: E402
@@ -109,14 +110,11 @@ def delay_request(temps, vdd: float) -> dict:
           {"name": "f_ta", "spice": f".meas tran f_ta WHEN v(clk)={m:.4f} RISE=5", "unit": "s"},
           {"name": "f_tb", "spice": f".meas tran f_tb WHEN v(clk)={m:.4f} RISE=25", "unit": "s"},
           {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"}]
-    return {"netlist": f"tb_dly_v{int(round(vdd * 10)):02d}.spice", "engine": "ngspice",
-            "netlist_source": "extracted",
-            "models": dict(pvt_sweep.PDK_MODELS),
-            "corners": {"process": [{"name": "ff", "sections": pvt_sweep.process_sections("ff")}],
-                        "temperature_c": list(temps)},
-            "analysis": {"kind": "tran", "args": "200p 1200n"}, "measurements": ms,
-            "batch": {"capacity_wait_s": 600},
-            "options": {"timeout_s": 1800, "keep_artifacts": True, "ngspice_init": ["set measureprec=8"]}}
+    return build_request(f"tb_dly_v{int(round(vdd * 10)):02d}.spice", netlist_source="extracted",
+                         corners={"process": [{"name": "ff", "sections": pvt_sweep.process_sections("ff")}],
+                                  "temperature_c": list(temps)},
+                         analysis={"kind": "tran", "args": "200p 1200n"}, measurements=ms,
+                         capacity_wait_s=600, timeout_s=1800)
 
 
 # --- Iq grid: held codes per process (one process per request) + 0xFF all-process requests -----

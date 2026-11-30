@@ -25,8 +25,9 @@ from pathlib import Path
 here = Path(__file__).parent
 sys.path.insert(0, str(here.parent.parent))
 sys.path.insert(0, str(here.parent.parent / "pvt"))
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS, trim_pin_sources  # noqa: E402
-from pvt_sweep import PDK_MODELS, process_sections, schematic_dut_lines  # noqa: E402
+from pvt_sweep import process_sections, schematic_dut_lines  # noqa: E402
 
 CODE = 0xA3
 VDDS = [3.0, 3.3, 3.6]
@@ -68,23 +69,17 @@ for vdd in VDDS:
         *trim_pin_sources(CODE, vdd),
     ]
     (here / f"tb_{tag}.spice").write_text("\n".join(lines) + "\n")
-    req = {
-        "netlist": f"tb_{tag}.spice",
-        "engine": "ngspice",
-        "netlist_source": "schematic",
-        "models": dict(PDK_MODELS),
-        "corners": {
+    req = build_request(
+        f"tb_{tag}.spice", netlist_source="schematic",
+        corners={
             "process": [{"name": n, "sections": s} for n, s in PROC.items()],
             "temperature_c": TEMPS,
         },
-        "analysis": {"kind": "tran", "args": "200p 1200n"},
-        "measurements": [
+        analysis={"kind": "tran", "args": "200p 1200n"},
+        measurements=[
             {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={vdd / 2:.4f} RISE=5", "unit": "s"},
             {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={vdd / 2:.4f} RISE=25", "unit": "s"},
             {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(tb-ta)'", "unit": "Hz"},
         ],
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": 600, "keep_artifacts": True,
-                    "ngspice_init": ["set measureprec=8"]},
-    }
+        capacity_wait_s=1200, timeout_s=600)
     (here / f"request_{tag}.json").write_text(json.dumps(req, indent=2) + "\n")

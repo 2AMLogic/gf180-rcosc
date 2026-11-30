@@ -41,9 +41,10 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
+from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS  # noqa: E402
 from pvt_sweep import (  # noqa: E402
-    PROCESS_CORNERS, PDK_MODELS, TEMPS_C, VDDS_V, process_sections, schematic_dut_lines,
+    PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections, schematic_dut_lines,
 )
 
 CODE = 0xA3
@@ -83,26 +84,20 @@ def write_tb(vdd: float) -> str:
 
 def request(tag: str, vdd: float, procs, temps) -> dict:
     vmid = vdd / 2
-    return {
-        "netlist": f"tb_{tag}.spice",
-        "engine": "ngspice",
-        "netlist_source": "schematic",
-        "models": dict(PDK_MODELS),
-        "corners": {
+    return build_request(
+        f"tb_{tag}.spice", netlist_source="schematic",
+        corners={
             "process": [{"name": n, "sections": process_sections(n)} for n in procs],
             "temperature_c": temps,
         },
-        "analysis": {"kind": "tran", "args": f"{TSTEP} {TSTOP_NS}n"},
-        "measurements": [
+        analysis={"kind": "tran", "args": f"{TSTEP} {TSTOP_NS}n"},
+        measurements=[
             {"name": "t_first_edge", "unit": "s",
              "spice": f".meas tran t_first_edge WHEN v(clk)={vmid:.4f} RISE=1"},
             {"name": "t_edge_50", "unit": "s",
              "spice": f".meas tran t_edge_50 WHEN v(clk)={vmid:.4f} RISE=50"},
         ],
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": 1800, "keep_artifacts": True, "waveforms": True,
-                    "save_mode": "netlist", "ngspice_init": ["set measureprec=8"]},
-    }
+        capacity_wait_s=1200, timeout_s=1800, waveforms=True)
 
 
 def main() -> None:
