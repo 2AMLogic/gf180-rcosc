@@ -54,7 +54,8 @@ jobs:
       # Plan-region guard (issue #448): the text between the guide:plan-body
       # markers is render_plan_body()'s byte-compared output, so anything in
       # it the renderer cannot emit (a _Generated: line, a suffix other than
-      # *(curated)* / *(architect)* / *(hermit)*) is deleted on the next
+      # *(curated)* / *(architect)* / *(hermit)* and the *(held)* /
+      # *(held: <reason>)* hold markers) is deleted on the next
       # Guide tick; the guard fails at PR time instead. Text outside the
       # markers is never checked.
       - name: Verify WORK_PLAN.md's generated region is renderer-emittable
