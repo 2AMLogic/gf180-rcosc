@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _module_loader import load_module  # noqa: E402
+from _synthetic import corner, write_report  # noqa: E402
 
 
 def _load(name, fname):
@@ -282,17 +283,6 @@ def write_wf(tmp, name, data, pin=3):
         "variables": [{"name": n} for n in ("v-sweep", f"v(xbank.tb{pin})", "i(vp)", "i(vtin)")],
         "points": [list(r) for r in zip(x, tb, ip, iin)]}))
     return str(d / "waveform.raw.json")
-
-
-def corner(proc, temp, wf=None, status="pass"):
-    return {"process": proc, "temperature_c": temp, "status": status, "artifacts": {"waveform": wf} if wf else {}}
-
-
-def write_report(tmp, corners, status="pass", **extra):
-    p = tmp / "report.json"
-    p.write_text(json.dumps({"schema_version": 3, "status": status, "corner_count": len(corners),
-                             "synthetic": True, "corners": corners, **extra}))
-    return p
 
 
 META = {"vdd_v": VDD, "pin": 3, "background": 1, "m_frac": 0.5}

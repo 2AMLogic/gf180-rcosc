@@ -14,9 +14,11 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import analyze  # noqa: E402
 import prepare  # noqa: E402
+from _synthetic import write_wf  # noqa: E402
 
 CAL_RUN = prepare.REPO / "sim" / "pvt" / "results" / "20260923T030125Z"
 NS, US = 1e-9, 1e-6
@@ -306,16 +308,6 @@ def bench(tmp_path_factory):
     d = tmp_path_factory.mktemp("bench") / "b"
     prepare.generate(d, prepare.load_calibration(CAL_RUN))
     return d
-
-
-def write_wf(tmp, name, tcv):
-    t, c, v = tcv
-    d = tmp / name
-    d.mkdir()
-    (d / "waveform.raw.json").write_text(json.dumps({
-        "variables": [{"name": "time"}, {"name": "v(clk)"}, {"name": "v(vdd)"}],
-        "points": [list(p) for p in zip(t, c, v)]}))
-    return str(d / "waveform.raw.json")
 
 
 def write_report(tmp, tag, case, wf, status="pass", synthetic=True, remote="job-1", corner=None, **extra):
