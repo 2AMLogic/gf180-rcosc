@@ -25,9 +25,14 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import stage_map  # noqa: E402
-from dr0044_table import DR0044_IQ_UA  # noqa: E402
+from _module_loader import load_module  # noqa: E402
+
+DR0044_IQ_UA = load_module(
+    "row8_table", HERE.parent / "row45-rerun" / "row8_table.py", reuse=True
+).dr0044_iq_ua()
 
 STAGES = list(stage_map.CURRENT_STAGES)
 STAGE_LABELS = {"bias": "bias", "cmp_h": "comparator-H", "cmp_l": "comparator-L", "latch": "latch (+clk drive)",
