@@ -52,6 +52,7 @@ PROCESS_CORNERS = wf.PROCESS_CORNERS
 PROCESSES = wf.PROCESSES
 MODELS = wf.MODELS
 process_sections = wf.process_sections
+process_library_mapping = wf.process_library_mapping
 CAL_TARGETS = wf.CAL_TARGETS
 TRIM_BITS = wf.TRIM_BITS
 SRC = wf.SRC
@@ -307,9 +308,7 @@ def generate(out: Path, cal: dict, cfg: dict | None = None, strict_dut: bool = F
         "evidence": "NOT EVIDENCE: offline request generation, no simulation was run",
         "issue": 92,
         "conditions": [{"process": p, "temperature_c": t} for p, t in CONDITIONS],
-        "process_library_mapping": {p: {"fets": PROCESS_CORNERS[p][0], "res": PROCESS_CORNERS[p][1],
-                                        "mimcap": PROCESS_CORNERS[p][2], "extra": "cap_mim"}
-                                    for p, _ in CONDITIONS},
+        "process_library_mapping": {p: process_library_mapping(p) for p, _ in CONDITIONS},
         "models": MODELS,
         "calibration": cal["source"] | {"codes": {p: f"0x{c:02X}" for p, c in codes.items()},
                                         "held_policy": ("each process's code, calibrated at its own 27 C/3.3 V point, "

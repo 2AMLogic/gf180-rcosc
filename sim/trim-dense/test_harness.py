@@ -214,6 +214,38 @@ def test_generation_records_hashes_solver_and_manifest_template(tmp_path):
     assert prov["execution"]["local_grid_fallback"].startswith("forbidden")
 
 
+# ------------------------------------------- pvt_sweep helper, executed once (#527) ----
+# prepare.py takes its grid, models dict and section lists from ONE fresh
+# execution of sim/pvt/pvt_sweep.py inside grid_definition(); importing
+# prepare.py executes it not at all, and `reuse=False` stays in force.
+
+def test_import_executes_no_pvt_sweep():
+    probe = subprocess.run(
+        [sys.executable, "-I", "-c",
+         f"import sys; sys.path.insert(0, {str(HERE)!r}); import prepare; "
+         "assert 'trim_dense_pvt_sweep' not in sys.modules"],
+        capture_output=True, text=True)
+    assert probe.returncode == 0, probe.stderr
+
+
+def test_generate_executes_pvt_sweep_exactly_once(tmp_path, no_exec, monkeypatch):
+    calls = []
+    real = prepare.load_module
+
+    def counting(name, path, *, reuse):
+        calls.append((name, Path(path), reuse))
+        return real(name, path, reuse=reuse)
+
+    monkeypatch.setattr(prepare, "load_module", counting)
+    prov = prepare.generate(tmp_path / "bench", SCH, None, CORNER)
+    assert calls == [("trim_dense_pvt_sweep", prepare.REPO / "sim" / "pvt" / "pvt_sweep.py", False)]
+    # that one execution fed every request's models and sections
+    for e in prov["requests"][::53]:
+        req = json.loads((tmp_path / "bench" / e["request"]).read_text())
+        assert req["models"] == prov["models"]
+        assert req["corners"]["process"] == [{"name": "tt", "sections": prov["corners"][0]["sections"]}]
+
+
 def test_generation_rejects_bad_inputs(tmp_path):
     bad = tmp_path / "bad.spice"
     bad.write_text(".subckt rcosc_top vdd vss clk t0 t1 t2 t3 t4 t5 t6\n.ends\n")

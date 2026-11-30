@@ -241,9 +241,7 @@ def generate(out: Path, cal: dict, cfg: dict | None = None) -> dict:
                 "calibration for the actual schematic and cite a new immutable run; the calibration "
                 "git_sha is not proof of a matching schematic"),
         },
-        "process_library_mapping": {p: {"fets": wp.PROCESS_CORNERS[p][0], "res": wp.PROCESS_CORNERS[p][1],
-                                        "mimcap": wp.PROCESS_CORNERS[p][2], "extra": "cap_mim"}
-                                    for p in PROCESSES},
+        "process_library_mapping": {p: wp.process_library_mapping(p) for p in PROCESSES},
         "models": dict(wp.MODELS),
         "settings": settings,
         "dut": {"source": "design/netlist/pvt_tb.spice", "source_sha256": wp.sha256(wp.SRC),

@@ -37,7 +37,7 @@ sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(REPO / "sim"))
 import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
 from pvt_sweep import (  # noqa: E402
-    PROCESS_CORNERS, PDK_MODELS, REF_TEMP_C, REF_VDD_V, TEMPS_C, VDDS_V, process_sections,
+    PROCESS_CORNERS, PDK_MODELS, REF_TEMP_C, REF_VDD_V, TEMPS_C, VDDS_V, process_sections, process_library_mapping,
 )
 
 PROCESSES = ("tt", "ss", "ff")
@@ -285,9 +285,7 @@ def generate(out: Path, cal: dict, cfg: dict | None = None, probe: str | None = 
         "grid": {"processes": list(PROCESSES), "temperature_c": TEMPS_C, "vdd_v": VDDS_V,
                  "points": len(pts) if not probe else 1,
                  "note": "subset of the 63-point sim/pvt grid; not full signoff"},
-        "process_library_mapping": {p: {"fets": PROCESS_CORNERS[p][0], "res": PROCESS_CORNERS[p][1],
-                                        "mimcap": PROCESS_CORNERS[p][2], "extra": "cap_mim"}
-                                    for p in PROCESSES},
+        "process_library_mapping": {p: process_library_mapping(p) for p in PROCESSES},
         "models": MODELS,
         "calibration": cal["source"] | {"codes": {p: f"0x{c:02X}" for p, c in codes.items()}},
         "settings": {
