@@ -155,6 +155,28 @@ def process_sections(name: str) -> list[str]:
     """Fresh ``[fets, res, mimcap, "cap_mim"]`` section list for process corner ``name``."""
     return [*PROCESS_CORNERS[name], "cap_mim"]
 
+
+def schematic_dut_lines(src: Path = NETLIST) -> list[str]:
+    """Fresh ``list[str]`` of the schematic ``rcosc_top`` DUT xschem embeds in
+    ``design/netlist/pvt_tb.spice`` (#529).
+
+    One definition for every schematic-DUT request generator: the lines from
+    the ``* expanding ... rcosc_top.sym`` marker up to (excluding) the first
+    ``.end`` after it, minus the host-path comments (``** sym_path:`` /
+    ``** sch_path:``) xschem writes above every subckt.  A new list is built
+    on every call, so callers that patch their copy in place (the klt-pex
+    pin-order wrapper, the row-5 probe taps) cannot alias one another.
+    ``ValueError`` names the missing marker instead of a bare ``StopIteration``.
+    """
+    text = src.read_text().splitlines()
+    start = next((i for i, l in enumerate(text) if "expanding" in l and "rcosc_top.sym" in l), None)
+    if start is None:
+        raise ValueError(f"{src}: no xschem `* expanding ... rcosc_top.sym` marker")
+    end = next((i for i, l in enumerate(text[start:], start) if l.strip() == ".end"), None)
+    if end is None:
+        raise ValueError(f"{src}: no `.end` after the rcosc_top.sym marker")
+    return [l for l in text[start:end] if not l.startswith(("** sym_path:", "** sch_path:"))]
+
 TEMPS_C = [-40.0, 27.0, 85.0]
 VDDS_V = [3.0, 3.3, 3.6]
 

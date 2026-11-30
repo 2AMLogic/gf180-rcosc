@@ -33,19 +33,15 @@ here = Path(__file__).parent
 sys.path.insert(0, str(here))  # also works under python -I
 from mismatch_inject import inject  # noqa: E402
 sys.path.insert(0, str(here.parent / "pvt"))
-from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
+from pvt_sweep import PDK_MODELS, process_sections, schematic_dut_lines  # noqa: E402
 SRC = here.parent.parent / "design" / "netlist" / "pvt_tb.spice"
 TARGET_HZ = 48.0e6
 VDD = 3.3
 VMID = VDD / 2
 PROC = {n: process_sections(n) for n in ("tt", "ff", "ss")}
 
-# --- DUT (same extraction as sim/pvt-postlayout/klt-pex/gen_requests.py) ----
-text = SRC.read_text().splitlines()
-start = next(i for i, l in enumerate(text) if "expanding" in l and "rcosc_top.sym" in l)
-end = next(i for i, l in enumerate(text) if l.strip() == ".end")
-block = [l for l in text[start:end] if not l.startswith(("** sym_path:", "** sch_path:"))]
-DUT_TEXT = "\n".join(block)
+# --- DUT (the shared pvt_tb.spice rcosc_top slice, pvt_sweep.schematic_dut_lines) ----
+DUT_TEXT = "\n".join(schematic_dut_lines(SRC))
 # The DUT is inlined into every bench (one self-contained netlist per request):
 # the batch fleet does not reliably stage sibling .include files (klayout-tools#2882).
 
