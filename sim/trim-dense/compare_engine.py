@@ -40,7 +40,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import statistics
@@ -53,13 +52,10 @@ for _p in (str(_SIM_DIR), str(_HERE)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import analyze  # noqa: E402  single source of HALF_LSB_PCT (DR-0003 Row 2)
+import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
 
 OK_STATUS = {"pass"}
 PIN_DEFAULT = "engine_version"
-
-
-def sha256_bytes(b: bytes) -> str:
-    return hashlib.sha256(b).hexdigest()
 
 
 def read_json(p: Path):
@@ -307,7 +303,7 @@ def cmd_attest(a: argparse.Namespace) -> int:
         ea, ef = ab_req[t], fz_req[t]
         rf = a.ab_bench / ea["request"]
         raw = rf.read_bytes() if rf.is_file() else None
-        if raw is None or sha256_bytes(raw) != ea["sha256"]["request"]:
+        if raw is None or evidence_common.sha256_bytes(raw) != ea["sha256"]["request"]:
             problems.append(f"{t}: bench request file does not match its own provenance sha256")
             continue
         req = read_json(rf)
@@ -320,9 +316,9 @@ def cmd_attest(a: argparse.Namespace) -> int:
         else:
             unpinned += 1
         canonical = (json.dumps(req, indent=2) + "\n").encode()
-        if sha256_bytes(canonical) != ef["sha256"]["request"]:
+        if evidence_common.sha256_bytes(canonical) != ef["sha256"]["request"]:
             problems.append(f"{t}: request hash (pin {a.pin_key!r} removed) "
-                            f"{sha256_bytes(canonical)} != frozen {ef['sha256']['request']}")
+                            f"{evidence_common.sha256_bytes(canonical)} != frozen {ef['sha256']['request']}")
         if ea["sha256"]["netlist"] != ef["sha256"]["netlist"]:
             problems.append(f"{t}: testbench hash {ea['sha256']['netlist']} != frozen "
                             f"{ef['sha256']['netlist']}")
