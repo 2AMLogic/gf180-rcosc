@@ -15,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-from pvt_sweep import PROCESS_CORNERS, TEMPS_C, VDDS_V  # noqa: E402
+from pvt_sweep import PDK_MODELS, TEMPS_C, VDDS_V, process_sections  # noqa: E402
 
 NETLIST = REPO / "design" / "netlist" / "rcosc_top.spice"
 CODES = [0x00, 0x55, 0x80, 0xAA, 0xD4, 0xFF]  # 0xD4 = ss per-die calibration code (DR-0032 median die)
@@ -88,8 +88,8 @@ def request(vdd: float, variant: str) -> dict:
         "netlist": f"tb_{tag(vdd, variant)}.spice",
         "engine": "ngspice",
         "netlist_source": "extracted",
-        "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
-        "corners": {"process": [{"name": PROC, "sections": [*PROCESS_CORNERS[PROC], "cap_mim"]}],
+        "models": dict(PDK_MODELS),
+        "corners": {"process": [{"name": PROC, "sections": process_sections(PROC)}],
                     "temperature_c": TEMPS_C},
         "analysis": {"kind": "tran", "args": "100p 20n"},
         "measurements": ms,

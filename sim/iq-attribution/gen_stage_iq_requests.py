@@ -36,7 +36,7 @@ sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(REPO / "sim" / "row45-rerun"))
 sys.path.insert(0, str(HERE))
 import stage_map as smapp  # noqa: E402
-from gen_calib_requests import PROCESS_CORNERS  # noqa: E402
+from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
 from gen_row5_iq_schematic import TEMPS  # noqa: E402
 
 CONTROL_L1 = REPO / "sim" / "cmph-fix" / "rcosc_top_p3_cmphfix.spice"   # L=1U control (DR-0044's)
@@ -143,8 +143,8 @@ def bench_lines(code, vdd, stages_devices, dut="rcosc_top_probed.spice"):
 def make_request(tag, code, procs, stages_devices):
     vdd = VDD[tag.split("_")[1]]
     r = {"netlist": f"tb_{tag}.spice", "engine": "ngspice", "netlist_source": "extracted",
-         "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
-         "corners": {"process": [{"name": p, "sections": [*PROCESS_CORNERS[p], "cap_mim"]} for p in procs],
+         "models": dict(PDK_MODELS),
+         "corners": {"process": [{"name": p, "sections": process_sections(p)} for p in procs],
                      "temperature_c": TEMPS},
          "batch": {"capacity_wait_s": 600},
          "options": {"timeout_s": 1800, "keep_artifacts": True, "ngspice_init": ["set measureprec=8"]}}

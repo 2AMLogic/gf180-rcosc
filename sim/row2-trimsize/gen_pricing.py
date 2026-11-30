@@ -30,13 +30,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
+sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
 import evidence_common  # noqa: E402
+from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
 import variant  # noqa: E402
 
 L07 = REPO / "sim" / "row45-rerun" / "results" / "20261112T200335Z-extract-l07" / "rcosc_top_p3_cmphfix.spice"
 DUT = "rcosc_top_variant.spice"
-MODELS = {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"}
+MODELS = dict(PDK_MODELS)
 PROCS = ("tt", "ff", "ss")
 TEMPS = [-40.0, 27.0, 85.0]
 VDDS = (3.0, 3.3, 3.6)
@@ -45,9 +47,7 @@ INTEG_LINES = ("* supply-current integrator (analysis only): v(qint) = integral 
 
 
 def sections(proc: str) -> dict:
-    sys.path.insert(0, str(REPO / "sim" / "pvt"))
-    from pvt_sweep import PROCESS_CORNERS
-    return [{"name": proc, "sections": [*PROCESS_CORNERS[proc], "cap_mim"]}]
+    return [{"name": proc, "sections": process_sections(proc)}]
 
 
 def bench(code: int, vdd: float) -> str:

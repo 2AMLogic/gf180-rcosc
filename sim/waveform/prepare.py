@@ -37,12 +37,12 @@ sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(REPO / "sim"))
 import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
 from pvt_sweep import (  # noqa: E402
-    PROCESS_CORNERS, REF_TEMP_C, REF_VDD_V, TEMPS_C, VDDS_V,
+    PROCESS_CORNERS, PDK_MODELS, REF_TEMP_C, REF_VDD_V, TEMPS_C, VDDS_V, process_sections,
 )
 
 PROCESSES = ("tt", "ss", "ff")
 SRC = REPO / "design" / "netlist" / "pvt_tb.spice"
-MODELS = {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"}
+MODELS = dict(PDK_MODELS)
 
 # Defaults (all configurable on the command line).  Units: seconds, volts,
 # farads unless the name says otherwise.
@@ -210,8 +210,7 @@ def request(name: str, vdd: float, procs, temps, cfg: dict) -> dict:
         "netlist_source": "schematic",
         "models": dict(MODELS),
         "corners": {
-            "process": [{"name": n, "sections": [PROCESS_CORNERS[n][0], PROCESS_CORNERS[n][1],
-                                                 PROCESS_CORNERS[n][2], "cap_mim"]} for n in procs],
+            "process": [{"name": n, "sections": process_sections(n)} for n in procs],
             "temperature_c": list(temps),
         },
         "analysis": {"kind": "tran",

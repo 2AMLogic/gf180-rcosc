@@ -23,7 +23,7 @@ def request(proc_list, code, vdd, *, netlist=None, netlist_source="schematic"):
     r = gc.request("tt", code, vdd)
     r["netlist"] = f"tb_c{code:02X}_v{int(round(vdd * 10)):02d}.spice" if netlist is None else netlist
     r["netlist_source"] = netlist_source
-    r["corners"] = {"process": [{"name": p, "sections": [*gc.PROCESS_CORNERS[p], "cap_mim"]} for p in proc_list], "temperature_c": TEMPS}
+    r["corners"] = {"process": [{"name": p, "sections": gc.process_sections(p)} for p in proc_list], "temperature_c": TEMPS}
     # f_ta / f_tb give the 20-period window (clk rising edges 5..25).  klt sim emits every .meas at deck level, so neither FROM='f_ta' nor an
     # AVG with TRIG/TARG works; instead the bench integrates the supply current on a 1 nF capacitor (INTEG_LINES) and iq_run is the charge
     # gained between the same two edges over their time difference (positive = current drawn from VDD).

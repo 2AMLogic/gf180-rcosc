@@ -89,13 +89,12 @@ def write_tb(proc: str) -> str:
 
 
 def request(proc: str, tbname: str, temps, vdds, pdk_root: str | None = None) -> dict:
-    fets, res, mim = L.base.PROCESS_CORNERS[proc]
     meas = []
     for tag in ("lo", "hi", "cal"):
         for nm, rise in (("ta", FIRST), ("tb", LAST)):
             meas.append({"name": f"{nm}_{tag}", "unit": "s",
                          "spice": f".meas tran {nm}_{tag} WHEN v(clk_{tag})=v(vmid) RISE={rise}"})
-    models = {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"}
+    models = dict(L.base.PDK_MODELS)
     if pdk_root:
         models["pdk_root"] = pdk_root
     return {
@@ -104,7 +103,7 @@ def request(proc: str, tbname: str, temps, vdds, pdk_root: str | None = None) ->
         "netlist_source": "extracted",
         "models": models,
         "corners": {
-            "process": [{"name": proc, "sections": [fets, res, mim, "cap_mim"]}],
+            "process": [{"name": proc, "sections": L.base.process_sections(proc)}],
             "supply_v": {"VDD": list(vdds), "VHI": list(vdds)},
             "temperature_c": list(temps),
         },

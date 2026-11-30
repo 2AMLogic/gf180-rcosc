@@ -45,7 +45,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-from pvt_sweep import PROCESS_CORNERS, TEMPS_C, VDDS_V  # noqa: E402
+from pvt_sweep import (  # noqa: E402
+    PROCESS_CORNERS, PDK_MODELS, TEMPS_C, VDDS_V, process_sections,
+)
 
 # Calibration code: DR-0029 (amends DR-0023) re-centres it to 0xA4 on the comparator-H-fixed netlist;
 # the neighbour for the LSB step is CAL_CODE + 1.  `--cal-code` regenerates for another code.
@@ -96,9 +98,9 @@ def request(code: int, vdd: float) -> dict:
         "netlist": f"tb_{tag(code, vdd)}.spice",
         "engine": "ngspice",
         "netlist_source": "extracted",
-        "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
+        "models": dict(PDK_MODELS),
         "corners": {
-            "process": [{"name": n, "sections": [*PROCESS_CORNERS[n], "cap_mim"]}
+            "process": [{"name": n, "sections": process_sections(n)}
                         for n in PROCESS_CORNERS],
             "temperature_c": TEMPS_C,
         },

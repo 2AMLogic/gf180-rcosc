@@ -142,6 +142,19 @@ PROCESS_CORNERS = {
     "rc_s": ("typical", "res_ss", "mimcap_ss"),
 }
 
+# The `klt sim` request envelope's PDK / model selection, and the model-library
+# sections a process corner expands to.  One definition for every sim/ request
+# generator (#526): a PDK / lib-path change or a new always-on section is a
+# one-line edit here, and no generator can silently request different models
+# than its siblings.  Request builders copy the dict (`dict(PDK_MODELS)`) and
+# call `process_sections(name)` so no two requests alias one another.
+PDK_MODELS = {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"}
+
+
+def process_sections(name: str) -> list[str]:
+    """Fresh ``[fets, res, mimcap, "cap_mim"]`` section list for process corner ``name``."""
+    return [*PROCESS_CORNERS[name], "cap_mim"]
+
 TEMPS_C = [-40.0, 27.0, 85.0]
 VDDS_V = [3.0, 3.3, 3.6]
 

@@ -15,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-from pvt_sweep import PROCESS_CORNERS  # noqa: E402
+from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
 
 SRC = REPO / "sim" / "recentre" / "p3" / "rcosc_top_p3.spice"
 DUT = "rcosc_top_p3.spice"
@@ -90,9 +90,9 @@ def request(name, p):
         "netlist": f"tb_{name}.spice",
         "engine": "ngspice",
         "netlist_source": "schematic" if p.get("dut") == "schem" else "extracted",
-        "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
+        "models": dict(PDK_MODELS),
         "corners": {
-            "process": [{"name": p["process"], "sections": [*PROCESS_CORNERS[p["process"]], "cap_mim"]}],
+            "process": [{"name": p["process"], "sections": process_sections(p["process"])}],
             "temperature_c": [p["temp"]],
         },
         "analysis": {"kind": "tran", "args": f"200p {p['tstop']}"},

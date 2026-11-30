@@ -40,7 +40,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-from pvt_sweep import PROCESS_CORNERS, TEMPS_C, VDDS_V  # noqa: E402
+from pvt_sweep import (  # noqa: E402
+    PROCESS_CORNERS, PDK_MODELS, TEMPS_C, VDDS_V, process_sections,
+)
 
 CODE = 0xA3
 RAMP_NS = 1000
@@ -87,10 +89,9 @@ def request(tag: str, vdd: float, procs, temps) -> dict:
         "netlist": f"tb_{tag}.spice",
         "engine": "ngspice",
         "netlist_source": "schematic",
-        "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
+        "models": dict(PDK_MODELS),
         "corners": {
-            "process": [{"name": n, "sections": [PROCESS_CORNERS[n][0], PROCESS_CORNERS[n][1],
-                                                 PROCESS_CORNERS[n][2], "cap_mim"]} for n in procs],
+            "process": [{"name": n, "sections": process_sections(n)} for n in procs],
             "temperature_c": temps,
         },
         "analysis": {"kind": "tran", "args": f"{TSTEP} {TSTOP_NS}n"},
