@@ -1,5 +1,7 @@
 import datetime
 import hashlib
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -20,6 +22,23 @@ def test_sha256(tmp_path):
     p.write_bytes(b"abc")
     want = hashlib.sha256(b"abc").hexdigest()
     assert ec.sha256_bytes(b"abc") == ec.sha256_text("abc") == ec.sha256_file(p) == want
+
+
+def test_sha256_helpers_are_defined_once():
+    repo = Path(__file__).resolve().parent.parent
+    shared = {"sim/evidence_common.py", "sim/harness/evidence_store.py"}
+    offenders = []
+    for dirpath, dirnames, filenames in os.walk(repo):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        for name in filenames:
+            if name.endswith(".py"):
+                p = Path(dirpath) / name
+                rel = p.relative_to(repo).as_posix()
+                if rel not in shared and re.search(r"^def sha256_(bytes|text|file)\(", p.read_text(), re.M):
+                    offenders.append(rel)
+    assert offenders == [], (
+        f"local sha256_* re-definitions in {offenders}; call evidence_common.sha256_* instead "
+        f"(evidence_store's streaming sha256_file is the only allowed variant)")
 
 
 def test_is_synthetic():

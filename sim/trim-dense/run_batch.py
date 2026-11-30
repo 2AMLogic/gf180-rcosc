@@ -32,7 +32,6 @@ netlist copy is found to hash is likewise a refusal, not a silent pass.
     python3 -I sim/trim-dense/run_batch.py --bench-dir B --out-dir R [--limit N]
 """
 import argparse
-import hashlib
 import json
 import subprocess
 import sys
@@ -43,6 +42,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+if str(HERE.parent) not in sys.path:
+    sys.path.insert(0, str(HERE.parent))
+import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
+
 MAX_CONCURRENT = 2  # host rule: never above 2 on a shared dispatch worker
 
 
@@ -62,15 +65,11 @@ def read_json(p: Path):
         return None
 
 
-def sha256_file(p: Path) -> str:
-    return hashlib.sha256(p.read_bytes()).hexdigest()
-
-
 def bench_netlists(bench: Path) -> dict[str, set[str]]:
     """variant -> the sha256(s) of the DUT netlist copies prepare.py wrote into the bench."""
     found: dict[str, set[str]] = {}
     for p in sorted(bench.glob("*/*/rcosc_top_*.spice")):
-        found.setdefault(p.parent.parent.name, set()).add(sha256_file(p))
+        found.setdefault(p.parent.parent.name, set()).add(evidence_common.sha256_file(p))
     return found
 
 
@@ -95,7 +94,7 @@ def manifest_problems(bench: Path, out: Path) -> list[str]:
     bad = []
     want = man.get("provenance_sha256")
     prov = bench / "provenance.json"
-    got = sha256_file(prov) if prov.is_file() else None
+    got = evidence_common.sha256_file(prov) if prov.is_file() else None
     if want and got != want:
         bad.append(f"provenance.json sha256 {got} != manifest provenance_sha256 {want}")
     netlists = man.get("netlists") or {}

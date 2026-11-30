@@ -10,7 +10,6 @@ PDK-free, simulator-free, network-free; it only reads files and runs local
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import subprocess
@@ -18,6 +17,11 @@ import sys
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+
+_SIM_DIR = Path(__file__).resolve().parent.parent / "sim"
+if str(_SIM_DIR) not in sys.path:
+    sys.path.insert(0, str(_SIM_DIR))
+import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
 
 CANONICAL = "design/netlist/pvt_tb.spice"
 PEER = "design/netlist/rcosc_top.spice"
@@ -35,10 +39,6 @@ class Subckt:
     ports: list
     stmts: Counter
     commented: bool = False
-
-
-def sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def normalize(stmt: str) -> str:
@@ -218,15 +218,15 @@ def check_current_provenance(copy: Path, copy_bytes: bytes, canon_bytes: bytes, 
         return errors
     if dut["source"] != CANONICAL:
         errors.append(f"{label}: provenance {prov}: dut.source is {dut['source']!r}, expected {CANONICAL!r}")
-    if dut["source_sha256"] != sha256_bytes(canon_bytes):
+    if dut["source_sha256"] != evidence_common.sha256_bytes(canon_bytes):
         errors.append(
             f"{label}: provenance {prov}: dut.source_sha256 {dut['source_sha256']} "
-            f"!= current {CANONICAL} sha256 {sha256_bytes(canon_bytes)}"
+            f"!= current {CANONICAL} sha256 {evidence_common.sha256_bytes(canon_bytes)}"
         )
-    if dut["extracted_sha256"] != sha256_bytes(copy_bytes):
+    if dut["extracted_sha256"] != evidence_common.sha256_bytes(copy_bytes):
         errors.append(
             f"{label}: provenance {prov}: dut.extracted_sha256 {dut['extracted_sha256']} "
-            f"!= copy sha256 {sha256_bytes(copy_bytes)}"
+            f"!= copy sha256 {evidence_common.sha256_bytes(copy_bytes)}"
         )
     return errors
 
@@ -256,11 +256,13 @@ def check_archive(copy: Path, root: Path) -> list:
         src = git(root, "show", f"{sha}:{dut['source']}")
     except (subprocess.CalledProcessError, OSError):
         return [f"{label}: unverifiable: cannot resolve {sha}:{dut['source']}"]
-    if sha256_bytes(src) != dut["source_sha256"]:
-        errors.append(f"{label}: historical source sha256 {sha256_bytes(src)} != recorded {dut['source_sha256']}")
+    if evidence_common.sha256_bytes(src) != dut["source_sha256"]:
+        errors.append(f"{label}: historical source sha256 {evidence_common.sha256_bytes(src)} "
+                      f"!= recorded {dut['source_sha256']}")
     cb = copy.read_bytes()
-    if sha256_bytes(cb) != dut["extracted_sha256"]:
-        errors.append(f"{label}: copy sha256 {sha256_bytes(cb)} != recorded {dut['extracted_sha256']}")
+    if evidence_common.sha256_bytes(cb) != dut["extracted_sha256"]:
+        errors.append(f"{label}: copy sha256 {evidence_common.sha256_bytes(cb)} "
+                      f"!= recorded {dut['extracted_sha256']}")
     if errors:
         return errors
     ch = load_hierarchy(src.decode(), f"{sha}:{dut['source']}", errors, canonical=True)
