@@ -6,6 +6,37 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+## Entries
+
+### 2026-11-30
+
+- **Issue #536** (closed): signoff/verify-work-plan-region.py ALLOWED_SUFFIXES rejects *(held)* emitted by resynced guide.md
+- **PR #537**: fix: accept renderer-emitted *(held)* suffixes in plan-region guard
+- **Issue #531** (closed): Consolidate duplicated SPICE bench boilerplate and probed_dut across sim generators
+- **PR #535**: refactor: share bench header, DC trim sources, and probe taps
+- **Issue #533** (closed): Remove dr0044_table.py: hand-copied DR-0044 Iq table duplicates committed table.md
+- **PR #534**: refactor: parse DR-0044 Iq table from committed table.md
+- **Issue #529** (closed): Consolidate duplicated schematic rcosc_top DUT slicing from pvt_tb.spice into sim/pvt/pvt_sweep.py
+- **PR #532**: refactor(sim): define the schematic rcosc_top DUT slicer once in pvt_sweep for every generator
+- **Issue #527** (closed): Finish #526: trim-dense MODELS/sections and the manifest process_library_mapping "extra" literal
+- **PR #530**: refactor(sim): consolidate the manifest extra section and trim-dense's models/sections into pvt_sweep
+- **Issue #526** (closed): Consolidate duplicated PDK models/process-corner literals across sim request generators
+- **PR #528**: refactor(sim): define PDK_MODELS / process_sections once in pvt_sweep for every request generator
+- **Issue #523** (closed): Parameterize row-4/5/8 base request generators to eliminate global monkey-patching and duplicated CLI loops
+- **PR #525**: refactor: parameterize row-4/5/8 request generators, drop global monkey-patching
+- **Issue #521** (closed): Remove duplicate sha256 helpers superseded by sim/evidence_common.py
+- **PR #524**: refactor: replace local sha256 helper copies with evidence_common
+- **Issue #522** (closed): Fold the remaining two sim/ subprocess guards (temperature, trim-dense) into sim/conftest.py
+- **Issue #519** (closed): Consolidate six duplicated no_sim offline-guard fixtures into one shared conftest
+- **PR #520**: refactor: consolidate six per-suite no_sim offline guards into sim/conftest.py
+- **Issue #516** (closed): Share the single-point PVT measurement and retry loop between pvt_sweep.py and pex_pvt_sweep.py
+- **PR #518**: refactor: share the PVT single-point loop across sweep drivers
+- **Issue #515** (closed): Unify all four channel-routed leaf cell builders in layout/build_cells.py
+- **PR #517**: refactor: unify channel-routed leaf cell builders in build_cells.py
+- **Issue #513** (closed): Share the row-2 bench writer between gen_screen.py and gen_full.py
+- **PR #514**: refactor: extract shared write_bench helper for row2-trimsize CLIs
+- **PR #510**: chore: resync installed Loom surfaces
+
 ### 2026-11-26
 
 - **PR #506**: refactor(sim): import solve_ls from fit_weights in analyze_screen
