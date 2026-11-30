@@ -29,12 +29,12 @@ def bench(code: int, vdd: float = 3.3) -> str:
     return "\n".join(L) + "\n"
 
 
-def request(proc: str, code: int, vdd: float = 3.3) -> dict:
+def request(proc: str, code: int, vdd: float = 3.3, *, netlist_source: str = "extracted") -> dict:
     m = vdd / 2
     ms = [{"name": "f_ta", "spice": f".meas tran f_ta WHEN v(clk)={m:.4f} RISE=5", "unit": "s"},
           {"name": "f_tb", "spice": f".meas tran f_tb WHEN v(clk)={m:.4f} RISE=25", "unit": "s"},
           {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"}]
-    return {"netlist": f"tb_{proc}_c{code:02X}.spice", "engine": "ngspice", "netlist_source": "extracted",
+    return {"netlist": f"tb_{proc}_c{code:02X}.spice", "engine": "ngspice", "netlist_source": netlist_source,
             "models": dict(PDK_MODELS),
             "corners": {"process": [{"name": proc, "sections": process_sections(proc)}],
                         "temperature_c": [27.0]},
@@ -43,13 +43,22 @@ def request(proc: str, code: int, vdd: float = 3.3) -> dict:
             "options": {"timeout_s": 1800, "keep_artifacts": True, "ngspice_init": ["set measureprec=8"]}}
 
 
-if __name__ == "__main__":
-    out = Path(sys.argv[1])
+def write_calib(out: Path, dut: str, specs, *, netlist_source: str = "extracted") -> list:
+    """Write the DUT text plus one bench and one request per code of each `PROC:CODE[,CODE...]` spec (27 C / 3.3 V); returns
+    the request paths.  The row-4/5/8 campaign generators call this with their own DUT text instead of patching dut_text()."""
     out.mkdir(parents=True, exist_ok=True)
-    (out / DUT).write_text(dut_text())
-    for spec in sys.argv[2:]:
+    (out / DUT).write_text(dut)
+    names = []
+    for spec in specs:
         proc, codes = spec.split(":")
         for c in codes.split(","):
             c = int(c, 0)
             (out / f"tb_{proc}_c{c:02X}.spice").write_text(bench(c))
-            (out / f"request_{proc}_c{c:02X}.json").write_text(json.dumps(request(proc, c), indent=2) + "\n")
+            p = out / f"request_{proc}_c{c:02X}.json"
+            p.write_text(json.dumps(request(proc, c, netlist_source=netlist_source), indent=2) + "\n")
+            names.append(p)
+    return names
+
+
+if __name__ == "__main__":
+    write_calib(Path(sys.argv[1]), dut_text(), sys.argv[2:])
