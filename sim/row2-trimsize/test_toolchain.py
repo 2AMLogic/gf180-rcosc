@@ -256,6 +256,58 @@ def test_cli_refuses_an_occupied_bench_dir_and_preserves_its_sentinel(
     assert (out / "sentinel").read_bytes() == b"bench-data-do-not-touch"
 
 
+def test_gen_full_reuses_gen_screen_write_bench_in_isolated_mode(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import gen_full
+    import gen_screen
+
+    assert gen_full.write_bench is gen_screen.write_bench
+    assert gen_full.SRC == gen_screen.SRC
+
+    screen_out = tmp_path / "screen"
+    r_screen = _run_cli("gen_screen.py", screen_out, "--sizing", NAME)
+    assert r_screen.returncode == 0, r_screen.stderr
+    assert r_screen.stdout.strip() == f"114 requests across 2 variants -> {screen_out}"
+    screen_prov = json.loads((screen_out / "provenance.json").read_text())
+    assert list(screen_prov) == [
+        "kind", "evidence", "issue", "source_netlist",
+        "fit", "corner", "codes", "settings", "variants", "requests", "execution",
+    ]
+    assert screen_prov["kind"] == "row2-trimsize-screen-requests"
+    assert "corner_count" not in screen_prov["requests"][0]
+
+    full_out = tmp_path / "full"
+    r_full = _run_cli("gen_full.py", full_out, "--sizing", "ctrl", "--sizing", "ctrl")
+    assert r_full.returncode == 0, r_full.stderr
+    assert r_full.stdout.strip() == f"768 requests across 1 variants x 3 corners -> {full_out}"
+    full_prov = json.loads((full_out / "provenance.json").read_text())
+    assert list(full_prov) == [
+        "kind", "evidence", "issue", "source_netlist",
+        "corners", "settings", "variants", "requests", "execution",
+    ]
+    assert full_prov["kind"] == "row2-trimsize-full-requests"
+    req0_keys = list(full_prov["requests"][0])
+    assert req0_keys[req0_keys.index("netlist") + 1] == "corner_count"
+    assert full_prov["requests"][0]["corner_count"] == 1
+
+    dup_out = tmp_path / "dup"
+    rc_dup = gen_screen.write_bench(
+        dup_out,
+        source_netlist=SRC,
+        names=["ctrl"],
+        corner_specs=[("tt", 27.0, 3.3)],
+        codes=[0, 0],
+        tb_label="ext",
+        kind="row2-trimsize-full-requests",
+        prov_fields=lambda corners: {"corners": corners},
+        summary="{requests} requests -> {out}",
+        include_corner_count=True,
+    )
+    assert rc_dup == 1
+    assert "unique codes per corner and variant" in capsys.readouterr().err
+
+
 def _write_bench(bench: Path, tree: dict[tuple[str, str], list[str]]) -> dict[str, dict]:
     """Build a synthetic <bench>/<variant>/<corner>/{tb_<stem>.spice, request_<stem>.json}
     tree with repeated basenames across variants and corners."""

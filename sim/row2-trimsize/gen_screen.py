@@ -23,12 +23,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-sys.path.insert(0, str(REPO / "sim"))
-sys.path.insert(0, str(HERE))
+if str(REPO / "sim") not in sys.path:
+    sys.path.insert(0, str(REPO / "sim"))
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
 from _module_loader import load_module  # noqa: E402
 import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
 import variant  # noqa: E402
@@ -102,66 +105,86 @@ def main() -> int:
                             for n, w in ((sizing_from(args.fit, p, c), w) for p, c, w in fam)]
 
     proc, temp, vdd = (lambda p, t, v: (p, float(t), float(v)))(*args.corner.split(":"))
-    with prepare.claim_bench_dir(args.out) as claimed:
+    fit_rel = str(args.fit.relative_to(REPO)) if args.fit and args.fit.is_relative_to(REPO) else None
+    return write_bench(args.out, source_netlist=args.source_netlist, names=names,
+                       corner_specs=[(proc, temp, vdd)], codes=CARRY_CODES, tb_label="screen",
+                       kind="row2-trimsize-screen-requests",
+                       prov_fields=lambda corners: {"fit": fit_rel, "corner": corners[0], "codes": CARRY_CODES},
+                       summary="{requests} requests across {variants} variants -> {out}")
+
+
+def write_bench(out: Path, *, source_netlist: Path, names: Sequence[str],
+                corner_specs: Sequence[tuple[str, float, float]], codes: Iterable[int],
+                tb_label: str, kind: str,
+                prov_fields: Callable[[list[dict[str, object]]], Mapping[str, object]],
+                summary: str, include_corner_count: bool = False) -> int:
+    with prepare.claim_bench_dir(out) as claimed:
         if not claimed:
-            print(f"error: {args.out} exists and is not empty", file=sys.stderr)
+            print(f"error: {out} exists and is not empty", file=sys.stderr)
             return 1
-        return _write_bench(args, names, proc, temp, vdd)
 
+        grid = prepare.grid_definition()
+        corners = prepare.validate_corners(list(corner_specs), grid)
+        code_list = list(codes)
+        cfg = dict(prepare.DEFAULTS)
+        src_text = source_netlist.read_text()
+        pin_order = prepare.check_dut(src_text, str(source_netlist))
 
-def _write_bench(args, names, proc, temp, vdd) -> int:
-    out = args.out
-    grid = prepare.grid_definition()
-    corners = prepare.validate_corners([(proc, temp, vdd)], grid)
-    cfg = dict(prepare.DEFAULTS)
-    src_text = args.source_netlist.read_text()
-    pin_order = prepare.check_dut(src_text, str(args.source_netlist))
-    ctag = prepare.corner_tag(*corners[0])
+        entries = []
+        for name in names:
+            dut = variant.build(src_text, name)
+            dut_name = f"rcosc_top_{name}.spice"
+            dut_sha = evidence_common.sha256_bytes(dut.encode())
+            sw = variant.sw_mult(name)
+            for proc, temp, vdd in corners:
+                ctag = prepare.corner_tag(proc, temp, vdd)
+                d = out / name / ctag
+                d.mkdir(parents=True)
+                # one DUT copy per (variant, corner) dir: the tb .include is relative
+                (d / dut_name).write_text(dut)
+                for code in code_list:
+                    ct = prepare.code_tag(code)
+                    tb = prepare.tb_text(tb_label, code, vdd, dut_name, cfg, pin_order)
+                    req_doc = prepare.request("ext", f"tb_{ct}.spice", proc, temp, vdd, grid, cfg)
+                    req = json.dumps(req_doc, indent=2) + "\n"
+                    (d / f"tb_{ct}.spice").write_text(tb)
+                    (d / f"request_{ct}.json").write_text(req)
+                    entries.append({
+                        "tag": f"{name}_{ctag}_{ct}", "variant": name, "corner": ctag,
+                        "process": proc, "temperature_c": temp, "vdd_v": vdd,
+                        "code": code, "code_hex": f"0x{code:02X}",
+                        "request": f"{name}/{ctag}/request_{ct}.json",
+                        "netlist": f"{name}/{ctag}/tb_{ct}.spice",
+                        **({"corner_count": 1} if include_corner_count else {}),
+                        "dut_sha256": dut_sha, "sw_mult": sw,
+                        "sha256": {"request": evidence_common.sha256_bytes(req.encode()),
+                                   "netlist": evidence_common.sha256_bytes(tb.encode())},
+                    })
 
-    entries = []
-    for name in names:
-        d = out / name / ctag
-        d.mkdir(parents=True)
-        dut = variant.build(src_text, name)
-        dut_name = f"rcosc_top_{name}.spice"
-        (d / dut_name).write_text(dut)
-        dut_sha = evidence_common.sha256_bytes(dut.encode())
-        for code in CARRY_CODES:
-            ct = prepare.code_tag(code)
-            tb = prepare.tb_text("screen", code, vdd, dut_name, cfg, pin_order)
-            req = json.dumps(prepare.request("ext", f"tb_{ct}.spice", proc, temp, vdd, grid, cfg), indent=2) + "\n"
-            (d / f"tb_{ct}.spice").write_text(tb)
-            (d / f"request_{ct}.json").write_text(req)
-            entries.append({
-                "tag": f"{name}_{ctag}_{ct}", "variant": name, "corner": ctag,
-                "process": proc, "temperature_c": temp, "vdd_v": vdd,
-                "code": code, "code_hex": f"0x{code:02X}",
-                "request": f"{name}/{ctag}/request_{ct}.json",
-                "netlist": f"{name}/{ctag}/tb_{ct}.spice",
-                "dut_sha256": dut_sha,
-                "sw_mult": variant.sw_mult(name),
-                "sha256": {"request": evidence_common.sha256_bytes(req.encode()),
-                           "netlist": evidence_common.sha256_bytes(tb.encode())},
-            })
+        expect = len(names) * len(corners) * len(code_list)
+        if len(entries) != expect or len({e["tag"] for e in entries}) != expect:
+            msg = f"internal: request set is not exactly {len(code_list)} unique codes per corner and variant"
+            print(msg, file=sys.stderr)
+            return 1
 
-    prov = {
-        "kind": "row2-trimsize-screen-requests",
-        "evidence": "NOT EVIDENCE: offline request generation, no simulation was run",
-        "issue": 460,
-        "source_netlist": {
-            "path": str(args.source_netlist.relative_to(REPO)),
-            "sha256": evidence_common.sha256_file(args.source_netlist)},
-        "fit": str(args.fit.relative_to(REPO)) if args.fit and args.fit.is_relative_to(REPO) else None,
-        "corner": {"tag": ctag, "process": proc, "temperature_c": temp, "vdd_v": vdd},
-        "codes": CARRY_CODES,
-        "settings": {k: cfg[k] for k in prepare.DEFAULTS},
-        "variants": names,
-        "requests": entries,
-        "execution": {"backend": "batch only (run_set.py); local grids forbidden (host rule)"},
-    }
-    (out / "provenance.json").write_text(json.dumps(prov, indent=2) + "\n")
-    print(f"{len(entries)} requests across {len(names)} variants -> {out}")
-    return 0
+        corner_dicts = [{"tag": prepare.corner_tag(*c), "process": c[0], "temperature_c": c[1], "vdd_v": c[2]}
+                        for c in corners]
+        prov = {
+            "kind": kind,
+            "evidence": "NOT EVIDENCE: offline request generation, no simulation was run",
+            "issue": 460,
+            "source_netlist": {
+                "path": str(source_netlist.relative_to(REPO)),
+                "sha256": evidence_common.sha256_file(source_netlist)},
+            **prov_fields(corner_dicts),
+            "settings": {k: cfg[k] for k in prepare.DEFAULTS},
+            "variants": list(names),
+            "requests": entries,
+            "execution": {"backend": "batch only (run_set.py); local grids forbidden (host rule)"},
+        }
+        (out / "provenance.json").write_text(json.dumps(prov, indent=2) + "\n")
+        print(summary.format(requests=len(entries), variants=len(names), corners=len(corners), out=out))
+        return 0
 
 
 if __name__ == "__main__":
