@@ -37,7 +37,8 @@ from _module_loader import load_module  # noqa: E402
 import git_provenance  # noqa: E402  shared git HEAD/dirty helper (#216)
 import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-from pvt_sweep import PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections  # noqa: E402
+from pvt_sweep import (  # noqa: E402
+    PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections, process_library_mapping)
 
 
 def _load_waveform_prepare():
@@ -268,9 +269,7 @@ def generate(out: Path, cfg: dict | None = None) -> dict:
                  "pins": TRIM_BITS, "backgrounds": list(cfg["backgrounds"]), "m_fracs": list(cfg["m_fracs"]),
                  "cases": len(seen), "requests": len(reqs),
                  "case_list_sha256": sha256_text("\n".join(expected))},
-        "process_library_mapping": {p: {"fets": PROCESS_CORNERS[p][0], "res": PROCESS_CORNERS[p][1],
-                                        "mimcap": PROCESS_CORNERS[p][2], "extra": "cap_mim"}
-                                    for p in PROCESSES},
+        "process_library_mapping": {p: process_library_mapping(p) for p in PROCESSES},
         "models": MODELS,
         "dut": {"source": "design/netlist/pvt_tb.spice", "source_sha256": sha256(SRC),
                 "subckt": SUBCKT, "extracted_file": BANK_FILE,
