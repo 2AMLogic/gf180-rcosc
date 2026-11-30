@@ -16,11 +16,5 @@ CODES = {"tt": 171, "ff": 80, "ss": 218}
 
 if __name__ == "__main__":
     out = Path(sys.argv[1])
-    out.mkdir(parents=True, exist_ok=True)
-    src = out / "rcosc_top_variant_src.spice"
-    src.write_text(variant.build(g.SRC.read_text()))
-    g.SRC = src
-    g.CODES.clear()
-    g.CODES.update(CODES)
-    for n in g.generate(out):
+    for n in g.generate(out, dut_text=variant.build(g.SRC.read_text()), codes=CODES):
         print(n)

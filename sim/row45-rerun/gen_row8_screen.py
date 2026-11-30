@@ -129,16 +129,8 @@ def delay_request(temps, vdd: float) -> dict:
 
 # --- Iq grid: held codes per process (one process per request) + 0xFF all-process requests -----
 def iq_request(proc: str, code: int, vdd: float) -> dict:
-    r = gc.request(proc, code, vdd)
-    r["netlist"] = f"tb_iq_{proc}_c{code:02X}_v{int(round(vdd * 10)):02d}.spice"
-    r["corners"]["temperature_c"] = list(gi.TEMPS)  # gc.request pins [27]; the held-code grid needs all three
-    m = vdd / 2
-    r["measurements"] = r["measurements"][:2] + [
-        {"name": "q_a", "spice": f".meas tran q_a FIND v(qint) WHEN v(clk)={m:.4f} RISE=5", "unit": "V"},
-        {"name": "q_b", "spice": f".meas tran q_b FIND v(qint) WHEN v(clk)={m:.4f} RISE=25", "unit": "V"},
-        {"name": "iq_run", "spice": ".meas tran iq_run PARAM='(q_b-q_a)*1n/(f_tb-f_ta)'", "unit": "A"}]
-    r["analysis"] = {"kind": "tran", "args": "200p 4000n"}
-    return r
+    """Held-code request: one process per request, the bench named per process (the row-8 table reads tb_iq_<proc>_c<code>_v<vdd>)."""
+    return gi.request([proc], code, vdd, netlist=f"tb_iq_{proc}_c{code:02X}_v{int(round(vdd * 10)):02d}.spice", netlist_source="extracted")
 
 
 def _startup_gen():
@@ -170,30 +162,19 @@ if __name__ == "__main__":
             print(f"{name}: {what or 'unmodified'}")
     elif mode == "calib":
         out, name = Path(sys.argv[2]), sys.argv[3]
-        out.mkdir(parents=True, exist_ok=True)
-        write(out, gc.DUT, dut_text(name))
-        for spec in sys.argv[4:]:
-            proc, codes = spec.split(":")
-            for c in codes.split(","):
-                c = int(c, 0)
-                write(out, f"tb_{proc}_c{c:02X}.spice", gc.bench(c))
-                write(out, f"request_{proc}_c{c:02X}.json", json.dumps(gc.request(proc, c), indent=2) + "\n")
+        for p in [out / gc.DUT, *gc.write_calib(out, dut_text(name), sys.argv[4:])]:
+            print(p)
     elif mode == "iq":
         out, name = Path(sys.argv[2]), sys.argv[3]
         codes = {k: int(v, 0) for k, v in (p.split("=") for p in sys.argv[4].split(","))}
-        out.mkdir(parents=True, exist_ok=True)
-        write(out, gc.DUT, dut_text(name))
-        for proc, code in sorted(codes.items()):
+        # the 0xFF set, one request per supply over all processes (DR-0044 shape); the DUT is the DR-0044 extraction variant, not the schematic
+        for p in [out / gc.DUT, *gi.write_iq(out, dut_text(name), [0xFF], netlist_source="extracted", req_prefix="request_iq")]:
+            print(p)
+        for proc, code in sorted(codes.items()):  # the held codes, one process per request
             for vdd in gi.VDDS:
                 r = iq_request(proc, code, vdd)
                 write(out, r["netlist"], gc.bench(code, vdd) + gi.INTEG_LINES)
-                write(out, f"request_iq_{proc}_c{code:02X}_v{int(round(vdd * 10)):02d}.json",
-                      json.dumps(r, indent=2) + "\n")
-        for vdd in gi.VDDS:  # the 0xFF set, one request per supply over all processes (DR-0044 shape)
-            r = gi.request(gi.PROCS, 0xFF, vdd)
-            r["netlist_source"] = "extracted"  # the DUT here is the DR-0044 extraction variant, not the schematic
-            write(out, r["netlist"], gc.bench(0xFF, vdd) + gi.INTEG_LINES)
-            write(out, f"request_iq_cFF_v{int(round(vdd * 10)):02d}.json", json.dumps(r, indent=2) + "\n")
+                write(out, f"request_iq_{proc}_c{code:02X}_v{int(round(vdd * 10)):02d}.json", json.dumps(r, indent=2) + "\n")
     elif mode == "delay":
         out, name = Path(sys.argv[2]), sys.argv[3]
         code = int(dict(p.split("=") for p in sys.argv[4].split(","))["ff"], 0)
