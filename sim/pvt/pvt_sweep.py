@@ -149,11 +149,27 @@ PROCESS_CORNERS = {
 # than its siblings.  Request builders copy the dict (`dict(PDK_MODELS)`) and
 # call `process_sections(name)` so no two requests alias one another.
 PDK_MODELS = {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"}
+# The one always-on section every corner's triple is extended with.  The
+# request envelope gets it from `process_sections` and the provenance
+# manifests record it as `extra` via `process_library_mapping` (#527), so the
+# two spellings cannot drift apart.
+EXTRA_SECTION = "cap_mim"
 
 
 def process_sections(name: str) -> list[str]:
-    """Fresh ``[fets, res, mimcap, "cap_mim"]`` section list for process corner ``name``."""
-    return [*PROCESS_CORNERS[name], "cap_mim"]
+    """Fresh ``[fets, res, mimcap, EXTRA_SECTION]`` section list for process corner ``name``."""
+    return [*PROCESS_CORNERS[name], EXTRA_SECTION]
+
+
+def process_library_mapping(name: str) -> dict:
+    """Fresh ``{"fets", "res", "mimcap", "extra"}`` manifest record for process corner ``name``.
+
+    The committed ``sim/*/provenance.json`` files carry this record verbatim,
+    so the key order and the ``extra`` spelling are frozen; both come from the
+    one ``PROCESS_CORNERS`` / ``EXTRA_SECTION`` pair ``process_sections`` reads.
+    """
+    fets, res, mimcap = PROCESS_CORNERS[name]
+    return {"fets": fets, "res": res, "mimcap": mimcap, "extra": EXTRA_SECTION}
 
 
 def schematic_dut_lines(src: Path = NETLIST) -> list[str]:
@@ -176,6 +192,7 @@ def schematic_dut_lines(src: Path = NETLIST) -> list[str]:
     if end is None:
         raise ValueError(f"{src}: no `.end` after the rcosc_top.sym marker")
     return [l for l in text[start:end] if not l.startswith(("** sym_path:", "** sch_path:"))]
+
 
 TEMPS_C = [-40.0, 27.0, 85.0]
 VDDS_V = [3.0, 3.3, 3.6]

@@ -59,7 +59,6 @@ import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
 N_CODES = 256
 TRIM_BITS = 8
 PINS = ["clk"] + [f"t{i}" for i in range(TRIM_BITS)] + ["vdd", "vss"]
-MODELS = {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"}
 VARIANTS = ("sch", "ext")
 DEFAULT_CORNERS = (("tt", 27.0, 3.3), ("ss", -40.0, 3.0), ("ff", 85.0, 3.6))
 
@@ -104,6 +103,8 @@ def _pvt():
 def grid_definition() -> dict:
     m = _pvt()
     return {"process_corners": {k: list(v) for k, v in m.PROCESS_CORNERS.items()},
+            "process_sections": {k: m.process_sections(k) for k in m.PROCESS_CORNERS},
+            "models": dict(m.PDK_MODELS),
             "temps_c": list(m.TEMPS_C), "vdds_v": list(m.VDDS_V)}
 
 
@@ -195,9 +196,9 @@ def request(variant: str, tb_name: str, proc: str, temp: float, vdd: float, grid
         "netlist": tb_name,
         "engine": "ngspice",
         "netlist_source": "schematic" if variant == "sch" else "extracted",
-        "models": dict(MODELS),
+        "models": dict(grid["models"]),
         "corners": {
-            "process": [{"name": proc, "sections": [*grid["process_corners"][proc], "cap_mim"]}],
+            "process": [{"name": proc, "sections": list(grid["process_sections"][proc])}],
             "temperature_c": [temp],
         },
         "analysis": {"kind": "tran", "args": f"{cfg['tstep']} {cfg['tstop']}"},
@@ -330,8 +331,8 @@ def generate(out: Path, schematic: Path | None, extracted: Path | None,
             "pvt_grid_source": "sim/pvt/pvt_sweep.py",
             "pvt_grid_source_sha256": sha256_file(REPO / "sim" / "pvt" / "pvt_sweep.py"),
             "corners": [{"tag": corner_tag(*c), "process": c[0], "temperature_c": c[1], "vdd_v": c[2],
-                         "sections": [*grid["process_corners"][c[0]], "cap_mim"]} for c in corners],
-            "models": MODELS,
+                         "sections": list(grid["process_sections"][c[0]])} for c in corners],
+            "models": grid["models"],
             "codes": {"first": 0, "last": N_CODES - 1, "count": N_CODES},
             "settings": settings,
             "units": {"time": "s", "frequency": "Hz", "temperature": "C", "voltage": "V"},
