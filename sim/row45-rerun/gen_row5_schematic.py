@@ -14,10 +14,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(REPO / "sim" / "row45-attribution"))
 sys.path.insert(0, str(HERE))
 import gen_calib_requests as gc  # noqa: E402
 import gen_stage_requests as gs  # noqa: E402
+from pvt_sweep import schematic_dut_lines  # noqa: E402
 
 SRC = REPO / "design" / "netlist" / "pvt_tb.spice"
 # probe pin -> schematic net (top level of rcosc_top.sch); same pin order as the extracted-netlist probes
@@ -27,10 +29,7 @@ HEAD = ".subckt rcosc_top vdd vss clk t0 t1 t2 t3 t4 t5 t6 t7"
 
 
 def dut_text(probed: bool) -> str:
-    text = SRC.read_text().splitlines()
-    start = next(i for i, l in enumerate(text) if "expanding" in l and "rcosc_top.sym" in l)
-    end = next(i for i, l in enumerate(text) if l.strip() == ".end")
-    block = [l for l in text[start:end] if not l.startswith(("** sym_path:", "** sch_path:"))]
+    block = schematic_dut_lines(SRC)
     if probed:
         i = block.index(HEAD)
         block[i] = HEAD + " " + " ".join(NETS)

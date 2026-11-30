@@ -24,7 +24,7 @@ from pathlib import Path
 
 here = Path(__file__).parent
 sys.path.insert(0, str(here.parent.parent / "pvt"))
-from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
+from pvt_sweep import PDK_MODELS, process_sections, schematic_dut_lines  # noqa: E402
 
 CODE = 0xA3
 VDDS = [3.0, 3.3, 3.6]
@@ -40,10 +40,7 @@ SRC = here.parent.parent.parent / "design" / "netlist" / "pvt_tb.spice"
 # schematic subckt's own pin order is vdd vss clk t0..t7, so the wrapper below
 # renames it `rcosc_top_core` and declares `rcosc_top` in the extracted
 # (alphabetical) order around it.  No device or connection is edited.
-text = SRC.read_text().splitlines()
-start = next(i for i, l in enumerate(text) if "expanding" in l and "rcosc_top.sym" in l)
-end = next(i for i, l in enumerate(text) if l.strip() == ".end")
-block = [l for l in text[start:end] if not l.startswith(("** sym_path:", "** sch_path:"))]
+block = schematic_dut_lines(SRC)
 hdr = next(i for i, l in enumerate(block) if l.lower().startswith(".subckt rcosc_top "))
 assert block[hdr].split()[2:] == "vdd vss clk t0 t1 t2 t3 t4 t5 t6 t7".split(), block[hdr]
 block[hdr] = ".subckt rcosc_top_core vdd vss clk t0 t1 t2 t3 t4 t5 t6 t7"
