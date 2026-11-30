@@ -54,6 +54,14 @@ sides (schematic + extracted, same run/host):
   frequency-at-code callback is this driver's own, running through its
   two-sided `run_point` so every calibration sim is logged under this
   run's own `corners/<runid>/` beside the PEX points.
+
+Every point, on both sides, is measured through `pvt_sweep.simulate_point`
+(issue #516): the same deck, TSTOP_NS_RETRY retry window, f/period
+extraction, status classification and `====` corner-log header as the
+schematic `pvt_sweep.run_point`, so the post-layout re-verification cannot
+drift from the schematic campaign's measurement methodology. This driver
+adds only the side-qualified stem, its own path/banner strings and the
+side-aware `Result`.
 """
 
 from __future__ import annotations
@@ -279,50 +287,36 @@ def run_point(
     log_dir: Path,
     runid: str,
 ) -> Result:
-    tstop = base.TSTOP_NS_DEFAULT
-    last: Result | None = None
-    for attempt in (1, 2):
-        rundir = build_dir / f"{side}_{point.key}" / f"t{tstop}"
-        rundir.mkdir(parents=True, exist_ok=True)
-        deck = base.compose_deck(netlist_text, model_dir, point, tstop)
-        out, elapsed, returncode = base.run_ngspice_deck(rundir, deck)
-        m_f, m_p = base.FOSC_RE.search(out), base.PERIOD_RE.search(out)
-        log_rel = f"sim/pvt-postlayout/corners/{runid}/{side}_{point.key}.log"
-        header = (
-            "====================================================================\n"
-            f"gf180-rcosc post-layout PEX PVT run: {side}_{point.key}\n"
-            f"side        : {side}\n"
-            f"run id      : {runid}\n"
-            f"process     : {point.process} "
-            f"(fets={base.PROCESS_CORNERS[point.process][0]} "
-            f"res={base.PROCESS_CORNERS[point.process][1]} "
-            f"mimcap={base.PROCESS_CORNERS[point.process][2]})\n"
-            f"temperature : {point.temp_c:g} C\n"
-            f"supply      : {point.vdd_v:g} V\n"
-            f"trim code   : 0x{point.code:02X} ({point.code})\n"
-            f"transient   : tran {base.TSTEP} {tstop}n, "
-            f"f = {base.MEAS_LAST_EDGE - base.MEAS_FIRST_EDGE} periods / "
-            f"(t[rise={base.MEAS_LAST_EDGE}] - t[rise={base.MEAS_FIRST_EDGE}])\n"
-            f"wall clock  : {elapsed:.1f} s\n"
-            f"exit status : {returncode}\n"
-            "====================================================================\n"
-        )
-        (log_dir / f"{side}_{point.key}.log").write_text(header + out)
-        if m_f and m_p:
-            f_hz = float(m_f.group(1))
-            per = float(m_p.group(1))
-            status = "ok" if (f_hz > 0 and per > 0) else "nonpositive"
-            last = Result(side, point, f_hz, per, status, log_rel, tstop, elapsed)
-            if status == "ok":
-                return last
-        else:
-            last = Result(
-                side, point, None, None, "no-measurement", log_rel, tstop, elapsed
-            )
-        if attempt == 1:
-            tstop = base.TSTOP_NS_RETRY
-    assert last is not None
-    return last
+    """Measure one operating point on one side through pvt_sweep's shared
+    ``simulate_point`` (issue #516): same deck, TSTOP_NS_RETRY retry window,
+    f/period extraction and status classification as the schematic
+    ``pvt_sweep.run_point``, so the two drivers cannot drift apart in how
+    they measure f.  Only the side-qualified stem, the post-layout path and
+    banner strings, and the side-aware ``Result`` wrapper are this driver's.
+    """
+    stem = f"{side}_{point.key}"
+    res = base.simulate_point(
+        netlist_text,
+        model_dir,
+        point,
+        build_dir,
+        log_dir,
+        runid,
+        stem=stem,
+        corners_prefix="sim/pvt-postlayout/corners",
+        banner_title="gf180-rcosc post-layout PEX PVT run",
+        extra_header=f"side        : {side}\n",
+    )
+    return Result(
+        side,
+        res.point,
+        res.f_hz,
+        res.period_s,
+        res.status,
+        res.log_path,
+        res.tstop_ns,
+        res.seconds,
+    )
 
 
 def run_guardrail_passes(

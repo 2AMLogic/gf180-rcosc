@@ -354,21 +354,46 @@ FOSC_RE = re.compile(r"^\s*fosc\s*=\s*([-+0-9.eE]+)\s*$", re.M)
 PERIOD_RE = re.compile(r"^\s*period\s*=\s*([-+0-9.eE]+)\s*$", re.M)
 
 
-def run_point(camp: Campaign, netlist_text: str, point: Point) -> Result:
-    """Simulate one operating point.  Results are cached and never re-run."""
+def simulate_point(
+    netlist_text: str,
+    model_dir: Path,
+    point: Point,
+    build_dir: Path,
+    log_dir: Path,
+    runid: str,
+    *,
+    stem: str,
+    corners_prefix: str = "sim/pvt/corners",
+    banner_title: str = "gf180-rcosc PVT corner run",
+    extra_header: str = "",
+) -> Result:
+    """Shared single-point measurement, retry loop and corner log (issue #516).
+
+    Simulates ``point`` once at ``TSTOP_NS_DEFAULT`` and, unless that yields
+    a positive frequency, once more at ``TSTOP_NS_RETRY``, then classifies
+    the last attempt.  Each attempt runs in ``<build_dir>/<stem>/t<tstop>``
+    and the last attempt's ``====`` header plus merged ngspice output is
+    written to ``<log_dir>/<stem>.log``.  This is the one home of that
+    methodology for the two frequency-sweep drivers -- this module's own
+    ``run_point`` and ``pex_pvt_sweep.run_point`` -- so a schematic and a
+    post-layout run can never drift apart in how they measure f; only the
+    driver-specific strings are parameters.  ``delay_probe.py`` keeps its
+    own wrdata flow and does not come through here.
+    """
     tstop = TSTOP_NS_DEFAULT
     last: Result | None = None
     for attempt in (1, 2):
-        rundir = camp.build_dir / point.key / f"t{tstop}"
+        rundir = build_dir / stem / f"t{tstop}"
         rundir.mkdir(parents=True, exist_ok=True)
-        deck = compose_deck(netlist_text, camp.model_dir, point, tstop)
+        deck = compose_deck(netlist_text, model_dir, point, tstop)
         out, elapsed, returncode = run_ngspice_deck(rundir, deck)
         m_f, m_p = FOSC_RE.search(out), PERIOD_RE.search(out)
-        log_rel = f"sim/pvt/corners/{camp.runid}/{point.key}.log"
+        log_rel = f"{corners_prefix}/{runid}/{stem}.log"
         header = (
             "====================================================================\n"
-            f"gf180-rcosc PVT corner run: {point.key}\n"
-            f"run id      : {camp.runid}\n"
+            f"{banner_title}: {stem}\n"
+            f"{extra_header}"
+            f"run id      : {runid}\n"
             f"process     : {point.process} "
             f"(fets={PROCESS_CORNERS[point.process][0]} "
             f"res={PROCESS_CORNERS[point.process][1]} "
@@ -383,7 +408,7 @@ def run_point(camp: Campaign, netlist_text: str, point: Point) -> Result:
             f"exit status : {returncode}\n"
             "====================================================================\n"
         )
-        (camp.log_dir / f"{point.key}.log").write_text(header + out)
+        (log_dir / f"{stem}.log").write_text(header + out)
         if m_f and m_p:
             f_hz = float(m_f.group(1))
             per = float(m_p.group(1))
@@ -406,6 +431,19 @@ def run_point(camp: Campaign, netlist_text: str, point: Point) -> Result:
             tstop = TSTOP_NS_RETRY  # window may have been too short at a slow corner
     assert last is not None
     return last
+
+
+def run_point(camp: Campaign, netlist_text: str, point: Point) -> Result:
+    """Simulate one operating point.  Results are cached and never re-run."""
+    return simulate_point(
+        netlist_text,
+        camp.model_dir,
+        point,
+        camp.build_dir,
+        camp.log_dir,
+        camp.runid,
+        stem=point.key,
+    )
 
 
 def simulate(
