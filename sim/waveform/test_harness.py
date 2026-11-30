@@ -15,9 +15,11 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import analyze  # noqa: E402
 import prepare  # noqa: E402
+from _synthetic import corner, write_report, write_wf  # noqa: E402
 
 VDD = 3.3
 CAL_RUN = prepare.REPO / "sim" / "pvt" / "results" / "20260923T030125Z"
@@ -203,31 +205,6 @@ def test_invalid_waveforms():
 
 # -------------------------------------------------------- report flow ------
 
-def write_report(tmp, corners, status="pass", **extra):
-    rep = {"schema_version": 3, "status": status, "corner_count": len(corners),
-           "synthetic": True, "corners": corners, **extra}
-    p = tmp / "report.json"
-    p.write_text(json.dumps(rep))
-    return p
-
-
-def write_wf(tmp, name, tcv, drop=None):
-    t, c, v = tcv
-    d = tmp / name
-    d.mkdir()
-    variables = [{"name": "time"}, {"name": "v(clk)"}, {"name": "v(vdd)"}]
-    if drop:
-        variables = [x for x in variables if x["name"] != drop]
-    pts = [[a, b, e] if not drop else [a, b] for a, b, e in zip(t, c, v)]
-    (d / "waveform.raw.json").write_text(json.dumps({"variables": variables, "points": pts}))
-    return str(d / "waveform.raw.json")
-
-
-def corner(proc, temp, wf=None, status="pass"):
-    return {"process": proc, "temperature_c": temp, "status": status,
-            "artifacts": {"waveform": wf} if wf else {}}
-
-
 def test_report_ok_failed_missing_and_exit_labels(tmp_path):
     good = write_wf(tmp_path, "g", steady())
     short = write_wf(tmp_path, "s", steady(n=15, period=80 * NS))
@@ -291,21 +268,7 @@ def test_cli_exit_code(tmp_path):
 
 # ------------------------------------------------------------- prepare -----
 
-@pytest.fixture
-def no_sim(monkeypatch):
-    """Fail if prepare shells out to anything but read-only git."""
-    real = subprocess.run
-    calls = []
-
-    def guard(cmd, *a, **k):
-        calls.append(cmd)
-        assert cmd[0] == "git" and cmd[1] in ("ls-files", "log", "rev-parse"), cmd
-        return real(cmd, *a, **k)
-    monkeypatch.setattr(prepare.subprocess, "run", guard)
-    return calls
-
-
-def test_generate_requests_offline(tmp_path, no_sim):
+def test_generate_requests_offline(tmp_path, read_only_git):
     cal = prepare.load_calibration(CAL_RUN)
     prov = prepare.generate(tmp_path, cal)
     assert cal["codes"] == {"tt": 163, "ss": 205, "ff": 89}
@@ -341,13 +304,13 @@ def test_generate_requests_offline(tmp_path, no_sim):
     assert c["campaign_dir"] == "sim/pvt/results/20260923T030125Z" and c["manifest_sha256"]
     assert c["committing_hash"] and c["campaign_git_sha"]
     assert "NOT EVIDENCE" in prov["evidence"]
-    assert all(cm[0] == "git" for cm in no_sim)
+    assert all(cm[0] == "git" for cm in read_only_git)
     # the existing startup tooling's request keys are a superset-compatible shape
     st = json.loads((prepare.REPO / "sim" / "startup" / "request_v33.json").read_text())
     assert set(st) == set(req)
 
 
-def test_probe_option_single_corner(tmp_path, no_sim):
+def test_probe_option_single_corner(tmp_path, read_only_git):
     cal = prepare.load_calibration(CAL_RUN)
     prov = prepare.generate(tmp_path, cal, probe="tt:27:3.3")
     assert len(prov["requests"]) == 1 and prov["grid"]["points"] == 1

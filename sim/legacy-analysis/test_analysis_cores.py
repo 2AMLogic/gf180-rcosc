@@ -708,3 +708,148 @@ def test_run_ngspice_deck_stdout_stderr_merge_order(tmp_path, monkeypatch):
     out, _elapsed, returncode = pvt.run_ngspice_deck(rundir, ".end\n")
     assert returncode == 0
     assert out == "A\nC\n\nB\n"
+
+
+# --------------------------------------------------- pvt: run_point (#516)
+#
+# run_point delegates to simulate_point -- the single home of the
+# single-point measurement, TSTOP_NS_RETRY retry loop and corner-log
+# formatter that pex_pvt_sweep.run_point also wraps (issue #516). A scripted
+# stand-in for run_ngspice_deck hands each attempt its own merged output, so
+# the per-attempt rundir/deck, the Result fields and the written corner log
+# are all observable; the log is compared byte-for-byte against the format
+# the pre-#516 driver wrote (the literal golden below), so sharing the loop
+# cannot drift a committed log's bytes. Synthetic, no ngspice, no PDK; not
+# evidence.
+
+_RP_RUNID = "20260101T000000Z"
+_RP_PT = pvt.Point("ss", -40.0, 3.0, 0x80)
+_RP_KEY = "ss_T-040C_V3p0_code0x80"
+_RP_NETLIST = (
+    "* synthetic netlist, not evidence\n"
+    ".include pvt_corner.spice\n"
+    ".include pvt_control.spice\n"
+    ".end\n"
+)
+_RP_OK_OUT = "fosc = 4.8e7\nperiod = 2.0833333e-08\n"
+_RP_TAIL_OUT = "".join(f"ngspice noise line {i}\n" for i in range(8))
+
+# id, per-attempt (merged out, elapsed s, returncode), then the expected
+# Result: status, (f_hz, period_s), tstop_ns
+_RP_SCENARIOS = [
+    ("first-attempt-ok", [(_RP_OK_OUT, 1.5, 0)], "ok", (4.8e7, 2.0833333e-08), 1200),
+    (
+        "retry-to-ok",
+        [("no fosc here\n", 0.2, 1), (_RP_OK_OUT, 2.5, 0)],
+        "ok",
+        (4.8e7, 2.0833333e-08),
+        4000,
+    ),
+    (
+        "nonpositive",
+        [("fosc = 0\nperiod = 2e-08\n", 0.3, 0), ("fosc = 4e7\nperiod = 0\n", 0.4, 0)],
+        "nonpositive",
+        (4e7, 0.0),
+        4000,
+    ),
+    (
+        "no-measurement",
+        [("no fosc here\n", 0.1, 1), (_RP_TAIL_OUT, 0.1, 1)],
+        "no-measurement",
+        (None, None),
+        4000,
+    ),
+]
+
+
+def _scripted_deck_runner(attempts):
+    """Stand-in for run_ngspice_deck: hands back one (out, elapsed,
+    returncode) per attempt and records (rundir, deck), so the retry window
+    and the composed deck are observable."""
+
+    def fake(rundir, deck):
+        fake.calls.append((rundir, deck))
+        return attempts[len(fake.calls) - 1]
+
+    fake.calls = []
+    return fake
+
+
+def _golden_corner_log(tstop, elapsed, returncode, out):
+    """The corner log the pre-#516 schematic driver wrote for _RP_PT under
+    _RP_RUNID, byte-for-byte."""
+    header = (
+        "====================================================================\n"
+        f"gf180-rcosc PVT corner run: {_RP_KEY}\n"
+        f"run id      : {_RP_RUNID}\n"
+        "process     : ss (fets=ss res=res_ss mimcap=mimcap_ss)\n"
+        "temperature : -40 C\n"
+        "supply      : 3 V\n"
+        "trim code   : 0x80 (128)\n"
+        f"transient   : tran 200p {tstop}n, f = 20 periods / "
+        "(t[rise=25] - t[rise=5])\n"
+        f"wall clock  : {elapsed:.1f} s\n"
+        f"exit status : {returncode}\n"
+        "====================================================================\n"
+    )
+    return (header + out).encode()
+
+
+def _campaign(tmp_path):
+    log_dir = tmp_path / "logs"
+    log_dir.mkdir()
+    return pvt.Campaign(_RP_RUNID, tmp_path / "models", log_dir, tmp_path / "build", 1)
+
+
+@pytest.mark.parametrize("scenario", _RP_SCENARIOS, ids=[s[0] for s in _RP_SCENARIOS])
+def test_run_point_retry_status_and_corner_log_bytes(tmp_path, monkeypatch, scenario):
+    _id, attempts, status, (f_hz, per), tstop = scenario
+    runner = _scripted_deck_runner(attempts)
+    monkeypatch.setattr(pvt, "run_ngspice_deck", runner)
+    camp = _campaign(tmp_path)
+
+    res = pvt.run_point(camp, _RP_NETLIST, _RP_PT)
+
+    tstops = [pvt.TSTOP_NS_DEFAULT, pvt.TSTOP_NS_RETRY][: len(attempts)]
+    assert [r for r, _ in runner.calls] == [
+        camp.build_dir / _RP_KEY / f"t{t}" for t in tstops
+    ]
+    assert all(r.is_dir() for r, _ in runner.calls)
+    for (_r, deck), t in zip(runner.calls, tstops):
+        assert f"tran {pvt.TSTEP} {t}n" in deck
+        assert f".lib {camp.model_dir / 'sm141064.ngspice'} ss" in deck
+    out, elapsed, returncode = attempts[-1]
+    assert res.point == _RP_PT
+    assert res.status == status
+    assert (res.f_hz, res.period_s) == (f_hz, per)
+    assert (res.tstop_ns, res.seconds) == (tstop, elapsed)
+    assert res.log_path == f"sim/pvt/corners/{_RP_RUNID}/{_RP_KEY}.log"
+    expected_tail = (
+        "\n".join(out.strip().splitlines()[-6:]) if status == "no-measurement" else ""
+    )
+    assert res.stderr_tail == expected_tail
+    assert [p.name for p in camp.log_dir.iterdir()] == [f"{_RP_KEY}.log"]
+    assert (camp.log_dir / f"{_RP_KEY}.log").read_bytes() == _golden_corner_log(
+        tstop, elapsed, returncode, out
+    )
+
+
+def test_run_point_delegates_to_the_shared_simulate_point(tmp_path, monkeypatch):
+    """Issue #516: the schematic run_point adds only the schematic stem;
+    the path and banner strings are simulate_point's own schematic defaults."""
+    seen = {}
+
+    def fake(*args, **kwargs):
+        seen["call"] = (args, kwargs)
+        return pvt.Result(_RP_PT, 48.0e6, 2.08e-8, "ok", "log", 1200, 1.0)
+
+    monkeypatch.setattr(pvt, "simulate_point", fake)
+    camp = _campaign(tmp_path)
+
+    res = pvt.run_point(camp, _RP_NETLIST, _RP_PT)
+
+    assert seen["call"] == (
+        (_RP_NETLIST, camp.model_dir, _RP_PT, camp.build_dir, camp.log_dir, _RP_RUNID),
+        {"stem": _RP_KEY},
+    )
+    assert res is not None and res.f_hz == 48.0e6

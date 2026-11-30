@@ -8,7 +8,9 @@ nothing under the real repository is written.
 The two principal fixtures are built from the shapes of the two commits the
 issue names: ``9f03c31d`` (PR #445, canonical renderer output — must pass)
 and ``97c84f9c`` (PR #446, a ``_Generated:`` line plus six ``*(held)*``
-suffixes inside the markers — must fail).
+suffixes inside the markers — must fail on the ``_Generated:`` line alone,
+because the resynced renderer emits ``*(held)*`` itself since ``a39aa0d3b``,
+issue #536).
 
 Run (CI: ``.github/workflows/doc-citations.yml``)::
 
@@ -91,7 +93,9 @@ Issues carrying `loom:curated`.
 
 # Shape of 97c84f9c (PR #446): same plan plus a _Generated line directly
 # inside the start marker and *(held)* suffixes — bare on the Important and
-# Epics bullets, stacked after *(curated)* on the Proposed bullets.
+# Epics bullets, stacked after *(curated)* on the Proposed bullets. Only
+# the _Generated line is a finding: those *(held)* suffixes are exactly what
+# held_sfx in .loom/roles/guide.md (a39aa0d3b) emits on a held bullet.
 ANNOTATED_PLAN = CLEAN_PLAN.replace(
     "<!-- guide:plan-body:start -->\n## Operator Attention",
     "<!-- guide:plan-body:start -->\n"
@@ -165,52 +169,36 @@ class WorkPlanRegionGuardTest(unittest.TestCase):
 
     def test_annotated_tree_shape_fails(self):
         # Blob shape of 97c84f9c (PR #446): the _Generated line plus the six
-        # *(held)* suffixes, exactly as that commit wrote them.
+        # *(held)* suffixes, exactly as that commit wrote them. The suffixes
+        # are renderer-emittable (issue #536), so the _Generated line is the
+        # only finding.
         root = self.make(ANNOTATED_PLAN)
         findings = vwpr.find_findings(root)
         self.assertEqual(vwpr.main(root), 1)
         gen_line = line_of(ANNOTATED_PLAN, "_Generated:")
+        self.assertEqual(len(findings), 1, findings)
         self.assertTrue(
-            any(f.startswith(f"WORK_PLAN.md:{gen_line}:") and "_Generated:" in f
-                for f in findings),
+            findings[0].startswith(f"WORK_PLAN.md:{gen_line}:")
+            and "_Generated:" in findings[0],
             findings,
-        )
-        held = [f for f in findings if "'*(held)*'" in f]
-        self.assertEqual(len(held), 6, findings)
-        expected_held_lines = [
-            line_of(ANNOTATED_PLAN, needle) for needle in (
-                "layout *(held)*",
-                "rows 2, 4 and 5 *(held)*",
-                "delay collapse (ff) *(held)*",
-                "rows 2, 4 and 5 *(curated)* *(held)*",
-                "row 4 adoption *(curated)* *(held)*",
-                "design-evidence tiers) *(held)*",
-            )
-        ]
-        for n in expected_held_lines:
-            self.assertTrue(
-                any(f.startswith(f"WORK_PLAN.md:{n}:") for f in held),
-                f"no *(held)* finding on line {n}: {held}",
-            )
-        # A stacked line is reported once (per suffix), not twice.
-        stacked = f"WORK_PLAN.md:{line_of(ANNOTATED_PLAN, '*(curated)* *(held)*')}:"
-        self.assertEqual(
-            sum(1 for f in findings if f.startswith(stacked)), 1, findings
         )
 
     def test_mid_line_tag_in_title_passes(self):
         # The renderer interpolates an issue title verbatim after the bullet
         # number, so a *(tag)* inside the title is not an annotation. Only
         # the contiguous suffix run at end of line is checked (issue #452).
+        # The tag must be one the renderer cannot emit, or the test proves
+        # nothing now that *(held)* is allowed.
         body = (
-            "- **#5**: Track *(held)* the gap *(curated)*\n"
-            "- **#5**: Track *(held)* the gap\n"
+            "- **#5**: Track *(blocked)* the gap *(curated)*\n"
+            "- **#5**: Track *(blocked)* the gap\n"
         )
         plan = MINIMAL_PLAN.replace("- **#1**: A title *(curated)*\n", body)
         root = self.make(plan)
         self.assertEqual(vwpr.find_findings(root), [])
 
-    def test_trailing_tag_fails_in_either_order(self):
+    def test_trailing_held_tag_passes_in_either_order(self):
+        # The run is checked per suffix, wherever the suffix sits in it.
         rows = (
             "- **#5**: Track the gap *(curated)* *(held)*",
             "- **#5**: Track the gap *(held)* *(curated)*",
@@ -221,15 +209,7 @@ class WorkPlanRegionGuardTest(unittest.TestCase):
             with self.subTest(row=row):
                 plan = MINIMAL_PLAN.replace("- **#1**: A title *(curated)*", row)
                 root = self.make(plan)
-                findings = vwpr.find_findings(root)
-                self.assertEqual(len(findings), 1, findings)
-                self.assertIn("'*(held)*'", findings[0])
-                self.assertTrue(
-                    findings[0].startswith(
-                        f"WORK_PLAN.md:{line_of(plan, 'Track the gap')}:"
-                    ),
-                    findings,
-                )
+                self.assertEqual(vwpr.find_findings(root), [])
 
     def test_generated_line_flagged_with_line_number(self):
         plan = MINIMAL_PLAN.replace(
@@ -248,8 +228,32 @@ class WorkPlanRegionGuardTest(unittest.TestCase):
         root = self.make(plan)
         self.assertEqual(vwpr.find_findings(root), [])
 
+    def test_held_suffixes_pass(self):
+        # held_sfx appends *(held)* to any bucket bullet, after the section
+        # tag when there is one; approved_hold_suffix() puts *(held)* or
+        # *(held: <reason>)* on Approved / Operator Attention rows, whose
+        # reason is sanitised PR-body free text capped at 160 characters
+        # (issue #536).
+        suffixes = (
+            " *(held)*",
+            " *(curated)* *(held)*",
+            " *(architect)* *(held)*",
+            " *(hermit)* *(held)*",
+            " *(held: blocked by #12)*",
+            " *(curated)* *(held: blocked by #12)*",
+            " *(held: needs operator sign-off, per PR #12 review)*",
+            " *(held: " + "x" * 159 + "…)*",
+            " — closes #12, #34 *(held: blocked by #56)*",
+        )
+        body = "".join(f"- **#1**: A title{sfx}\n" for sfx in suffixes)
+        plan = MINIMAL_PLAN.replace("- **#1**: A title *(curated)*\n", body)
+        root = self.make(plan)
+        self.assertEqual(vwpr.find_findings(root), [])
+
     def test_disallowed_suffixes_fail(self):
-        for tag in ("held", "blocked", "wip", ""):
+        # "held:" and "held: " are a hold marker with no reason; the renderer
+        # degrades that to bare *(held)* and never writes either form.
+        for tag in ("blocked", "wip", "held:", "held: ", ""):
             with self.subTest(tag=tag):
                 plan = MINIMAL_PLAN.replace(
                     "*(curated)*", f"*({tag})*" if tag else "*()*"
@@ -261,12 +265,23 @@ class WorkPlanRegionGuardTest(unittest.TestCase):
 
     def test_stacked_suffix_caught_per_suffix(self):
         plan = MINIMAL_PLAN.replace(
-            "*(curated)*", "*(curated)* *(held)*"
+            "*(curated)*", "*(curated)* *(blocked)*"
         )
         root = self.make(plan)
         findings = vwpr.find_findings(root)
         self.assertEqual(len(findings), 1, findings)
-        self.assertIn("'*(held)*'", findings[0])
+        self.assertIn("'*(blocked)*'", findings[0])
+
+    def test_finding_names_every_allowed_suffix(self):
+        plan = MINIMAL_PLAN.replace("*(curated)*", "*(blocked)*")
+        root = self.make(plan)
+        findings = vwpr.find_findings(root)
+        self.assertEqual(len(findings), 1, findings)
+        for allowed in (
+            "*(curated)*", "*(architect)*", "*(hermit)*",
+            "*(held)*", "*(held: <reason>)*",
+        ):
+            self.assertIn(allowed, findings[0])
 
     def test_missing_markers_fail(self):
         for which, plan in (

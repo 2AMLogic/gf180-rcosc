@@ -170,14 +170,24 @@ def startup_cells(root, v):
     return out
 
 
-def dr0044_control_0xff():
-    """(proc, T, vdd) -> uA from DR-0044's committed table (the same DUT as this control)."""
+def dr0044_iq_ua(path: Path = DR0044_TABLE) -> dict:
+    """(code, vdd, die, T_C) -> L 0.7 running Iq (uA) from DR-0044's committed table.md."""
     out = {}
-    for line in DR0044_TABLE.read_text().splitlines():
-        m = re.match(r"\| 0x([0-9A-F]+) \| ([0-9.]+) \| (tt|ff|ss) \| (-?\d+) \| ([0-9.]+) \|", line)
-        if m and int(m.group(1), 16) == 0xFF:
-            out[(m.group(3), float(m.group(4)), float(m.group(2)))] = float(m.group(5))
+    for line in Path(path).read_text().splitlines():
+        m = re.match(r"\| (0x[0-9A-F]+) \| ([0-9.]+) \| (tt|ff|ss) \| (-?\d+) \| ([0-9.]+) \|", line)
+        if m:
+            out[(m.group(1), float(m.group(2)), m.group(3), float(m.group(4)))] = float(m.group(5))
+    assert out, f"no DR-0044 Iq rows parsed from {path}"
     return out
+
+
+def dr0044_control_0xff(path: Path = DR0044_TABLE) -> dict:
+    """(proc, T, vdd) -> uA from DR-0044's committed table (the same DUT as this control)."""
+    return {
+        (die, t_c, vdd): ua
+        for (code, vdd, die, t_c), ua in dr0044_iq_ua(path).items()
+        if code == "0xFF"
+    }
 
 
 def main(root):

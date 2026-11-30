@@ -265,107 +265,29 @@ def build_rcosc_bias(devices: dict) -> tuple[Composer, list[str]]:
     #57 adds for `rcosc_comparator_p`'s tail mirror, only the coordinates
     move, and `build_rcosc_top` reads those from this builder's reported
     `pins_um` rather than any hard-coded position."""
-    c = Composer("rcosc_bias")
-    row = Row(c)
+    def pin_column(row: Row, placed: dict, tap_x: float) -> dict:
+        return {
+            "vdd": row.left_um["rba"],  # RBA.A -- the ladder's vdd terminal
+            "vss": row.right_um["rbc"],  # RBC.B -- the ladder's vss terminal
+            "vh": row.right_um["rba"],  # RBA.B -- the ladder's vh node
+            "vl": row.right_um["rbb"],  # RBB.B -- the ladder's vl node
+            "ibias": placed["XN1"].port_abs("U0_G")[0],  # N1's diode-connected gate
+            # issue #57: the beta-multiplier's PMOS gate bus, previously internal,
+            # exported for rcosc_comparator_p's tail mirror -- pad above P1's own
+            # gate column, the net's densest column in this cell.
+            "pb": placed["XP1"].port_abs("U0_G")[0],  # P1's diode-connected gate
+        }
 
-    placed: dict[str, object] = {}
-    for name in _BIAS_ROW_ORDER:
-        d = devices[name]
-        if d.model == "ppolyf_u_1k":
-            params = _res_params(d)
-        else:
-            params = _mos_params(d)
-        placed[name] = row.place(
-            "res_array" if d.model == "ppolyf_u_1k" else "mos_array",
-            params, name.lower()[1:],
-        )
-
-    # One n-well over the PMOS mirror pair plus its tap island, merging the
-    # generators' own per-device wells into one equipotential well tied to
-    # vdd (same construction and rationale as the comparator's well group).
-    well_x0 = row.left_um["p1"] + COL_OFFSET_UM - 0.5
-    p_well = row.place(
-        "well_island",
-        {
-            "inner_width_um": 1.0,
-            "inner_height_um": 1.0,
-            "contacts_per_side": 1,
-            # The label this generator would draw sits on the ring's own metal
-            # inside a sub-cell, where `klt extract` does not reliably promote
-            # it to a pin -- this cell names `vdd` on its own pin pad instead.
-            "net": "",
-        },
-        "pwell_tap",
+    return _build_channel_routed_cell(
+        devices,
+        cell_name="rcosc_bias",
+        order=_BIAS_ROW_ORDER,
+        tracks=_BIAS_TRACKS,
+        pins=_BIAS_PINS,
+        well_anchor="p1",
+        pin_column_fn=pin_column,
+        expected_resistors=4,
     )
-    well_x1 = row.right_um["pwell_tap"] - COL_OFFSET_UM + 0.5
-    c.draw_nwell(well_x0, -0.65, well_x1, row.top_um + 0.5)
-
-    ch = Channel(
-        c,
-        column_layer=gen_lib.METAL1,
-        track_layer=gen_lib.METAL2,
-        track_via=gen_lib.VIA1,
-        y0_um=row.top_um + CHANNEL_CLEARANCE_UM,
-        pitch_um=TRACK_PITCH_UM,
-    )
-
-    def terminal(dev_name: str, port: str, net: str, column_x: float) -> None:
-        x, y, _ = placed[dev_name].port_abs(port)
-        ch.add(net, x, y, column_x)
-
-    # `nodes` is the schematic's own terminal order -- [a, b, bulk] for the
-    # resistor calls and [d, g, s, b] for the MOS calls -- so every net
-    # below is read from the netlist, never retyped. MOS bulk (body)
-    # terminals are not routed: NMOS bodies extract to the deck's
-    # synthesized `vsubs` and the PMOS bodies take their `vdd` identity from
-    # the drawn well tap above, exactly as the LVS reference models them.
-    for name in _BIAS_ROW_ORDER:
-        key = name.lower()[1:]
-        d = devices[name]
-        if d.model == "ppolyf_u_1k":
-            terminal(name, "R0_A", d.nodes[0], row.left_um[key])
-            terminal(name, "R0_B", d.nodes[1], row.right_um[key])
-        else:
-            d_net, g_net, s_net, _b_net = d.nodes
-            terminal(name, "U0_S", s_net, row.left_um[key])
-            terminal(name, "U0_D", d_net, row.right_um[key])
-            gate_x, _, _ = placed[name].port_abs("U0_G")
-            terminal(name, "U0_G", g_net, gate_x)
-
-    tap_x, tap_y, _ = p_well.port_abs("TAP_N")
-    ch.add("vdd", tap_x, tap_y, tap_x)
-
-    ch.route(_BIAS_TRACKS)
-    pad_y = ch.top_y_um(_BIAS_TRACKS) + PAD_CLEARANCE_UM
-    # One pin pad per exported net, each above an existing column of the
-    # same net so the pad column's vertical run is continuous from track
-    # to pad (the comparator's own discipline: pin pads only at columns
-    # the net already reaches).
-    pin_column = {
-        "vdd": row.left_um["rba"],  # RBA.A -- the ladder's vdd terminal
-        "vss": row.right_um["rbc"],  # RBC.B -- the ladder's vss terminal
-        "vh": row.right_um["rba"],  # RBA.B -- the ladder's vh node
-        "vl": row.right_um["rbb"],  # RBB.B -- the ladder's vl node
-        "ibias": placed["XN1"].port_abs("U0_G")[0],  # N1's diode-connected gate
-        # issue #57: the beta-multiplier's PMOS gate bus, previously internal,
-        # exported for rcosc_comparator_p's tail mirror -- pad above P1's own
-        # gate column, the net's densest column in this cell.
-        "pb": placed["XP1"].port_abs("U0_G")[0],  # P1's diode-connected gate
-    }
-    pins_um = {}
-    for net in _BIAS_PINS:
-        pins_um[net] = ch.pin_pad(net, pin_column[net], pad_y, gen_lib.METAL1_LABEL)
-
-    # MUST be the end of the build: relaunched PCell re-evaluation wipes
-    # the markers `patch_high_sheet_resistors()` draws if any `klt gen`
-    # call happens after it (see `place_gds`'s docstring).
-    patched = c.patch_high_sheet_resistors()
-    assert patched == 4, f"expected 4 resistors patched (RBA/RBB/RBC/RZ), got {patched}"
-    # Pin coordinates, for `build_rcosc_top` to route to when it instantiates
-    # this cell -- reported from the same pads the labels were placed on,
-    # never re-measured off the written GDS.
-    c.pins_um = pins_um
-    return c, _BIAS_PINS
 
 
 # `rcosc_trim_bank`'s row, left to right (issue #50's re-spin against the
@@ -418,105 +340,29 @@ def build_rcosc_trim_bank(devices: dict) -> tuple[Composer, list[str]]:
     `build_rcosc_top` routes to this cell exactly as before: the same pins
     the pre-#43 cell exported plus the new `vdd`, at coordinates read from
     this builder's reported `pins_um`, never hard-coded."""
-    c = Composer("rcosc_trim_bank")
-    row = Row(c)
+    def pin_column(row: Row, placed: dict, tap_x: float) -> dict:
+        pin_column = {
+            "p": row.left_um["rfix"],  # RFIX.A -- the ladder's p terminal
+            "m": row.right_um["r7"],  # R7.B -- the ladder's m terminal
+            "vdd": tap_x,  # the PMOS group's well tap
+            "vss": row.left_um["ninv0"],  # NINV0.S -- an inverter source
+        }
+        pin_column.update(
+            {f"t{i}": placed[f"XSW{i}"].port_abs("U0_G")[0] for i in range(8)}
+        )
+        return pin_column
 
-    placed: dict[str, object] = {}
-    for name in _TRIM_ROW_ORDER:
-        d = devices[name]
-        if d.model == "ppolyf_u_1k":
-            params = _res_params(d)
-            if name == "XR1":
-                params["length_um"] = _R1_LENGTH_NUDGE_UM
-            placed[name] = row.place("res_array", params, name.lower()[1:])
-        else:
-            placed[name] = row.place("mos_array", _mos_params(d), name.lower()[1:])
-
-    # One n-well over the whole PMOS group plus its tap island, merging the
-    # generators' own per-device wells into one equipotential well tied to
-    # vdd (same construction and rationale as the comparator/bias well
-    # groups; sixteen pfets here instead of three or two).
-    well_x0 = row.left_um["pw0"] + COL_OFFSET_UM - 0.5
-    p_well = row.place(
-        "well_island",
-        {
-            "inner_width_um": 1.0,
-            "inner_height_um": 1.0,
-            "contacts_per_side": 1,
-            # The label this generator would draw sits on the ring's own metal
-            # inside a sub-cell, where `klt extract` does not reliably promote
-            # it to a pin -- this cell names `vdd` on its own pin pad instead.
-            "net": "",
-        },
-        "pwell_tap",
+    return _build_channel_routed_cell(
+        devices,
+        cell_name="rcosc_trim_bank",
+        order=_TRIM_ROW_ORDER,
+        tracks=_TRIM_TRACKS,
+        pins=_TRIM_PINS,
+        well_anchor="pw0",
+        pin_column_fn=pin_column,
+        res_length_overrides={"XR1": _R1_LENGTH_NUDGE_UM},
+        expected_resistors=9,
     )
-    well_x1 = row.right_um["pwell_tap"] - COL_OFFSET_UM + 0.5
-    c.draw_nwell(well_x0, -0.65, well_x1, row.top_um + 0.5)
-
-    ch = Channel(
-        c,
-        column_layer=gen_lib.METAL1,
-        track_layer=gen_lib.METAL2,
-        track_via=gen_lib.VIA1,
-        y0_um=row.top_um + CHANNEL_CLEARANCE_UM,
-        pitch_um=TRACK_PITCH_UM,
-    )
-
-    def terminal(dev_name: str, port: str, net: str, column_x: float) -> None:
-        x, y, _ = placed[dev_name].port_abs(port)
-        ch.add(net, x, y, column_x)
-
-    # `nodes` is the schematic's own terminal order -- [a, b, bulk] for the
-    # resistor calls and [d, g, s, b] for the MOS calls -- so every net
-    # below is read from the netlist, never retyped. MOS bulk (body)
-    # terminals are not routed: the NMOS bodies extract to the deck's
-    # synthesized `vsubs` and the PMOS bodies take their `vdd` identity from
-    # the drawn well tap above, exactly as the LVS reference models them.
-    for name in _TRIM_ROW_ORDER:
-        key = name.lower()[1:]
-        d = devices[name]
-        if d.model == "ppolyf_u_1k":
-            terminal(name, "R0_A", d.nodes[0], row.left_um[key])
-            terminal(name, "R0_B", d.nodes[1], row.right_um[key])
-        else:
-            d_net, g_net, s_net, _b_net = d.nodes
-            terminal(name, "U0_S", s_net, row.left_um[key])
-            terminal(name, "U0_D", d_net, row.right_um[key])
-            gate_x, _, _ = placed[name].port_abs("U0_G")
-            terminal(name, "U0_G", g_net, gate_x)
-
-    tap_x, tap_y, _ = p_well.port_abs("TAP_N")
-    ch.add("vdd", tap_x, tap_y, tap_x)
-
-    ch.route(_TRIM_TRACKS)
-    pad_y = ch.top_y_um(_TRIM_TRACKS) + PAD_CLEARANCE_UM
-    # One pin pad per exported net, each above an existing column of the
-    # same net so the pad column's vertical run is continuous from track
-    # to pad (the comparator's own discipline: pin pads only at columns
-    # the net already reaches).
-    pin_column = {
-        "p": row.left_um["rfix"],  # RFIX.A -- the ladder's p terminal
-        "m": row.right_um["r7"],  # R7.B -- the ladder's m terminal
-        "vdd": tap_x,  # the PMOS group's well tap
-        "vss": row.left_um["ninv0"],  # NINV0.S -- an inverter source
-    }
-    pin_column.update(
-        {f"t{i}": placed[f"XSW{i}"].port_abs("U0_G")[0] for i in range(8)}
-    )
-    pins_um = {}
-    for net in _TRIM_PINS:
-        pins_um[net] = ch.pin_pad(net, pin_column[net], pad_y, gen_lib.METAL1_LABEL)
-
-    # MUST be the end of the build: relaunched PCell re-evaluation wipes
-    # the markers `patch_high_sheet_resistors()` draws if any `klt gen`
-    # call happens after it (see `place_gds`'s docstring).
-    patched = c.patch_high_sheet_resistors()
-    assert patched == 9, f"expected 9 resistors patched (RFIX/R0..R7), got {patched}"
-    # Pin coordinates, for `build_rcosc_top` to route to when it instantiates
-    # this cell -- reported from the same pads the labels were placed on,
-    # never re-measured off the written GDS.
-    c.pins_um = pins_um
-    return c, _TRIM_PINS
 
 
 # `rcosc_comparator`'s row, left to right. The four NMOS come first and the
@@ -533,36 +379,50 @@ _CMP_TRACKS = ["tail", "dn", "dp", "out", "vdd", "vss", "ibias", "inp", "inn"]
 _CMP_PINS = ["vdd", "vss", "ibias", "inp", "inn", "out"]
 
 
-def _build_channel_routed_comparator(
+def _build_channel_routed_cell(
     devices: dict,
     cell_name: str,
     order: list[str],
     tracks: list[str],
     pins: list[str],
     well_anchor: str,
-    pin_column_fn: Callable[[Row, dict], dict],
+    pin_column_fn: Callable[[Row, dict, float], dict],
+    res_length_overrides: dict[str, float] | None = None,
+    expected_resistors: int = 0,
 ) -> tuple[Composer, list[str]]:
-    """The channel-routed cell construction both comparators share.
+    """The channel-routed leaf-cell construction all four leaf cells share.
 
-    Everything the two cells (#27's NMOS-input `rcosc_comparator` and #57's
-    PMOS-input `rcosc_comparator_p`) build differently is a parameter of this
-    helper: the composer name, the placement order, the routing-channel track
-    order, the boundary-pin list, which block anchors the shared n-well, and
-    where each pin pad lands (`pin_column_fn`). The construction around them
-    -- one `Row` of `mos_array` blocks, one n-well from the `well_anchor`
+    Everything the four cells (#44's `rcosc_bias`, #50's `rcosc_trim_bank`,
+    #27's NMOS-input `rcosc_comparator` and #57's PMOS-input
+    `rcosc_comparator_p`) build differently is a parameter of this helper:
+    the composer name, the placement order, the routing-channel track order,
+    the boundary-pin list, which block anchors the shared n-well, where each
+    pin pad lands (`pin_column_fn`, handed the well tap's column for the
+    cells that export `vdd` from it), any resistor length overrides, and the
+    number of resistors the high-sheet-rho patch must rewrite (0 for the
+    all-MOS cells, which skip it). The construction around them -- one `Row`
+    of `mos_array`/`res_array` blocks, one n-well from the `well_anchor`
     block through a `well_island` vdd tap, one metal1 terminal column per
     device terminal and one metal2 track per net (`Channel`), one pin pad per
     net -- is identical and lives only here, so a change to it cannot be made
-    to one comparator and missed in the other (the drift #343 removed
-    elsewhere in this file). The per-cell *circuit* rationale stays on the
-    public wrappers' docstrings.
+    to one leaf cell and missed in another (the drift #343 removed elsewhere
+    in this file). The per-cell *circuit* rationale stays on the public
+    wrappers' docstrings.
     """
     c = Composer(cell_name)
     row = Row(c)
 
+    overrides = res_length_overrides or {}
     placed = {}
     for name in order:
-        placed[name] = row.place("mos_array", _mos_params(devices[name]), name.lower()[1:])
+        d = devices[name]
+        if d.model == "ppolyf_u_1k":
+            params = _res_params(d)
+            if name in overrides:
+                params["length_um"] = overrides[name]
+            placed[name] = row.place("res_array", params, name.lower()[1:])
+        else:
+            placed[name] = row.place("mos_array", _mos_params(d), name.lower()[1:])
 
     # One n-well from the `well_anchor` block (the PMOS group's first device)
     # through the tap island, merging the generators' own per-device wells
@@ -598,27 +458,51 @@ def _build_channel_routed_comparator(
         x, y, _ = placed[dev_name].port_abs(port)
         ch.add(net, x, y, column_x)
 
-    # `nodes` is the schematic's own [d, g, s, b] order for these MOS calls, so
-    # every net below is read from the netlist, never retyped.
+    # `nodes` is the schematic's own terminal order -- [a, b, bulk] for the
+    # resistor calls and [d, g, s, b] for the MOS calls -- so every net
+    # below is read from the netlist, never retyped. MOS bulk (body)
+    # terminals are not routed: NMOS bodies extract to the deck's
+    # synthesized `vsubs` and the PMOS bodies take their `vdd` identity from
+    # the drawn well tap above, exactly as the LVS reference models them.
     for name in order:
         key = name.lower()[1:]
-        d_net, g_net, s_net, _b_net = devices[name].nodes
-        terminal(name, "U0_S", s_net, row.left_um[key])
-        terminal(name, "U0_D", d_net, row.right_um[key])
-        gate_x, _, _ = placed[name].port_abs("U0_G")
-        terminal(name, "U0_G", g_net, gate_x)
+        d = devices[name]
+        if d.model == "ppolyf_u_1k":
+            terminal(name, "R0_A", d.nodes[0], row.left_um[key])
+            terminal(name, "R0_B", d.nodes[1], row.right_um[key])
+        else:
+            d_net, g_net, s_net, _b_net = d.nodes
+            terminal(name, "U0_S", s_net, row.left_um[key])
+            terminal(name, "U0_D", d_net, row.right_um[key])
+            gate_x, _, _ = placed[name].port_abs("U0_G")
+            terminal(name, "U0_G", g_net, gate_x)
 
     tap_x, tap_y, _ = p_well.port_abs("TAP_N")
     ch.add("vdd", tap_x, tap_y, tap_x)
 
     ch.route(tracks)
     pad_y = ch.top_y_um(tracks) + PAD_CLEARANCE_UM
-    pin_column = pin_column_fn(row, placed)
+    # One pin pad per exported net, each above an existing column of the
+    # same net so the pad column's vertical run is continuous from track
+    # to pad (the comparator's own discipline: pin pads only at columns
+    # the net already reaches).
+    pin_column = pin_column_fn(row, placed, tap_x)
     pins_um = {}
     for net in pins:
         pins_um[net] = ch.pin_pad(net, pin_column[net], pad_y, gen_lib.METAL1_LABEL)
 
-    c.pins_um = pins_um  # consumed by build_rcosc_top when it instantiates this cell
+    if expected_resistors:
+        # MUST be the end of the build: relaunched PCell re-evaluation wipes
+        # the markers `patch_high_sheet_resistors()` draws if any `klt gen`
+        # call happens after it (see `place_gds`'s docstring).
+        patched = c.patch_high_sheet_resistors()
+        assert patched == expected_resistors, (
+            f"{cell_name}: expected {expected_resistors} resistors patched, got {patched}"
+        )
+    # Pin coordinates, for `build_rcosc_top` to route to when it instantiates
+    # this cell -- reported from the same pads the labels were placed on,
+    # never re-measured off the written GDS.
+    c.pins_um = pins_um
     return c, pins
 
 
@@ -651,7 +535,7 @@ def build_rcosc_comparator(devices: dict) -> tuple[Composer, list[str]]:
     open on both sides to route four terminals out of it. Documented here as a
     deliberate choice, not an oversight -- if a post-layout offset sweep ever
     makes comparator matching binding, this is the call to revisit."""
-    def pin_column(row: Row, placed: dict) -> dict:
+    def pin_column(row: Row, placed: dict, tap_x: float) -> dict:
         return {
             "vdd": row.left_um["mloada"],
             "vss": row.left_um["mtail"],
@@ -661,7 +545,7 @@ def build_rcosc_comparator(devices: dict) -> tuple[Composer, list[str]]:
             "inn": placed["XMINN"].port_abs("U0_G")[0],
         }
 
-    return _build_channel_routed_comparator(
+    return _build_channel_routed_cell(
         devices,
         cell_name="rcosc_comparator",
         order=_CMP_ORDER,
@@ -714,7 +598,7 @@ def build_rcosc_comparator_p(devices: dict) -> tuple[Composer, list[str]]:
     dominated by R/C spread and trim resolution, DR-0003/DR-0017), while
     `diff_pair`'s mandatory guard ring would have to be cut open to route
     four terminals out of it."""
-    def pin_column(row: Row, placed: dict) -> dict:
+    def pin_column(row: Row, placed: dict, tap_x: float) -> dict:
         return {
             # vdd over the PMOS group's first device; vss over the second load's
             # source column and out over MBUF2N's drain column -- interior
@@ -731,7 +615,7 @@ def build_rcosc_comparator_p(devices: dict) -> tuple[Composer, list[str]]:
             "inn": placed["XMPINP"].port_abs("U0_G")[0],
         }
 
-    return _build_channel_routed_comparator(
+    return _build_channel_routed_cell(
         devices,
         cell_name="rcosc_comparator_p",
         order=_CMPP_ORDER,

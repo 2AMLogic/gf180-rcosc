@@ -8,9 +8,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
-from pvt_sweep import PROCESS_CORNERS  # noqa: E402
+from harness.bench import STAT_PARAMS, trim_pin_sources  # noqa: E402
+from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
 import variant  # noqa: E402
 
 SRC = REPO / "sim" / "cmph-fix" / "rcosc_top_p3_cmphfix.spice"
@@ -29,9 +31,9 @@ FIRST = {"c": {"base": (None, None, None), "pw3": (3, None, None), "pw6": (6, No
 
 def bench(name: str, vdd: float) -> str:
     L = [f"* #321 row-5 screen {name} ff code 0x{CODE:02X} VDD={vdd:g}",
-         ".param sw_stat_global=0 sw_stat_mismatch=0 mc_skew=3 res_mc_skew=3 cap_mc_skew=3 fnoicor=0",
-         f'.include "dut_{name}.spice"', "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top", f"VDD vdd 0 DC {vdd:g}"]
-    L += [f"VT{i} t{i} 0 DC {vdd * ((CODE >> i) & 1):g}" for i in range(8)]
+         STAT_PARAMS,
+         f'.include "dut_{name}.spice"', "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top", f"VDD vdd 0 DC {vdd:g}",
+         *trim_pin_sources(CODE, vdd)]
     return "\n".join(L) + "\n"
 
 
@@ -41,8 +43,8 @@ def request(name: str, vdd: float, temps) -> dict:
           {"name": "f_tb", "spice": f".meas tran f_tb WHEN v(clk)={m:.4f} RISE=25", "unit": "s"},
           {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"}]
     return {"netlist": f"tb_{name}_v{int(round(vdd * 10)):02d}.spice", "engine": "ngspice", "netlist_source": "extracted",
-            "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
-            "corners": {"process": [{"name": PROC, "sections": [*PROCESS_CORNERS[PROC], "cap_mim"]}], "temperature_c": temps},
+            "models": dict(PDK_MODELS),
+            "corners": {"process": [{"name": PROC, "sections": process_sections(PROC)}], "temperature_c": temps},
             "analysis": {"kind": "tran", "args": "200p 1200n"}, "measurements": ms,
             "batch": {"capacity_wait_s": 600},
             "options": {"timeout_s": 1800, "keep_artifacts": True, "ngspice_init": ["set measureprec=8"]}}

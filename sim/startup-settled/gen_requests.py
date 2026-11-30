@@ -19,8 +19,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-from pvt_sweep import PROCESS_CORNERS, TEMPS_C, VDDS_V  # noqa: E402
+from harness.bench import STAT_PARAMS  # noqa: E402
+from pvt_sweep import (  # noqa: E402
+    PROCESS_CORNERS, PDK_MODELS, TEMPS_C, VDDS_V, process_sections,
+)
 
 DEFAULT_CODE = 0xA9  # settled-netlist calibration code (issue #227); --code overrides
 RAMP_NS = 1000
@@ -37,7 +41,7 @@ def testbench(vdd, code=DEFAULT_CODE):
     r = RAMP_NS
     lines = [
         f"* rcosc_top settled-netlist startup bench, VDD ramp 0->{vdd:g} V in {r} ns, trim 0x{code:02X} (gen_requests.py)",
-        ".param sw_stat_global=0 sw_stat_mismatch=0 mc_skew=3 res_mc_skew=3 cap_mc_skew=3 fnoicor=0",
+        STAT_PARAMS,
         f'.include "{DUT}"',
         "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top",
         f"VDD vdd 0 PWL(0 0 {r}n {vdd:g})",
@@ -54,8 +58,8 @@ def request(vdd):
         "netlist": f"tb_{tag(vdd)}.spice",
         "engine": "ngspice",
         "netlist_source": "extracted",
-        "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
-        "corners": {"process": [{"name": n, "sections": [*PROCESS_CORNERS[n], "cap_mim"]}
+        "models": dict(PDK_MODELS),
+        "corners": {"process": [{"name": n, "sections": process_sections(n)}
                                 for n in PROCESS_CORNERS],
                     "temperature_c": TEMPS_C},
         "analysis": {"kind": "tran", "args": f"200p {TSTOP_NS}n"},

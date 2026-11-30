@@ -12,13 +12,5 @@ import variant  # noqa: E402
 
 if __name__ == "__main__":
     out, name, code = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
-    out.mkdir(parents=True, exist_ok=True)
-    src = out / "rcosc_top_variant_src.spice"
-    src.write_text(variant.build(g.SRC.read_text(), name))
-    g.SRC = src
-    g.CODES.clear()
-    g.CODES.update({"tt": code, "ff": code, "ss": code})
-    g.TEMPS_C = [27]
-    g.VDDS_V = [3.3]
-    for n in g.generate(out):
+    for n in g.generate(out, dut_text=variant.build(g.SRC.read_text(), name), codes={"tt": code, "ff": code, "ss": code}, temps=[27], vdds=[3.3]):
         print(n)

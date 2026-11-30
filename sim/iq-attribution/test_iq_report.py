@@ -93,3 +93,33 @@ def test_map_conservation_assert(tmp_path):
     mp2 = tmp_path / "broken.json"; mp2.write_text(json.dumps(m))
     with pytest.raises(AssertionError, match="conservation"):
         stage_map.check_conservation(json.loads(mp2.read_text()))
+
+
+def test_dr0044_ref_table_sourced_from_committed_table_not_copy():
+    here = Path(ir.__file__).resolve().parent
+    assert not (here / "dr0044_table.py").exists()
+    assert len(ir.DR0044_IQ_UA) == 108
+    assert ir.DR0044_IQ_UA[("0xFF", 3.3, "tt", 27.0)] == 462.1
+    assert ir.DR0044_IQ_UA[("0xFF", 3.6, "ff", 85.0)] == 759.0
+
+
+def test_report_replays_committed_campaign_byte_for_byte():
+    here = Path(ir.__file__).resolve().parent
+    main_run = here / "results" / "20261115T030058-iq-attribution"
+    lines, checks = ir.report(
+        ir.load_envelopes(main_run / "art"),
+        here / "stage_map.json",
+        "results/20261115T030058-iq-attribution (extraction of the rebuilt layout, L 0.7, DR-0044's DUT, probed copy)",
+    )
+    assert all(v == "OK" for v in checks["b2b"].values()) and not checks["sum_fails"]
+    assert "\n".join(lines) + "\n" == (main_run / "table.md").read_text()
+
+    ctrl_run = here / "results" / "20261115T030058-iq-attribution-control-l1"
+    ctrl_lines, ctrl_checks = ir.report(
+        ir.load_envelopes(ctrl_run / "art"),
+        ctrl_run / "stage_map_control_l1.json",
+        "results/20261115T030058-iq-attribution-control-l1 (L=1U control, sim/cmph-fix extraction, probed copy)",
+        control=True,
+    )
+    assert all(v == "OK" for v in ctrl_checks["b2b"].values()) and not ctrl_checks["sum_fails"]
+    assert "\n".join(ctrl_lines) + "\n" == (ctrl_run / "table.md").read_text()

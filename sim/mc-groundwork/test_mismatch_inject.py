@@ -14,6 +14,8 @@ import mismatch_inject as mi  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 PVT = ROOT / "design" / "netlist" / "pvt_tb.spice"
+sys.path.insert(0, str(ROOT / "sim" / "pvt"))
+from pvt_sweep import schematic_dut_lines  # noqa: E402
 
 FIXTURE = """\
 ** expanding   symbol:  rcosc_top.sym
@@ -145,10 +147,7 @@ def test_continuation_without_covered_model_passes_through():
 
 
 def _dut_block():
-    lines = PVT.read_text().splitlines()
-    s = next(i for i, l in enumerate(lines) if "expanding" in l and "rcosc_top.sym" in l)
-    e = next(i for i, l in enumerate(lines) if l.strip() == ".end")
-    return "\n".join(lines[s:e])
+    return "\n".join(schematic_dut_lines(PVT))
 
 
 def test_real_netlist_full_coverage_and_dr0022_instances():

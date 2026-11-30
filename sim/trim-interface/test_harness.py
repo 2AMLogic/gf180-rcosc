@@ -7,7 +7,6 @@ Run:  python3 -I -m pytest -p no:cacheprovider sim/trim-interface/test_harness.p
 import json
 import math
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -18,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _module_loader import load_module  # noqa: E402
+from _synthetic import corner, write_report  # noqa: E402
 
 
 def _load(name, fname):
@@ -29,18 +29,6 @@ analyze = _load("ti_analyze_t", "analyze.py")
 P = analyze.Params()
 VDD = 3.3
 N = 101
-
-
-@pytest.fixture
-def no_sim(monkeypatch):
-    """Offline guard: only `git` (revision lookup) may be spawned."""
-    real = subprocess.run
-
-    def guard(cmd, *a, **k):
-        if not (isinstance(cmd, (list, tuple)) and cmd and cmd[0] == "git"):
-            raise AssertionError(f"offline test must not run subprocesses: {cmd}")
-        return real(cmd, *a, **k)
-    monkeypatch.setattr(subprocess, "run", guard)
 
 
 # ------------------------------------------------------------ fixtures -----
@@ -297,17 +285,6 @@ def write_wf(tmp, name, data, pin=3):
     return str(d / "waveform.raw.json")
 
 
-def corner(proc, temp, wf=None, status="pass"):
-    return {"process": proc, "temperature_c": temp, "status": status, "artifacts": {"waveform": wf} if wf else {}}
-
-
-def write_report(tmp, corners, status="pass", **extra):
-    p = tmp / "report.json"
-    p.write_text(json.dumps({"schema_version": 3, "status": status, "corner_count": len(corners),
-                             "synthetic": True, "corners": corners, **extra}))
-    return p
-
-
 META = {"vdd_v": VDD, "pin": 3, "background": 1, "m_frac": 0.5}
 
 
@@ -383,7 +360,7 @@ def test_bank_structure_matches_selection_model():
         assert re.search(rf"^XR{i} c\d \S+ vss ppolyf_u_1k", block, re.M)  # parallel resistor present
 
 
-def test_generate_requests_offline(tmp_path, no_sim):
+def test_generate_requests_offline(tmp_path, git_only):
     prov = prepare.generate(tmp_path)
     assert len(prov["requests"]) == 144 and prov["grid"]["cases"] == 1296
     ids, held, mbias = [], set(), set()
@@ -414,7 +391,7 @@ def test_generate_requests_offline(tmp_path, no_sim):
     assert {r["pin"] for r in prov["requests"]} == set(range(8))
 
 
-def test_provenance_metadata_and_hashes(tmp_path, no_sim):
+def test_provenance_metadata_and_hashes(tmp_path, git_only):
     prov = prepare.generate(tmp_path)
     assert prov["dut"]["source_sha256"] == prepare.sha256(prepare.SRC)
     assert prov["dut"]["extracted_sha256"] == prepare.sha256(tmp_path / prepare.BANK_FILE)
@@ -428,7 +405,7 @@ def test_provenance_metadata_and_hashes(tmp_path, no_sim):
     assert json.loads((tmp_path / "provenance.json").read_text()) == prov
 
 
-def test_generation_is_reproducible(tmp_path, no_sim):
+def test_generation_is_reproducible(tmp_path, git_only):
     a, b = tmp_path / "a", tmp_path / "b"
     prepare.generate(a)
     prepare.generate(b)

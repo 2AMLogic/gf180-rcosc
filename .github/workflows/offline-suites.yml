@@ -12,13 +12,19 @@ name: Offline suites
 #     and the item-6 campaign generator sim/mc/gen_campaign.py (issue #202).
 #   - module-loader-offline: sim/_module_loader.py (issue #130), the shared
 #     importlib helper used by the supply-transient, temperature, trim-interface
-#     and trim-transition generators, and the sim/ PDK-provenance guards.
+#     and trim-transition generators, the sim/ PDK-provenance guards, and the
+#     shared `klt sim` request-envelope helpers PDK_MODELS / process_sections
+#     (issue #526).
 #   - temperature-offline: sim/temperature interior-temperature request
 #     generation and curvature analysis (issue #125 subset).
 #   - iq-attribution-offline: sim/iq-attribution per-stage running-Iq
 #     attribution report and stage-map tests (issue #347, added by #373).
 #   - pvt-postlayout-offline: pex_pvt_sweep.py's extracted report/record
 #     helpers (issue #353).
+#   - row45-request-generators-offline: the shared row-4/5/8 request
+#     generators are parameterised, so sim/row4-w3r65/gen.py:main() is
+#     re-entrant in one process and leaves gen_stage_requests' module
+#     globals untouched (issue #523).
 # PDK-free, simulator-free,
 # cloud-free: python3 + pytest only. Fixtures are synthetic (built in memory /
 # temporary directories) or committed sim/ runs replayed read-only; this job
@@ -72,7 +78,7 @@ jobs:
           - name: mc-groundwork-offline
             tests: sim/mc-groundwork/test_mismatch_inject.py sim/mc-groundwork/test_gen_bench.py sim/mc/test_gen_campaign.py
           - name: module-loader-offline
-            tests: sim/test_module_loader.py sim/test_pdk_provenance.py sim/test_git_provenance.py sim/test_evidence_common.py
+            tests: sim/test_module_loader.py sim/test_pdk_provenance.py sim/test_git_provenance.py sim/test_evidence_common.py sim/test_pvt_sweep.py sim/harness/tests/test_bench.py
           - name: temperature-offline
             tests: sim/temperature/test_temperature.py
           - name: item5-rows-offline
@@ -83,6 +89,8 @@ jobs:
             tests: sim/row45-attribution/test_stage_attribution.py
           - name: row8-screen-offline
             tests: sim/row45-rerun/test_row8_table.py
+          - name: row45-request-generators-offline
+            tests: sim/row4-w3r65/test_gen.py
           - name: iq-attribution-offline
             tests: sim/iq-attribution/test_iq_report.py sim/iq-attribution/test_stage_map.py
           - name: pvt-postlayout-offline

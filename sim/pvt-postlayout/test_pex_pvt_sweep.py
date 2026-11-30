@@ -459,3 +459,165 @@ def test_recentre_harness_is_byte_identical_to_the_prefix_scans(monkeypatch):
     monkeypatch.setattr(pex, "reorder_extracted_header", _legacy_reorder)
     old = pexlib.harness(list(cards))
     assert new == old
+
+
+# --------------------------- offline run_point (issue #516)
+#
+# pex.run_point is a thin wrapper over pvt_sweep.simulate_point -- since
+# #516 the one home of the single-point measurement, TSTOP_NS_RETRY retry
+# loop and corner-log formatter that the schematic pvt_sweep.run_point also
+# wraps -- contributing only the side-qualified stem, the post-layout
+# path/banner strings and the side-aware Result. These drive it end-to-end
+# with a scripted stand-in for run_ngspice_deck (no simulator, no PDK) on
+# both sides across the four outcome classes and compare the written corner
+# log byte-for-byte with the format the pre-#516 driver wrote (the literal
+# golden below), so sharing the loop cannot drift a committed log's bytes.
+# Not evidence; nothing is written under sim/*/results/.
+
+_RP_RUNID = "20260101T000000Z"
+_RP_PT = base.Point("ss", -40.0, 3.0, 0x80)
+_RP_NETLIST = (
+    "* synthetic netlist, not evidence\n"
+    ".include pvt_corner.spice\n"
+    ".include pvt_control.spice\n"
+    ".end\n"
+)
+_RP_OK_OUT = "fosc = 4.8e7\nperiod = 2.0833333e-08\n"
+
+# id, per-attempt (merged out, elapsed s, returncode), then the expected
+# Result: status, (f_hz, period_s), tstop_ns
+_RP_SCENARIOS = [
+    ("first-attempt-ok", [(_RP_OK_OUT, 1.5, 0)], "ok", (4.8e7, 2.0833333e-08), 1200),
+    (
+        "retry-to-ok",
+        [("no fosc here\n", 0.2, 1), (_RP_OK_OUT, 2.5, 0)],
+        "ok",
+        (4.8e7, 2.0833333e-08),
+        4000,
+    ),
+    (
+        "nonpositive",
+        [("fosc = 0\nperiod = 2e-08\n", 0.3, 0), ("fosc = 4e7\nperiod = 0\n", 0.4, 0)],
+        "nonpositive",
+        (4e7, 0.0),
+        4000,
+    ),
+    (
+        "no-measurement",
+        [("no fosc here\n", 0.1, 1), ("still nothing\n", 0.1, 1)],
+        "no-measurement",
+        (None, None),
+        4000,
+    ),
+]
+
+
+def _scripted_deck_runner(attempts):
+    """Stand-in for run_ngspice_deck: hands back one (out, elapsed,
+    returncode) per attempt and records (rundir, deck), so the retry window
+    and the composed deck are observable."""
+
+    def fake(rundir, deck):
+        fake.calls.append((rundir, deck))
+        return attempts[len(fake.calls) - 1]
+
+    fake.calls = []
+    return fake
+
+
+def _golden_corner_log(side, tstop, elapsed, returncode, out):
+    """The corner log the pre-#516 driver wrote for (side, _RP_PT) under
+    _RP_RUNID, byte-for-byte."""
+    header = (
+        "====================================================================\n"
+        f"gf180-rcosc post-layout PEX PVT run: {side}_{_RP_PT.key}\n"
+        f"side        : {side}\n"
+        f"run id      : {_RP_RUNID}\n"
+        "process     : ss (fets=ss res=res_ss mimcap=mimcap_ss)\n"
+        "temperature : -40 C\n"
+        "supply      : 3 V\n"
+        "trim code   : 0x80 (128)\n"
+        f"transient   : tran 200p {tstop}n, f = 20 periods / "
+        "(t[rise=25] - t[rise=5])\n"
+        f"wall clock  : {elapsed:.1f} s\n"
+        f"exit status : {returncode}\n"
+        "====================================================================\n"
+    )
+    return (header + out).encode()
+
+
+@pytest.mark.parametrize("side", ["schematic", "extracted"])
+@pytest.mark.parametrize("scenario", _RP_SCENARIOS, ids=[s[0] for s in _RP_SCENARIOS])
+def test_run_point_retry_status_and_corner_log_bytes(
+    tmp_path, monkeypatch, side, scenario
+):
+    _id, attempts, status, (f_hz, per), tstop = scenario
+    runner = _scripted_deck_runner(attempts)
+    monkeypatch.setattr(base, "run_ngspice_deck", runner)
+    model_dir, build_dir, log_dir = (
+        tmp_path / "models",
+        tmp_path / "build",
+        tmp_path / "logs",
+    )
+    log_dir.mkdir()
+    stem = f"{side}_{_RP_PT.key}"
+
+    res = pex.run_point(
+        side, _RP_NETLIST, _RP_PT, model_dir, build_dir, log_dir, _RP_RUNID
+    )
+
+    tstops = [base.TSTOP_NS_DEFAULT, base.TSTOP_NS_RETRY][: len(attempts)]
+    assert [r for r, _ in runner.calls] == [build_dir / stem / f"t{t}" for t in tstops]
+    assert all(r.is_dir() for r, _ in runner.calls)
+    for (_r, deck), t in zip(runner.calls, tstops):
+        assert f"tran {base.TSTEP} {t}n" in deck
+        assert f".lib {model_dir / 'sm141064.ngspice'} ss" in deck
+    out, elapsed, returncode = attempts[-1]
+    assert type(res) is pex.Result and res.side == side
+    assert res.point == _RP_PT
+    assert res.status == status
+    assert (res.f_hz, res.period_s) == (f_hz, per)
+    assert (res.tstop_ns, res.seconds) == (tstop, elapsed)
+    assert res.log_path == f"sim/pvt-postlayout/corners/{_RP_RUNID}/{stem}.log"
+    assert [p.name for p in log_dir.iterdir()] == [f"{stem}.log"]
+    assert (log_dir / f"{stem}.log").read_bytes() == _golden_corner_log(
+        side, tstop, elapsed, returncode, out
+    )
+
+
+def test_run_point_delegates_to_the_shared_simulate_point(tmp_path, monkeypatch):
+    """Issue #516: pex.run_point contributes only the side-qualified stem,
+    the post-layout path/banner strings and the side-aware Result; the
+    measurement, retry loop and log bytes come from pvt_sweep.simulate_point."""
+    seen = {}
+
+    def fake(*args, **kwargs):
+        seen["call"] = (args, kwargs)
+        return base.Result(
+            _RP_PT, 48.0e6, 2.08e-8, "ok", "log", 1200, 1.0, stderr_tail="tail"
+        )
+
+    monkeypatch.setattr(base, "simulate_point", fake)
+    model_dir, build_dir, log_dir = (
+        tmp_path / "models",
+        tmp_path / "build",
+        tmp_path / "logs",
+    )
+
+    res = pex.run_point(
+        "extracted", _RP_NETLIST, _RP_PT, model_dir, build_dir, log_dir, _RP_RUNID
+    )
+
+    assert seen["call"] == (
+        (_RP_NETLIST, model_dir, _RP_PT, build_dir, log_dir, _RP_RUNID),
+        {
+            "stem": f"extracted_{_RP_PT.key}",
+            "corners_prefix": "sim/pvt-postlayout/corners",
+            "banner_title": "gf180-rcosc post-layout PEX PVT run",
+            "extra_header": "side        : extracted\n",
+        },
+    )
+    assert type(res) is pex.Result
+    assert res == pex.Result(
+        "extracted", _RP_PT, 48.0e6, 2.08e-8, "ok", "log", 1200, 1.0
+    )
