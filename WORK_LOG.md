@@ -8,6 +8,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-01
+
+- **PR #541**: chore(loom): resync installed Loom to v0.20.59
+
 ### 2026-11-30
 
 - **Issue #542** (closed): Consolidate duplicated klt sim request skeleton across sim generators
