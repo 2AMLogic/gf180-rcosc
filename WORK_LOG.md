@@ -10,6 +10,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-11-30
 
+- **Issue #542** (closed): Consolidate duplicated klt sim request skeleton across sim generators
+- **PR #543**: refactor(sim): build the klt sim request envelope once in sim/_request_builder.py
+- **Issue #538** (closed): Dedupe synthetic report/waveform test helpers across sim harnesses
+- **PR #540**: refactor: consolidate synthetic report/waveform fixture builders into sim/_synthetic.py
 - **Issue #536** (closed): signoff/verify-work-plan-region.py ALLOWED_SUFFIXES rejects *(held)* emitted by resynced guide.md
 - **PR #537**: fix: accept renderer-emitted *(held)* suffixes in plan-region guard
 - **Issue #531** (closed): Consolidate duplicated SPICE bench boilerplate and probed_dut across sim generators
