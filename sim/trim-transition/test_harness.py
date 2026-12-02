@@ -315,6 +315,9 @@ def test_missing_inputs_fail_explicitly(tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_text("{nope")
     assert analyze.analyse_report("v33_none", bad, tmp_path)[0][0]["status"].startswith("FAIL: report is not valid JSON")
+    bad.write_text("[]")   # non-object JSON is an explicit FAIL row, not an AttributeError (#551)
+    rows, meta = analyze.analyse_report("v33_none", bad, tmp_path)
+    assert rows[0]["status"] == "FAIL: report is not a JSON object" and meta == {"report": "bad.json", "tag": "v33_none"}
     assert analyze.analyse_report("v33_none", write_report(tmp_path, []), tmp_path)[0][0]["status"] == "FAIL: report has no corners"
     assert "schedule unreadable" in analyze.analyse_report("v99_x", bad, tmp_path)[0][0]["status"]
     good = write_wf(tmp_path, "g", clock(seq(25, 55))[:3])

@@ -1,7 +1,7 @@
 """Shared evidence-integrity helpers for the simulation drivers (#260).
 
-Standard library only.  One definition of the three things every ``sim/``
-driver that writes a run directory used to spell out for itself:
+Standard library only.  One definition of the things every ``sim/``
+driver that reads or writes a run directory used to spell out for itself:
 
 * sha256 helpers (``sha256_bytes`` / ``sha256_text`` / ``sha256_file``);
 * the evidence banners.  ``SYNTHETIC_BANNER`` is part of the repo's
@@ -15,6 +15,12 @@ driver that writes a run directory used to spell out for itself:
   (``run_header``).  Float precision and ``extrasaction`` stay per-call-site
   parameters on purpose: collapsing them would silently reformat
   regenerated evidence.
+* the ``klt sim`` report-reading boilerplate (#551): the JSON
+  report-envelope reader (``load_klt_report``), the envelope metadata
+  extraction (``klt_report_meta``) and the per-corner waveform-artifact
+  lookup with ``--artifacts-root`` rebasing (``resolve_waveform_artifact``).
+  What a report's ``status`` / ``corner_count`` / ``remote`` mean for the
+  verdict stays in each analyzer: these helpers only read the envelope.
 
 Same placement and import convention as ``git_provenance`` (#216).
 """
@@ -23,6 +29,7 @@ from __future__ import annotations
 import csv
 import datetime
 import hashlib
+import json
 from pathlib import Path
 
 SYNTHETIC_BANNER = "SYNTHETIC FIXTURE - NOT MEASURED EVIDENCE"
@@ -114,3 +121,62 @@ def run_header(label, synthetic, *, params=None, note=None, metas=None):
     if metas is not None:
         doc["reports"] = metas
     return doc
+
+
+# ------------------------------------------------- klt sim report reading (#551)
+
+def load_klt_report(path) -> tuple[dict | None, str | None]:
+    """Read a ``klt sim --format json`` report: ``(d, None)`` or ``(None, reason)``.
+
+    ``reason`` is the bare message every analyzer prefixed with its own
+    ``FAIL:`` (or recorded as the curve entry's error): ``report unreadable:
+    ...`` (OSError), ``report is not valid JSON: ...`` (ValueError, which
+    also covers undecodable bytes) or ``report is not a JSON object`` for a
+    list / scalar document.  A non-object report used to raise ``AttributeError``
+    in the analyzers that skipped the ``dict`` check; it is an explicit failure
+    everywhere now.
+    """
+    try:
+        d = json.loads(Path(path).read_text())
+    except OSError as e:
+        return None, f"report unreadable: {e}"
+    except ValueError as e:
+        return None, f"report is not valid JSON: {e}"
+    if not isinstance(d, dict):
+        return None, "report is not a JSON object"
+    return d, None
+
+
+def klt_report_meta(d: dict, *, include_klt: bool = True) -> dict:
+    """The report-envelope metadata the analyzers record per input report.
+
+    ``status``, ``corner_count``, ``remote`` (``environment.remote``), ``klt``
+    (``provenance.klt_version``) and ``synthetic``, in that key order; pass
+    ``include_klt=False`` for the analyzers whose meta never carried ``klt``
+    (waveform), so their emitted key set stays byte-identical.  Verdict
+    policy on these values (which ``status`` is bad, whether ``remote`` is
+    required) is the caller's.
+    """
+    meta = {"status": d.get("status"), "corner_count": d.get("corner_count"),
+            "remote": (d.get("environment") or {}).get("remote")}
+    if include_klt:
+        meta["klt"] = (d.get("provenance") or {}).get("klt_version")
+    meta["synthetic"] = bool(d.get("synthetic"))
+    return meta
+
+
+def resolve_waveform_artifact(corner: dict, artifacts_root=None) -> Path | None:
+    """A corner's ``artifacts.waveform`` path, or ``None`` when absent/empty.
+
+    With ``artifacts_root`` the waveform is looked up as
+    ``<artifacts_root>/<corner dir name>/<waveform file name>``: a report
+    collected elsewhere (or on the batch fleet) only carries the last two
+    path components over.
+    """
+    wf = (corner.get("artifacts") or {}).get("waveform")
+    if not wf:
+        return None
+    wf = Path(wf)
+    if artifacts_root:
+        wf = Path(artifacts_root) / wf.parent.name / wf.name
+    return wf

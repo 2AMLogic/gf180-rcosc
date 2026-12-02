@@ -123,9 +123,7 @@ def main():
             for m in c.get("measurements", []):
                 if m["name"] == "t_first_edge" and m["value"] is not None:
                     row["t_first_edge_ns"] = m["value"] * 1e9
-            wf = (c.get("artifacts") or {}).get("waveform")
-            if a.artifacts_root:
-                wf = str(Path(a.artifacts_root[k]) / Path(wf).parent.name / Path(wf).name) if wf else None
+            wf = evidence_common.resolve_waveform_artifact(c, a.artifacts_root[k] if a.artifacts_root else None)
             if c["status"] in ("error",) or not wf or not Path(wf).exists():
                 row.update(status="NO-DATA (sim error or waveform missing)")
                 row["diag"] = json.dumps(c.get("diagnostics", []))[:300]

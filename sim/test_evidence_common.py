@@ -113,3 +113,58 @@ def test_run_header_order_and_optional_keys():
     assert list(ec.run_header("L", False)) == ["label", "synthetic", "utc"]
     assert list(ec.run_header("L", False, note="")) == ["label", "synthetic", "utc", "note"]
 
+
+# ------------------------------------------------------ klt sim report reading (#551)
+
+def test_load_klt_report(tmp_path):
+    p = tmp_path / "r.json"
+    p.write_text('{"status": "pass", "corners": []}')
+    assert ec.load_klt_report(p) == ({"status": "pass", "corners": []}, None)
+    assert ec.load_klt_report(str(p))[0] == {"status": "pass", "corners": []}   # str or Path
+    d, err = ec.load_klt_report(tmp_path / "nope.json")
+    assert d is None and err.startswith("report unreadable: ")
+    (tmp_path / "bad.json").write_text("{not json")
+    d, err = ec.load_klt_report(tmp_path / "bad.json")
+    assert d is None and err.startswith("report is not valid JSON: ")
+    (tmp_path / "bin.json").write_bytes(b"\xff\xfe\x00")   # undecodable bytes surface as ValueError too
+    d, err = ec.load_klt_report(tmp_path / "bin.json")
+    assert d is None and err.startswith("report is not valid JSON: ")
+
+
+@pytest.mark.parametrize("txt", ["[]", "[{}]", "1", '"pass"', "null", "true"])
+def test_load_klt_report_rejects_non_object(tmp_path, txt):
+    p = tmp_path / "r.json"
+    p.write_text(txt)
+    assert ec.load_klt_report(p) == (None, "report is not a JSON object")
+
+
+def test_klt_report_meta():
+    d = {"status": "pass", "corner_count": 2, "environment": {"remote": {"job_id": "j"}},
+         "provenance": {"klt_version": "1.2.3"}, "synthetic": True}
+    m = ec.klt_report_meta(d)
+    assert list(m) == ["status", "corner_count", "remote", "klt", "synthetic"]
+    assert m == {"status": "pass", "corner_count": 2, "remote": {"job_id": "j"}, "klt": "1.2.3", "synthetic": True}
+    # waveform's meta has no "klt" key (#551: exact key set preserved per analyzer)
+    assert ec.klt_report_meta(d, include_klt=False) == {
+        "status": "pass", "corner_count": 2, "remote": {"job_id": "j"}, "synthetic": True}
+    assert list(ec.klt_report_meta(d, include_klt=False)) == ["status", "corner_count", "remote", "synthetic"]
+    empty = {"status": None, "corner_count": None, "remote": None, "klt": None, "synthetic": False}
+    assert ec.klt_report_meta({}) == empty
+    assert ec.klt_report_meta({"environment": None, "provenance": None}) == empty   # null envelope fields
+    assert ec.klt_report_meta({"synthetic": 1})["synthetic"] is True                # bool(), as the analyzers did
+
+
+def test_resolve_waveform_artifact(tmp_path):
+    c = {"artifacts": {"waveform": "/elsewhere/tt_27C/waveform.raw.json"}}
+    assert ec.resolve_waveform_artifact(c) == Path("/elsewhere/tt_27C/waveform.raw.json")
+    assert ec.resolve_waveform_artifact(c, None) == Path("/elsewhere/tt_27C/waveform.raw.json")
+    assert ec.resolve_waveform_artifact(c, tmp_path) == tmp_path / "tt_27C" / "waveform.raw.json"
+    assert ec.resolve_waveform_artifact(c, str(tmp_path)) == tmp_path / "tt_27C" / "waveform.raw.json"
+    # only parent name + name are kept, however deep the original path was
+    deep = {"artifacts": {"waveform": "/a/b/c/tt_27C/waveform.raw.json"}}
+    assert ec.resolve_waveform_artifact(deep, tmp_path) == tmp_path / "tt_27C" / "waveform.raw.json"
+    for missing in ({}, {"artifacts": None}, {"artifacts": {}}, {"artifacts": {"waveform": None}},
+                    {"artifacts": {"waveform": ""}}):
+        assert ec.resolve_waveform_artifact(missing) is None, missing
+        assert ec.resolve_waveform_artifact(missing, tmp_path) is None, missing
+

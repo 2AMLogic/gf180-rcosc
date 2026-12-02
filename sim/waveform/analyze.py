@@ -259,16 +259,10 @@ def analyse_report(report_path: Path, vdd_nom: float, p: Params = Params(),
     yields a single FAIL row rather than silence."""
     rp = Path(report_path)
     base = {"report": rp.name, "vdd_v": vdd_nom}
-    try:
-        d = json.loads(rp.read_text())
-    except OSError as e:
-        return [base | {"process": None, "temp_c": None, "status": f"FAIL: report unreadable: {e}"}], {}
-    except ValueError as e:
-        return [base | {"process": None, "temp_c": None, "status": f"FAIL: report is not valid JSON: {e}"}], {}
-    meta = {"report": rp.name, "vdd_v": vdd_nom, "status": d.get("status"),
-            "corner_count": d.get("corner_count"),
-            "remote": (d.get("environment") or {}).get("remote"),
-            "synthetic": bool(d.get("synthetic"))}
+    d, err = evidence_common.load_klt_report(rp)
+    if err:
+        return [base | {"process": None, "temp_c": None, "status": f"FAIL: {err}"}], {}
+    meta = {"report": rp.name, "vdd_v": vdd_nom} | evidence_common.klt_report_meta(d, include_klt=False)
     corners = d.get("corners")
     if not isinstance(corners, list) or not corners:
         return [base | {"process": None, "temp_c": None, "status": "FAIL: report has no corners"}], meta
@@ -282,14 +276,11 @@ def analyse_report(report_path: Path, vdd_nom: float, p: Params = Params(),
             row["status"] = f"FAIL: klt corner status {c.get('status')!r}"
             rows.append(row)
             continue
-        wf = (c.get("artifacts") or {}).get("waveform")
-        if not wf:
+        wf = evidence_common.resolve_waveform_artifact(c, artifacts_root)
+        if wf is None:
             row["status"] = "FAIL: no waveform artifact"
             rows.append(row)
             continue
-        wf = Path(wf)
-        if artifacts_root:
-            wf = Path(artifacts_root) / wf.parent.name / wf.name
         try:
             t, clk, vdd = load_waveform(wf)
             row["metrics"] = analyse(t, clk, vdd, vdd_nom, p)
