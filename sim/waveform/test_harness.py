@@ -238,6 +238,9 @@ def test_missing_or_bad_reports_fail_explicitly(tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_text("{not json")
     assert analyze.analyse_report(bad, VDD, P)[0][0]["status"].startswith("FAIL: report is not valid JSON")
+    bad.write_text("[]")   # non-object JSON is an explicit FAIL row, not an AttributeError (#551)
+    rows, meta = analyze.analyse_report(bad, VDD, P)
+    assert rows[0]["status"] == "FAIL: report is not a JSON object" and meta == {}
     empty = write_report(tmp_path, [])
     assert analyze.analyse_report(empty, VDD, P)[0][0]["status"] == "FAIL: report has no corners"
     good = write_wf(tmp_path, "g", steady())

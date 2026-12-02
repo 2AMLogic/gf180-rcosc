@@ -195,14 +195,9 @@ def entry_from_report(entry: dict, report_path: Path, allow_nonremote: bool) -> 
         out["status"] = "failed"
         out["error"] = msg
         return out, meta
-    try:
-        d = json.loads(Path(report_path).read_text())
-    except OSError as e:
-        return fail(f"report unreadable: {e}")
-    except ValueError as e:
-        return fail(f"report is not valid JSON: {e}")
-    if not isinstance(d, dict):
-        return fail("report is not a JSON object")
+    d, err = evidence_common.load_klt_report(report_path)
+    if err:
+        return fail(err)
     env = d.get("environment") or {}
     meta |= {"synthetic": bool(d.get("synthetic")), "engine_version": env.get("engine_version"),
              "remote": env.get("remote"), "klt_version": (d.get("provenance") or {}).get("klt_version")}

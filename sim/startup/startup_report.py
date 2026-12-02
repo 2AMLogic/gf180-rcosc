@@ -103,7 +103,7 @@ def main():
     ap.add_argument("reports", nargs="+", help="klt sim JSON reports (v30, v33, v36)")
     ap.add_argument("--vdd", nargs="+", type=float, required=True,
                     help="supply for each report, same order")
-    ap.add_argument("--artifacts-root", nargs="*", default=None,
+    ap.add_argument("--artifacts-root", nargs="*", type=Path, default=None,
                     help="per-report dir holding <corner dir>/waveform.raw.json (overrides report paths)")
     ap.add_argument("--runid", default=datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
     ap.add_argument("--note", default="")
@@ -123,10 +123,10 @@ def main():
             for m in c.get("measurements", []):
                 if m["name"] == "t_first_edge" and m["value"] is not None:
                     row["t_first_edge_ns"] = m["value"] * 1e9
-            wf = (c.get("artifacts") or {}).get("waveform")
-            if a.artifacts_root:
-                wf = str(Path(a.artifacts_root[k]) / Path(wf).parent.name / Path(wf).name) if wf else None
-            if c["status"] in ("error",) or not wf or not Path(wf).exists():
+            wf = evidence_common.resolve_waveform_artifact(c)
+            if wf and a.artifacts_root:
+                wf = evidence_common.rebase_waveform_artifact(wf, a.artifacts_root[k])
+            if c["status"] in ("error",) or not wf or not wf.exists():
                 row.update(status="NO-DATA (sim error or waveform missing)")
                 row["diag"] = json.dumps(c.get("diagnostics", []))[:300]
                 rows.append(row)

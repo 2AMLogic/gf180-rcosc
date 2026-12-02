@@ -25,6 +25,7 @@ EXTRACTION = REPO / "sim" / "row45-rerun" / "results" / "20261112T200335Z-extrac
 
 sys.path.insert(0, str(SIM))
 from _module_loader import load_module  # noqa: E402
+from _synthetic import corner, write_report, write_wf  # noqa: E402
 
 GENERATED = ["rcosc_top_p3.spice", "tb_v30.spice", "tb_v33.spice", "tb_v36.spice",
              "request_v30.json", "request_v33.json", "request_v36.json"]
@@ -70,9 +71,10 @@ def _synthetic_report(path, vdd, corner):
 
 
 @pytest.fixture
-def report_mod(monkeypatch, tmp_path):
-    """settled_report with HERE pointed at a temp home and klt stubbed."""
-    mod = load_module("settled_report_t", REPORT, reuse=False)
+def report_mod(request, monkeypatch, tmp_path):
+    """Load a reporter with a temporary output directory and klt stubbed."""
+    script = getattr(request, "param", REPORT)
+    mod = load_module(script.stem + "_t", script, reuse=False)
     monkeypatch.setattr(mod, "HERE", tmp_path)
     monkeypatch.setattr(mod, "subprocess",
                         types.SimpleNamespace(run=lambda *a, **k: types.SimpleNamespace(stdout="klt 0.0.0-synthetic")))
@@ -119,6 +121,36 @@ def test_code_flag_drives_the_trim_pattern(tmp_path):
 
 
 # ------------------------------------------------ settled_report.py --------
+
+@pytest.mark.parametrize("report_mod", [SIM / "startup/startup_report.py", REPORT],
+                         indirect=True, ids=["startup", "settled"])
+@pytest.mark.parametrize("root, trailing_error", [("", False), (".", True)],
+                         ids=["empty-root", "missing-root-for-failed-report"])
+def test_startup_waveform_resolution(report_mod, tmp_path, monkeypatch, root, trailing_error):
+    monkeypatch.chdir(tmp_path)
+    recorded = tmp_path / "recorded"
+    recorded.mkdir()
+    t, vdd = [0, 1e-9], [3.3, 3.3]
+    original = write_wf(recorded, "tt", (t, [0, 0], vdd))
+    write_wf(tmp_path, "tt", (t, [0, 3.3], vdd))
+    reports = [str(write_report(recorded, [corner("tt", wf=original)]))]
+    supplies = ["3.3"]
+    if trailing_error:
+        reports.append(str(write_report(tmp_path, [corner("ss", status="error")], status="error")))
+        supplies.append("3.0")
+    argv = [report_mod.__file__, *reports, "--vdd", *supplies, "--artifacts-root", root, "--runid", "TEST"]
+    if Path(report_mod.__file__) == REPORT:
+        argv.extend(["--dut", str(HERE / "rcosc_top_p3.spice"), "--code", "0xA9"])
+    monkeypatch.setattr(sys, "argv", argv)
+    report_mod.main()
+
+    rows = json.loads((tmp_path / "results/TEST/manifest.json").read_text())["points"]
+    assert len(rows) == len(reports)
+    assert rows[0]["n_edges"] == 1
+    if trailing_error:
+        assert rows[1]["klt_status"] == "error"
+        assert rows[1]["status"].startswith("NO-DATA")
+
 
 def test_manifest_records_actual_provenance(report_mod, tmp_path):
     """manifest.json dut/dut_sha256/trim_code match the caller's inputs (#346)."""

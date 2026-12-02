@@ -308,17 +308,11 @@ def analyse_report(tag, report_path: Path, bench_dir: Path, p: Params = Params()
     except (OSError, ValueError) as e:
         return fail(f"case file unreadable: {e}")
     base |= {"kind": case.get("kind"), "process": case.get("process"), "temp_c": case.get("temperature_c")}
-    try:
-        d = json.loads(rp.read_text())
-    except OSError as e:
-        return fail(f"report unreadable: {e}")
-    except ValueError as e:
-        return fail(f"report is not valid JSON: {e}")
-    if not isinstance(d, dict):
-        return fail("report is not a JSON object")
-    remote = (d.get("environment") or {}).get("remote")
-    meta |= {"status": d.get("status"), "corner_count": d.get("corner_count"), "remote": remote,
-             "klt": (d.get("provenance") or {}).get("klt_version"), "synthetic": bool(d.get("synthetic"))}
+    d, err = evidence_common.load_klt_report(rp)
+    if err:
+        return fail(err)
+    meta |= evidence_common.klt_report_meta(d)
+    remote = meta["remote"]
     if str(d.get("status")).lower() in BAD_STATUS or d.get("refused"):
         detail = d.get("error") or d.get("message") or d.get("refused") or ""
         return fail(f"batch submission refused/failed (report status {d.get('status')!r}) {detail}".rstrip())
@@ -336,12 +330,9 @@ def analyse_report(tag, report_path: Path, bench_dir: Path, p: Params = Params()
     if not remote and not meta["synthetic"] and not allow_local:
         return fail("report was not executed on the batch fleet (environment.remote missing); "
                     "batch-only, no local grid fallback")
-    wfp = (c.get("artifacts") or {}).get("waveform")
-    if not wfp:
+    wfp = evidence_common.resolve_waveform_artifact(c, artifacts_root)
+    if wfp is None:
         return fail("no waveform artifact")
-    wfp = Path(wfp)
-    if artifacts_root:
-        wfp = Path(artifacts_root) / wfp.parent.name / wfp.name
     try:
         t, clk, vdd = load_waveform(wfp)
         fn = analyse_step if case["kind"] == "step" else analyse_ripple if case["kind"] == "ripple" else None

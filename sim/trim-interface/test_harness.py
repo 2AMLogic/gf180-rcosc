@@ -309,6 +309,9 @@ def test_failed_report_status_and_unreadable(tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_text("{")
     assert "not valid JSON" in analyze.analyse_report("t", bad, META, P)[0][0]["status"]
+    bad.write_text("[]")   # non-object JSON is an explicit FAIL row, not an AttributeError (#551)
+    rows, rmeta = analyze.analyse_report("t", bad, META, P)
+    assert rows[0]["status"] == "FAIL: report is not a JSON object" and rmeta == {"report": "bad.json", "tag": "t"}
     assert analyze.analyse_report("t", write_report(tmp_path, []), META, P)[0][0]["status"] == "FAIL: report has no corners"
     rep = write_report(tmp_path, [corner("tt", 27.0, good)], corner_count=9)
     assert any("corner_count" in r["status"] for r in analyze.analyse_report("t", rep, META, P)[0])
