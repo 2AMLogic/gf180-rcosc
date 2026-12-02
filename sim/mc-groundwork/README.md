@@ -11,6 +11,8 @@ row is touched; the tolerances below are harness criteria, not spec values.
 sim/mc-groundwork/
   gen_bench.py                 writes the benches and requests below (DUT inlined from design/netlist/pvt_tb.spice)
   mismatch_inject.py           DR-0022 section 4 injector (pure text; wired into gen_bench.py behind --inject-mismatch)
+  calib_control.py             shared per-die trim-calibration .control builder: set_code / probe / 8-bit code search,
+                               used by gen_bench.py and sim/mc/gen_campaign.py (issue #548)
   test_gen_bench.py            offline tests for the --inject-mismatch wiring
   test_mismatch_inject.py      offline synthetic-fixture tests (CI: offline-suites.yml, mc-groundwork-offline)
   run-groundwork.sh            cold start: gen_bench.py, then the three requests into a NEW results/<runid>/

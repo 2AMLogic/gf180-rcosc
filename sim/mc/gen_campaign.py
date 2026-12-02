@@ -58,6 +58,7 @@ here = Path(__file__).parent
 sys.path.insert(0, str(here.parent))  # also works under python -I
 sys.path.insert(0, str(here.parent / "mc-groundwork"))
 from mismatch_inject import inject  # noqa: E402
+from calib_control import calibration_search, probe  # noqa: E402
 sys.path.insert(0, str(here.parent / "pvt"))
 from pvt_sweep import process_sections  # noqa: E402
 from _request_builder import build_request  # noqa: E402
@@ -71,7 +72,6 @@ N_ZERO = 3
 TSTEP = "200p"  # the committed campaign timestep (DR-0030 sensitivity miss, issue #461)
 TSTEP_FINE = "50p"  # the finer-timing sensitivity arm
 N_PILOT = 40  # issue #461 pilot: reduced draws per corner (production claim stays N_MAIN)
-TARGET_HZ = 48.0e6
 VCAL = 3.3
 PROC = {n: process_sections(n) for n in ("tt", "ff", "ss")}
 # Ratified limits (README target-specification table; DR-0003 Row 3, DR-0017).
@@ -175,31 +175,6 @@ def pmax(a: str, b: str) -> str:
     return f"(({a}) + ({b}) + abs(({a}) - ({b}))) / 2"
 
 
-def set_code(var: str, vexpr: str) -> list[str]:
-    out = []
-    for i in range(8):
-        out.append(f"  let vb = {vexpr} * (floor({var} / {1 << i}) - 2 * floor({var} / {1 << (i + 1)}))")
-        out.append(f"  alter vt{i} = $&vb")
-    return out
-
-
-def probe(var: str, dest: str, temp: float, vdd: float, tstep: str = TSTEP) -> list[str]:
-    """one transient at (temp, vdd) with the trim word `var`; frequency into `dest`."""
-    mid = vdd / 2
-    return [
-        f"  option temp = {temp:g}",
-        f"  alter vdd = {vdd:g}",
-    ] + set_code(var, f"{vdd:g}") + [
-        f"  tran {tstep} 1200n",
-        f"  meas tran ta when v(clk)={mid:.4f} rise=5",
-        f"  meas tran tb when v(clk)={mid:.4f} rise=25",
-        "  let fq = 20 / (tb - ta)",
-        "  set fq_s = $&fq",
-        "  setplot $sp",
-        f"  let {dest} = $fq_s",
-    ]
-
-
 def bench(tag: str, header: str, gate: str, fixed: bool = False, mm_scale=None,
           src: Path | None = None, defect: dict | None = None,
           tstep: str = TSTEP) -> tuple[str, list]:
@@ -212,37 +187,8 @@ def bench(tag: str, header: str, gate: str, fixed: bool = False, mm_scale=None,
         "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top",
         f"VDD vdd 0 DC {VCAL:g}",
     ] + [f"VT{i} t{i} 0 DC 0" for i in range(8)]
+    L += calibration_search(27, VCAL, tstep)
     L += [
-        ".control",
-        "set noaskquit",
-        "set measureprec=8",
-        "setplot new",
-        "set sp = $curplot",
-        f"let tgt = {TARGET_HZ:g}",
-        "let lo = -1",
-        "let hi = 256",
-        "let flo = -1e12",
-        "let fhi = 1e12",
-        "while hi - lo > 1",
-        "  let mid = floor((lo + hi) / 2)",
-    ]
-    L += probe("mid", "fm", 27, VCAL, tstep=tstep)
-    L += [
-        "  if fm < tgt",
-        "    let lo = mid",
-        "    let flo = fm",
-        "  else",
-        "    let hi = mid",
-        "    let fhi = fm",
-        "  end",
-        "end",
-        "if abs(flo - tgt) <= abs(fhi - tgt)",
-        "  let csel = lo",
-        "  let fsel = flo",
-        "else",
-        "  let csel = hi",
-        "  let fsel = fhi",
-        "end",
         "* a search that ran off a rail ends on the virtual code -1 / 256: clamp for the solves",
         f"let cclamp = {pmax('0', '(' + pmin('255', 'csel') + ')')}",
         f"let cup = {pmin('255', 'cclamp + 1')}",
