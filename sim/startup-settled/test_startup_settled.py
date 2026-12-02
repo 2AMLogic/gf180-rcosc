@@ -1,10 +1,10 @@
 """Offline tests for sim/startup-settled (issue #346).
 
 The regen/trim-pattern checks run the real `gen_requests.py`; the manifest
-check feeds `settled_report.py` a SYNTHETIC report + SYNTHETIC waveform
-fixture built in this file. Nothing here is measured evidence and no
-simulator, klt, or cloud operation is invoked (the klt --version lookup is
-stubbed).  Run:
+checks feed `settled_report.py` small SYNTHETIC report + waveform fixtures
+from the shared `sim/_synthetic.py` writers. Nothing here is measured
+evidence and no simulator, klt, or cloud operation is invoked (the klt
+--version lookup is stubbed).  Run:
   python3 -I -m pytest -p no:cacheprovider sim/startup-settled/test_startup_settled.py
 """
 import hashlib
@@ -33,43 +33,6 @@ GENERATED = ["rcosc_top_p3.spice", "tb_v30.spice", "tb_v33.spice", "tb_v36.spice
 
 # ------------------------------------------------------------ fixtures -----
 
-def _oscillator_waveform(path, vdd):
-    """SYNTHETIC 20 us run: 1 us 0->VDD ramp then a steady 48 MHz clock."""
-    p, amp, tstop, step = 1.0 / 48e6, vdd, 20e-6, 200e-12
-    pts, t = [], 0.0
-    half = p / 2
-    while t <= tstop + step:
-        vdd_t = vdd * min(t / 1e-6, 1.0)
-        phase = t % p
-        if phase < step:
-            clk = amp * phase / step
-        elif phase < half:
-            clk = amp
-        elif phase < half + step:
-            clk = amp * (1 - (phase - half) / step)
-        else:
-            clk = 0.0
-        pts.append([t, clk, vdd_t])
-        t += step
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"variables": [{"name": n} for n in ("time", "v(clk)", "v(vdd)")],
-                                "points": pts}))
-    return path
-
-
-def _synthetic_report(path, vdd, corner):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    wf = Path("unused") / corner / "waveform.raw.json"  # only parent name + name are read back
-    path.write_text(json.dumps({
-        "status": "pass", "corner_count": 1,
-        "environment": {"remote": {"job_id": f"klt-sim-synthetic-v{vdd:g}", "provider": "aws-batch-fleet",
-                                   "runner_klt_version": "0.0.0-synthetic", "client_klt_version": "0.0.0-synthetic"}},
-        "corners": [{"process": corner.split("_")[0], "temperature_c": 27.0, "status": "pass",
-                     "measurements": [], "artifacts": {"waveform": str(wf)}}],
-    }))
-    return path
-
-
 @pytest.fixture
 def report_mod(request, monkeypatch, tmp_path):
     """Load a reporter with a temporary output directory and klt stubbed."""
@@ -81,11 +44,20 @@ def report_mod(request, monkeypatch, tmp_path):
     return mod
 
 
-def _run_report(mod, tmp_path, reports, runid, dut, code):
-    argv = [REPORT.name] + [str(r) for r in reports] + [
-        "--vdd", "3.0", "3.3", "3.6",
-        "--artifacts-root", str(tmp_path / "artifacts"), str(tmp_path / "artifacts"), str(tmp_path / "artifacts"),
-        "--dut", str(dut), "--code", code, "--runid", runid]
+@pytest.fixture
+def passing_report(tmp_path):
+    """One SYNTHETIC 3.3 V report + waveform (shared writers) that passes the
+    primary band: a 48 MHz clock alternating low/high every half period for 96
+    samples, so all 48 edges sit inside the 2 us tail window."""
+    half = 1.0 / 48e6 / 2
+    wf = write_wf(tmp_path, "tt_27C", ([i * half for i in range(96)], [3.3 * (i % 2) for i in range(96)], [3.3] * 96))
+    return write_report(tmp_path, [corner("tt", wf=wf)])
+
+
+def _run_report(mod, tmp_path, report, runid, dut, code):
+    """Run the real reporter over ``report``: one 3.3 V supply, artifacts under ``tmp_path``."""
+    argv = [REPORT.name, str(report), "--vdd", "3.3", "--artifacts-root", str(tmp_path),
+            "--dut", str(dut), "--code", code, "--runid", runid]
     old = sys.argv
     sys.argv = argv
     try:
@@ -152,30 +124,32 @@ def test_startup_waveform_resolution(report_mod, tmp_path, monkeypatch, root, tr
         assert rows[1]["status"].startswith("NO-DATA")
 
 
-def test_manifest_records_actual_provenance(report_mod, tmp_path):
-    """manifest.json dut/dut_sha256/trim_code match the caller's inputs (#346)."""
-    reports = []
-    for k, v in enumerate((30, 33, 36)):
-        _oscillator_waveform(tmp_path / "artifacts" / f"tt_27C_v{k}" / "waveform.raw.json", v / 10)
-        reports.append(_synthetic_report(tmp_path / f"report_v{v}.json", v, corner=f"tt_27C_v{k}"))
+def test_manifest_records_actual_provenance(report_mod, passing_report, tmp_path):
+    """manifest.json dut/dut_sha256/trim_code match the caller's inputs (#346).
+
+    The synthetic point is asserted to pass as well, so a missing waveform
+    (recorded as NO-DATA, provenance intact) cannot satisfy this test silently."""
     dut = tmp_path / "dut.spice"
     dut.write_text("* synthetic DUT for the provenance test\n.end\n")
-    out = _run_report(report_mod, tmp_path, reports, "TEST01", dut, "0xA4")
+    out = _run_report(report_mod, tmp_path, passing_report, "TEST01", dut, "0xA4")
     m = json.load(open(out / "manifest.json"))
     assert m["dut"] == str(dut)
     assert m["dut_sha256"] == hashlib.sha256(dut.read_bytes()).hexdigest()
     assert m["trim_code"] == "0xA4"
     summary = (out / "summary.md").read_text()
     assert str(dut) in summary and "trim code 0xA4" in summary
+    assert m["total"] == 1 and m["primary_band_pass"] == 1
+    assert m["points"][0]["status"] == "STARTED"
 
 
-def test_report_refuses_to_overwrite_runid(report_mod, tmp_path):
-    reports = [_synthetic_report(tmp_path / f"report_v{v}.json", v, corner="tt_27C") for v in (30, 33, 36)]
-    for k, v in enumerate((30, 33, 36)):
-        _oscillator_waveform(tmp_path / "artifacts" / f"tt_27C" / "waveform.raw.json", v / 10)
-    _run_report(report_mod, tmp_path, reports, "TEST02", HERE / "rcosc_top_p3.spice", "0xA9")
+def test_report_refuses_to_overwrite_runid(report_mod, passing_report, tmp_path):
+    """A second run with the same run ID is refused; the first one really passed."""
+    dut = tmp_path / "dut.spice"
+    dut.write_text("* synthetic DUT\n.end\n")
+    out = _run_report(report_mod, tmp_path, passing_report, "TEST02", dut, "0xA9")
+    assert json.load(open(out / "manifest.json"))["primary_band_pass"] == 1
     with pytest.raises(SystemExit):
-        _run_report(report_mod, tmp_path, reports, "TEST02", HERE / "rcosc_top_p3.spice", "0xA9")
+        _run_report(report_mod, tmp_path, passing_report, "TEST02", dut, "0xA9")
 
 
 def test_verdict_surfaces_nonstart_and_overbound_as_fail():
