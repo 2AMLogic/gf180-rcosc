@@ -10,6 +10,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-02
 
+- **Issue #555** (closed): Shrink waveform fixtures for startup provenance and overwrite tests
+- **PR #556**: test(sim): shrink startup-settled provenance fixtures to one 96-sample report
 - **Issue #551** (closed): Consolidate duplicated klt sim report loading and waveform artifact resolution into sim/evidence_common.py
 - **PR #552**: refactor(sim): single-source klt sim report reading in evidence_common
 - **Issue #548** (closed): Share the per-die ngspice trim-calibration control builder between sim/mc-groundwork/gen_bench.py and sim/mc/gen_campaign.py
