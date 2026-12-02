@@ -165,6 +165,11 @@ def klt_report_meta(d: dict, *, include_klt: bool = True) -> dict:
     return meta
 
 
+def rebase_waveform_artifact(wf: Path, artifacts_root) -> Path:
+    """Look up a collected waveform by its corner directory and file name."""
+    return Path(artifacts_root) / wf.parent.name / wf.name
+
+
 def resolve_waveform_artifact(corner: dict, artifacts_root=None) -> Path | None:
     """A corner's ``artifacts.waveform`` path, or ``None`` when absent/empty.
 
@@ -178,5 +183,5 @@ def resolve_waveform_artifact(corner: dict, artifacts_root=None) -> Path | None:
         return None
     wf = Path(wf)
     if artifacts_root:
-        wf = Path(artifacts_root) / wf.parent.name / wf.name
+        wf = rebase_waveform_artifact(wf, artifacts_root)
     return wf

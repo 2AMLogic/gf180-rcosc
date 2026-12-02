@@ -39,7 +39,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("reports", nargs="+")
     ap.add_argument("--vdd", nargs="+", type=float, required=True)
-    ap.add_argument("--artifacts-root", nargs="+", required=True)
+    ap.add_argument("--artifacts-root", nargs="+", type=Path, required=True)
     ap.add_argument("--runid", default=datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
     ap.add_argument("--dut", required=True,
                     help="path of the DUT netlist this run used; recorded in manifest.json with its sha256 "
@@ -66,8 +66,10 @@ def main():
             for m in c.get("measurements", []):
                 if m["name"] == "t_first_edge" and m["value"] is not None:
                     row["t_first_edge_ns"] = m["value"] * 1e9
-            wf = evidence_common.resolve_waveform_artifact(c, a.artifacts_root[k])
-            if not wf or not Path(wf).exists():
+            wf = evidence_common.resolve_waveform_artifact(c)
+            if wf:
+                wf = evidence_common.rebase_waveform_artifact(wf, a.artifacts_root[k])
+            if not wf or not wf.exists():
                 row["status"] = "NO-DATA (waveform missing)"
                 row["diag"] = json.dumps(c.get("diagnostics", []))[:300]
             else:
