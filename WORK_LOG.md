@@ -8,6 +8,13 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-02
+
+- **Issue #551** (closed): Consolidate duplicated klt sim report loading and waveform artifact resolution into sim/evidence_common.py
+- **PR #552**: refactor(sim): single-source klt sim report reading in evidence_common
+- **Issue #548** (closed): Share the per-die ngspice trim-calibration control builder between sim/mc-groundwork/gen_bench.py and sim/mc/gen_campaign.py
+- **PR #549**: refactor: share the per-die trim-calibration .control builder
+
 ### 2026-12-01
 
 - **PR #541**: chore(loom): resync installed Loom to v0.20.59
