@@ -35,10 +35,10 @@ sys.path.insert(0, str(here))  # also works under python -I
 from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS  # noqa: E402
 from mismatch_inject import inject  # noqa: E402
+from calib_control import calibration_search, probe  # noqa: E402
 sys.path.insert(0, str(here.parent / "pvt"))
 from pvt_sweep import process_sections, schematic_dut_lines  # noqa: E402
 SRC = here.parent.parent / "design" / "netlist" / "pvt_tb.spice"
-TARGET_HZ = 48.0e6
 VDD = 3.3
 VMID = VDD / 2
 PROC = {n: process_sections(n) for n in ("tt", "ff", "ss")}
@@ -47,27 +47,6 @@ PROC = {n: process_sections(n) for n in ("tt", "ff", "ss")}
 DUT_TEXT = "\n".join(schematic_dut_lines(SRC))
 # The DUT is inlined into every bench (one self-contained netlist per request):
 # the batch fleet does not reliably stage sibling .include files (klayout-tools#2882).
-
-
-def set_code(var: str) -> list[str]:
-    """control lines that drive VT0..VT7 from the integer vector `var`."""
-    out = []
-    for i in range(8):
-        out.append(f"  let vb = {VDD} * (floor({var} / {1 << i}) - 2 * floor({var} / {1 << (i + 1)}))")
-        out.append(f"  alter vt{i} = $&vb")
-    return out
-
-
-def probe(var: str, dest: str) -> list[str]:
-    return set_code(var) + [
-        "  tran 200p 1200n",
-        f"  meas tran ta when v(clk)={VMID:.4f} rise=5",
-        f"  meas tran tb when v(clk)={VMID:.4f} rise=25",
-        "  let fq = 20 / (tb - ta)",
-        "  set fq_s = $&fq",
-        "  setplot $sp",
-        f"  let {dest} = $fq_s",
-    ]
 
 
 def bench(mismatch: int, dut_text: str = DUT_TEXT) -> str:
@@ -81,40 +60,11 @@ def bench(mismatch: int, dut_text: str = DUT_TEXT) -> str:
     L += [
         "* Calibration search lives in the body (klt sim owns the final control block; the",
         "* search needs several solves per sample -- see README.md, tool-gap section).",
-        ".control",
-        "set noaskquit",
-        "set measureprec=8",
-        "* Each tran makes a new current plot; the search state lives in a plot of its own.",
-        "setplot new",
-        "set sp = $curplot",
-        f"let tgt = {TARGET_HZ:g}",
-        "let lo = -1",
-        "let hi = 256",
-        "let flo = -1e12",
-        "let fhi = 1e12",
-        "while hi - lo > 1",
-        "  let mid = floor((lo + hi) / 2)",
     ]
-    L += probe("mid", "fm")
-    L += [
-        "  if fm < tgt",
-        "    let lo = mid",
-        "    let flo = fm",
-        "  else",
-        "    let hi = mid",
-        "    let fhi = fm",
-        "  end",
-        "end",
-        "if abs(flo - tgt) <= abs(fhi - tgt)",
-        "  let csel = lo",
-        "  let fsel = flo",
-        "else",
-        "  let csel = hi",
-        "  let fsel = fhi",
-        "end",
-        # re-run at the chosen code: proves the held code reproduces the search value
-    ]
-    L += probe("csel", "fhold")
+    L += calibration_search(temp=None, vdd=VDD, plot_comment=(
+        "* Each tran makes a new current plot; the search state lives in a plot of its own."))
+    # re-run at the chosen code: proves the held code reproduces the search value
+    L += probe("csel", "fhold", temp=None, vdd=VDD)
     L += [
         "let fres_pct = (fhold - tgt) / tgt * 100",
         "let fgap = abs(fhold - fsel)",
