@@ -7,7 +7,7 @@ This roadmap is generated from the current GitHub label state by the Loom Guide 
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#567**: chore(loom): resync installed Loom to v0.20.78 *(held: champion merge-risk hold)*
+- **#569**: chore(loom): resync installed Loom to v0.20.82 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -45,13 +45,13 @@ _None._
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#449**: sim: matched-die calibrated-code Iq for w3r65/w2.5r75 - 0 of 1500 dice at 0xFF, penalties collapse at calibrated codes, row-8 code applicability returns to the operator (DR-0048)
+_None._
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#567**: chore(loom): resync installed Loom to v0.20.78 *(held: champion merge-risk hold)*
+- **#569**: chore(loom): resync installed Loom to v0.20.82 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -79,7 +79,7 @@ _None._
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 1 |
-| PRs awaiting review | 1 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 3 |
 | Architect / Hermit proposals | 0 |
