@@ -8,6 +8,7 @@ This roadmap is generated from the current GitHub label state by the Loom Guide 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#550**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
+- **#561**: chore(loom): resync installed Loom to v0.20.69 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -52,7 +53,7 @@ PRs waiting on Judge (`loom:review-requested`).
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#550**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
-- **#561**: chore(loom): resync installed Loom to v0.20.69
+- **#561**: chore(loom): resync installed Loom to v0.20.69 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -74,7 +75,7 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 2 |
 | Very important | 1 |
 | Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
