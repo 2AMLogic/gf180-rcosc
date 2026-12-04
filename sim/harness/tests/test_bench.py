@@ -1,15 +1,18 @@
-"""Offline tests and defined-once guards for sim/harness/bench.py (issue #531).
+"""Offline tests and defined-once guards for sim/harness/bench.py (issues #531, #573).
 
 ``STAT_PARAMS``, ``trim_pin_sources(code, vdd)`` and ``probe_taps(text, probes,
 note)`` consolidate the verbatim SPICE bench header, 8-bit DC trim-pin driver
 cards, and flat-extracted-DUT 1 mOhm probe-tap insertion across ``sim/`` request
-generators.  Simulator- and PDK-free.
+generators.  ``INTEG_LINES`` and ``iq_run_measurements(vdd)`` consolidate the
+DR-0009 running-Iq supply-current integrator bench and its ``q_a`` / ``q_b`` /
+``iq_run`` entries.  Simulator- and PDK-free.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -31,6 +34,8 @@ INLINE_TRIM_DC_LOOP = re.compile(
 INLINE_PROBE_TAPS = re.compile(
     r"\* probe taps \(analysis only;|R\{p\} \{p\} \{net\} 1m\\n"
 )
+INLINE_INTEGRATOR = re.compile(r"Bint 0 qint I=-i\(VDD\)")
+INLINE_IQ_RUN_ENTRIES = re.compile(r"q_a FIND v\(qint\)|iq_run PARAM='\(q_b-q_a\)")
 
 FAKE_EXTRACTED_DUT = """\
 * flat extracted DUT fixture
@@ -122,12 +127,54 @@ def test_probe_taps_rejects_missing_or_ambiguous_subckt_bounds():
         bench.probe_taps(doubled_ends, [("p", "n")], "test")
 
 
+def test_integ_lines_exact_value():
+    assert bench.INTEG_LINES == (
+        "* supply-current integrator (analysis only): v(qint) = integral of -i(VDD) dt / 1 nF\n"
+        "Bint 0 qint I=-i(VDD)\nCint qint 0 1n\nRint qint 0 1e15\n.ic v(qint)=0\n"
+    )
+
+
+def test_iq_run_measurements_at_the_campaign_supplies():
+    """The committed request JSON (json.dumps keeps insertion order) carries name, spice, unit."""
+    for vdd, m in ((3.0, "1.5000"), (3.3, "1.6500"), (3.6, "1.8000")):
+        ms = bench.iq_run_measurements(vdd)
+        assert ms == [
+            {"name": "q_a",
+             "spice": f".meas tran q_a FIND v(qint) WHEN v(clk)={m} RISE=5",
+             "unit": "V"},
+            {"name": "q_b",
+             "spice": f".meas tran q_b FIND v(qint) WHEN v(clk)={m} RISE=25",
+             "unit": "V"},
+            {"name": "iq_run",
+             "spice": ".meas tran iq_run PARAM='(q_b-q_a)*1n/(f_tb-f_ta)'",
+             "unit": "A"},
+        ]
+        assert [list(e) for e in ms] == [["name", "spice", "unit"]] * 3
+
+
+def test_iq_run_measurements_return_fresh_entries():
+    a = bench.iq_run_measurements(3.3)
+    b = bench.iq_run_measurements(3.3)
+    assert a == b and a is not b and all(x is not y for x, y in zip(a, b))
+    a[0]["unit"] = "mutated"
+    a.append("mutated")
+    assert bench.iq_run_measurements(3.3) == b
+
+
+def test_integ_lines_and_iq_run_measurements_agree_on_the_integrator_capacitor():
+    cap = re.search(r"^Cint qint 0 (\S+)$", bench.INTEG_LINES, re.M).group(1)
+    assert f"(q_b-q_a)*{cap}/(f_tb-f_ta)" in bench.iq_run_measurements(3.3)[2]["spice"]
+
+
 def test_bench_boilerplate_and_probe_taps_are_defined_once():
-    """No sim/ generator re-types STAT_PARAMS, the 8-bit DC trim loop, or probe_taps (#531)."""
+    """No sim/ generator re-types STAT_PARAMS, the 8-bit DC trim loop, probe_taps, the total-current
+    integrator or its q_a / q_b / iq_run entries (#531, #573)."""
     checks = (
         ("STAT_PARAMS", INLINE_STAT_PARAMS),
         ("trim_pin_sources", INLINE_TRIM_DC_LOOP),
         ("probe_taps", INLINE_PROBE_TAPS),
+        ("INTEG_LINES", INLINE_INTEGRATOR),
+        ("iq_run_measurements", INLINE_IQ_RUN_ENTRIES),
     )
     offenders = []
     for p in _sim_sources():
@@ -139,5 +186,24 @@ def test_bench_boilerplate_and_probe_taps_are_defined_once():
             )
     assert offenders == [], (
         f"duplicated bench boilerplate in {offenders}; import STAT_PARAMS, "
-        f"trim_pin_sources, probe_taps from harness.bench (#531)"
+        f"trim_pin_sources, probe_taps, INTEG_LINES and iq_run_measurements from "
+        f"harness.bench (#531, #573)"
     )
+
+
+def test_row5_iq_generator_keeps_integ_lines_for_the_screen():
+    """gen_row8_screen.py appends ``gi.INTEG_LINES`` to its held-code benches (issue
+    #458): the row-5 Iq generator must keep re-exporting the shared integrator
+    under that name."""
+    code = (
+        "import sys\n"
+        "sys.path.insert(0, sys.argv[1] + '/row45-rerun')\n"
+        "import gen_row8_screen as gs\n"
+        "import gen_row5_iq_schematic as gi\n"
+        "import harness.bench as hb\n"
+        "assert gs.gi is gi and gi.INTEG_LINES is hb.INTEG_LINES\n"
+    )
+    res = subprocess.run(
+        [sys.executable, "-I", "-c", code, str(SIM)],
+        capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr

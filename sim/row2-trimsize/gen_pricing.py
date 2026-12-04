@@ -34,7 +34,7 @@ sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
 import evidence_common  # noqa: E402
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, trim_pin_sources  # noqa: E402
+from harness.bench import INTEG_LINES, STAT_PARAMS, iq_run_measurements, trim_pin_sources  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 import variant  # noqa: E402
 
@@ -43,8 +43,6 @@ DUT = "rcosc_top_variant.spice"
 PROCS = ("tt", "ff", "ss")
 TEMPS = [-40.0, 27.0, 85.0]
 VDDS = (3.0, 3.3, 3.6)
-INTEG_LINES = ("* supply-current integrator (analysis only): v(qint) = integral of -i(VDD) dt / 1 nF\n"
-               "Bint 0 qint I=-i(VDD)\nCint qint 0 1n\nRint qint 0 1e15\n.ic v(qint)=0\n")
 
 
 def sections(proc: str) -> dict:
@@ -123,13 +121,9 @@ def main() -> int:
             for vdd in VDDS:
                 vv = int(round(vdd * 10))
                 net = f"tb_c{c:02X}_v{vv}.spice"
-                m = vdd / 2
                 req = base_request(net, "tt", TEMPS, vdd, "4000n")
                 req["corners"] = {"process": [s for p in PROCS for s in sections(p)], "temperature_c": TEMPS}
-                req["measurements"] = fosc_meas(vdd)[:2] + [
-                    {"name": "q_a", "spice": f".meas tran q_a FIND v(qint) WHEN v(clk)={m:.4f} RISE=5", "unit": "V"},
-                    {"name": "q_b", "spice": f".meas tran q_b FIND v(qint) WHEN v(clk)={m:.4f} RISE=25", "unit": "V"},
-                    {"name": "iq_run", "spice": ".meas tran iq_run PARAM='(q_b-q_a)*1n/(f_tb-f_ta)'", "unit": "A"}]
+                req["measurements"] = fosc_meas(vdd)[:2] + iq_run_measurements(vdd)
                 emit("iq", f"c{c:02X}_v{vv}", req, bench(c, vdd) + INTEG_LINES)
 
     prov = {"kind": f"row2-trimsize-pricing-{mode}-requests",
