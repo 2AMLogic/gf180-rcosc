@@ -36,7 +36,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, probe_taps, trim_pin_sources  # noqa: E402
+from harness.bench import STAT_PARAMS, fosc_meas, probe_taps, trim_pin_sources  # noqa: E402
 from pvt_sweep import TEMPS_C, VDDS_V, process_sections  # noqa: E402
 
 SRC = REPO / "sim" / "cmph-fix" / "rcosc_top_p3_cmphfix.spice"
@@ -79,7 +79,7 @@ def request(proc: str, vdd: float, *, temps=None, freq_only: bool = False, netli
     def meas(name, expr, unit):
         return {"name": name, "spice": f".meas tran {name} {expr}", "unit": unit}
 
-    ms = [
+    ms = [] if freq_only else [
         meas("ev_a", f"WHEN v(pvc)=v(pvh) RISE=1 {td}", "s"),
         meas("ev_a2", f"WHEN v(pvc)=v(pvh) RISE=2 {td}", "s"),
         meas("ev_a3", f"WHEN v(pvc)=v(pvh) RISE=3 {td}", "s"),
@@ -94,12 +94,8 @@ def request(proc: str, vdd: float, *, temps=None, freq_only: bool = False, netli
         meas("vib", f"AVG v(pibias) FROM=900n TO={TSTOP}", "V"),
         meas("vpb", f"AVG v(ppb) FROM=900n TO={TSTOP}", "V"),
         meas("vcpk", f"MAX v(pvc) FROM={TD} TO={TSTOP}", "V"),
-        {"name": "f_ta", "spice": f".meas tran f_ta WHEN v(clk)={m:.4f} RISE=5", "unit": "s"},
-        {"name": "f_tb", "spice": f".meas tran f_tb WHEN v(clk)={m:.4f} RISE=25", "unit": "s"},
-        {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"},
     ]
-    if freq_only:  # an extraction whose net numbering differs cannot be probed: keep the frequency measurements only
-        ms = [x for x in ms if x["name"].startswith("f")]
+    ms.extend(fosc_meas(vdd))
     return build_request(
         f"tb_{tag(proc, vdd)}.spice", netlist_source=netlist_source,
         corners={"process": [{"name": proc, "sections": process_sections(proc)}],

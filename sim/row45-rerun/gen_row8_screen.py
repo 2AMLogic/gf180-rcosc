@@ -30,7 +30,7 @@ sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, probe_taps, trim_pin_sources  # noqa: E402
+from harness.bench import STAT_PARAMS, fosc_meas, probe_taps, trim_pin_sources  # noqa: E402
 import pvt_sweep  # noqa: E402  process_sections
 import variant  # noqa: E402
 import gen_calib_requests as gc  # noqa: E402
@@ -107,9 +107,7 @@ def delay_request(temps, vdd: float) -> dict:
           {"name": "ev_cmph", "spice": f".meas tran ev_cmph WHEN v(pcmph)={m:.4f} RISE=1 TD=700n", "unit": "s"},
           {"name": "ev_clk", "spice": f".meas tran ev_clk WHEN v(clk)={m:.4f} RISE=1 TD=700n", "unit": "s"},
           {"name": "vh_avg", "spice": ".meas tran vh_avg AVG v(pvh) FROM=900n TO=1200n", "unit": "V"},
-          {"name": "f_ta", "spice": f".meas tran f_ta WHEN v(clk)={m:.4f} RISE=5", "unit": "s"},
-          {"name": "f_tb", "spice": f".meas tran f_tb WHEN v(clk)={m:.4f} RISE=25", "unit": "s"},
-          {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"}]
+          *fosc_meas(vdd)]
     return build_request(f"tb_dly_v{int(round(vdd * 10)):02d}.spice", netlist_source="extracted",
                          corners={"process": [{"name": "ff", "sections": pvt_sweep.process_sections("ff")}],
                                   "temperature_c": list(temps)},
