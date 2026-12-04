@@ -3,37 +3,42 @@
 Verifies that importing gen_row5_mismatch does not mutate gen_screen.CODE or alter a subsequent default
 gen_screen.bench(), that gen_screen.bench() / gen_screen.write_screen() accept an explicit trim code defaulting to
 0x4E, and that both CLIs emit the full 185-file screen + mismatch suite with their calibrated trim codes."""
+import importlib
 import json
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parent.parent
-sys.path.insert(0, str(REPO / "sim"))
-sys.path.insert(0, str(HERE))
-from _module_loader import load_module  # noqa: E402
-
-import gen_screen as gs  # noqa: E402
 
 
-def test_importing_mismatch_generator_preserves_default_screen_bench():
+@pytest.fixture
+def gs(monkeypatch):
+    # Other campaigns also have modules named gen_screen and variant.
+    monkeypatch.syspath_prepend(str(HERE))
+    with patch.dict(sys.modules):
+        for name in ("gen_screen", "variant", "gen_row5_mismatch"):
+            sys.modules.pop(name, None)
+        yield importlib.import_module("gen_screen")
+
+
+def test_importing_mismatch_generator_preserves_default_screen_bench(gs):
     code_before = gs.CODE
     bench_before = gs.bench("base", 3.3)
     assert code_before == 0x4E
     assert "* #321 row-5 screen base ff code 0x4E VDD=3.3" in bench_before
     assert "VT0 t0 0 DC 0" in bench_before
 
-    # Load gen_row5_mismatch fresh in the same interpreter after gen_screen is already imported.
-    load_module("gen_row5_mismatch_import_check", HERE / "gen_row5_mismatch.py", reuse=False)
+    importlib.import_module("gen_row5_mismatch")
 
     assert gs.CODE == 0x4E
     assert gs.bench("base", 3.3) == bench_before
 
 
-def test_bench_accepts_explicit_code_without_mutating_default():
+def test_bench_accepts_explicit_code_without_mutating_default(gs):
     default_bench = gs.bench("base", 3.3)
     mismatch_bench = gs.bench("base", 3.3, 0x4F)
     mismatch_bench_kw = gs.bench("base", 3.3, code=0x4F)
@@ -45,7 +50,7 @@ def test_bench_accepts_explicit_code_without_mutating_default():
     assert gs.bench("base", 3.3) == default_bench
 
 
-def test_write_screen_writes_dut_benches_and_requests_with_explicit_code(tmp_path):
+def test_write_screen_writes_dut_benches_and_requests_with_explicit_code(tmp_path, gs):
     duts = {"v1": "* dut v1\n", "v2": "* dut v2\n"}
     default_dir = tmp_path / "default"
     explicit_dir = tmp_path / "explicit"
