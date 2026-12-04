@@ -8,6 +8,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #571**: chore(loom): resync installed Loom to v0.20.84
+
 ### 2026-12-02
 
 - **Issue #555** (closed): Shrink waveform fixtures for startup provenance and overwrite tests
