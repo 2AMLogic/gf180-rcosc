@@ -12,7 +12,7 @@ sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, trim_pin_sources  # noqa: E402
+from harness.bench import STAT_PARAMS, fosc_meas, trim_pin_sources  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 import variant  # noqa: E402
 
@@ -39,13 +39,9 @@ def bench(name: str, vdd: float) -> str:
 
 
 def request(name: str, vdd: float, temps) -> dict:
-    m = vdd / 2
-    ms = [{"name": "f_ta", "spice": f".meas tran f_ta WHEN v(clk)={m:.4f} RISE=5", "unit": "s"},
-          {"name": "f_tb", "spice": f".meas tran f_tb WHEN v(clk)={m:.4f} RISE=25", "unit": "s"},
-          {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"}]
     return build_request(f"tb_{name}_v{int(round(vdd * 10)):02d}.spice", netlist_source="extracted",
                          corners={"process": [{"name": PROC, "sections": process_sections(PROC)}], "temperature_c": temps},
-                         analysis={"kind": "tran", "args": "200p 1200n"}, measurements=ms,
+                         analysis={"kind": "tran", "args": "200p 1200n"}, measurements=fosc_meas(vdd),
                          capacity_wait_s=600, timeout_s=1800)
 
 

@@ -36,6 +36,7 @@ INLINE_PROBE_TAPS = re.compile(
 )
 INLINE_INTEGRATOR = re.compile(r"Bint 0 qint I=-i\(VDD\)")
 INLINE_IQ_RUN_ENTRIES = re.compile(r"q_a FIND v\(qint\)|iq_run PARAM='\(q_b-q_a\)")
+INLINE_FOSC = re.compile(r"fosc PARAM='20/\(f_tb-f_ta\)'")
 
 FAKE_EXTRACTED_DUT = """\
 * flat extracted DUT fixture
@@ -127,6 +128,18 @@ def test_probe_taps_rejects_missing_or_ambiguous_subckt_bounds():
         bench.probe_taps(doubled_ends, [("p", "n")], "test")
 
 
+def test_fosc_meas_returns_fresh_entries():
+    first = bench.fosc_meas(3.3)
+    second = bench.fosc_meas(3.3)
+    assert second == [
+        {"name": "f_ta", "spice": ".meas tran f_ta WHEN v(clk)=1.6500 RISE=5", "unit": "s"},
+        {"name": "f_tb", "spice": ".meas tran f_tb WHEN v(clk)=1.6500 RISE=25", "unit": "s"},
+        {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"},
+    ]
+    assert first == second and first is not second
+    assert all(a is not b for a, b in zip(first, second))
+
+
 def test_integ_lines_exact_value():
     assert bench.INTEG_LINES == (
         "* supply-current integrator (analysis only): v(qint) = integral of -i(VDD) dt / 1 nF\n"
@@ -167,14 +180,14 @@ def test_integ_lines_and_iq_run_measurements_agree_on_the_integrator_capacitor()
 
 
 def test_bench_boilerplate_and_probe_taps_are_defined_once():
-    """No sim/ generator re-types STAT_PARAMS, the 8-bit DC trim loop, probe_taps, the total-current
-    integrator or its q_a / q_b / iq_run entries (#531, #573)."""
+    """Shared SPICE bench definitions belong in harness.bench."""
     checks = (
         ("STAT_PARAMS", INLINE_STAT_PARAMS),
         ("trim_pin_sources", INLINE_TRIM_DC_LOOP),
         ("probe_taps", INLINE_PROBE_TAPS),
         ("INTEG_LINES", INLINE_INTEGRATOR),
         ("iq_run_measurements", INLINE_IQ_RUN_ENTRIES),
+        ("fosc_meas", INLINE_FOSC),
     )
     offenders = []
     for p in _sim_sources():
@@ -185,9 +198,7 @@ def test_bench_boilerplate_and_probe_taps_are_defined_once():
                 f"{p.relative_to(SIM.parent).as_posix()} ({', '.join(hits)})"
             )
     assert offenders == [], (
-        f"duplicated bench boilerplate in {offenders}; import STAT_PARAMS, "
-        f"trim_pin_sources, probe_taps, INTEG_LINES and iq_run_measurements from "
-        f"harness.bench (#531, #573)"
+        f"duplicated bench boilerplate in {offenders}; import the listed helpers from harness.bench"
     )
 
 

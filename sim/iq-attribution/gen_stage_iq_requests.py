@@ -37,7 +37,7 @@ sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(REPO / "sim" / "row45-rerun"))
 sys.path.insert(0, str(HERE))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import INTEG_LINES, STAT_PARAMS, iq_run_measurements, trim_pin_sources  # noqa: E402
+from harness.bench import INTEG_LINES, STAT_PARAMS, fosc_meas, iq_run_measurements, trim_pin_sources  # noqa: E402
 import stage_map as smapp  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 from gen_row5_iq_schematic import TEMPS  # noqa: E402
@@ -152,10 +152,7 @@ def make_request(tag, code, procs, stages_devices):
     def meas(name, expr, unit):
         return {"name": name, "spice": f".meas tran {expr}", "unit": unit}
 
-    ms = [meas("f_ta", f"f_ta WHEN v(clk)={m:.4f} RISE=5", "s"),
-          meas("f_tb", f"f_tb WHEN v(clk)={m:.4f} RISE=25", "s"),
-          meas("fosc", "fosc PARAM='20/(f_tb-f_ta)'", "Hz"),
-          *iq_run_measurements(vdd)]
+    ms = fosc_meas(vdd) + iq_run_measurements(vdd)
     for stage in CURRENT_STAGES:
         devs = stages_devices.get(stage, [])
         if not any(d["vdd_terms"] for d in devs):

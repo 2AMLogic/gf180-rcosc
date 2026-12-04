@@ -34,7 +34,7 @@ sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
 import evidence_common  # noqa: E402
 from _request_builder import build_request  # noqa: E402
-from harness.bench import INTEG_LINES, STAT_PARAMS, iq_run_measurements, trim_pin_sources  # noqa: E402
+from harness.bench import INTEG_LINES, STAT_PARAMS, fosc_meas, iq_run_measurements, trim_pin_sources  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 import variant  # noqa: E402
 
@@ -55,13 +55,6 @@ def bench(code: int, vdd: float) -> str:
          f'.include "{DUT}"', "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top", f"VDD vdd 0 DC {vdd:g}",
          *trim_pin_sources(code, vdd)]
     return "\n".join(L) + "\n"
-
-
-def fosc_meas(vdd: float) -> list[dict]:
-    m = vdd / 2
-    return [{"name": "f_ta", "spice": f".meas tran f_ta WHEN v(clk)={m:.4f} RISE=5", "unit": "s"},
-            {"name": "f_tb", "spice": f".meas tran f_tb WHEN v(clk)={m:.4f} RISE=25", "unit": "s"},
-            {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"}]
 
 
 def base_request(netlist: str, proc: str, temps: list[float], vdd: float, tstop: str) -> dict:

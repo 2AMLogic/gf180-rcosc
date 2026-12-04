@@ -46,6 +46,16 @@ def probe_taps(text: str, probes: Iterable[tuple[str, str]], note: str) -> str:
     return f"{head}* probe taps (analysis only; {note})\n{taps}.ENDS{tail}"
 
 
+def fosc_meas(vdd: float) -> list[dict]:
+    """Return the times of rising clk edges 5 and 25 at half VDD and the frequency over those 20 cycles."""
+    mid = vdd / 2
+    return [
+        {"name": "f_ta", "spice": f".meas tran f_ta WHEN v(clk)={mid:.4f} RISE=5", "unit": "s"},
+        {"name": "f_tb", "spice": f".meas tran f_tb WHEN v(clk)={mid:.4f} RISE=25", "unit": "s"},
+        {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"},
+    ]
+
+
 def iq_run_measurements(vdd: float) -> list[dict]:
     """Fresh ``q_a`` / ``q_b`` / ``iq_run`` entries of the DR-0009 running-Iq
     window at ``vdd`` V.
