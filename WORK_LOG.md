@@ -10,6 +10,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-04
 
+- **PR #583**: fix(sim): preserve the row-5 screen trim code across imports
+- **Issue #581** (closed): Pass the row-5 trim code explicitly and share the screen writer
 - **PR #580**: refactor: share the 20-cycle oscillator frequency measurement
 - **PR #579**: chore(loom): resync installed Loom to v0.20.87
 - **Issue #578** (closed): Share the 20-cycle frequency measurement across six simulation generators

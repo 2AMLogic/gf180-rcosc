@@ -39,13 +39,15 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#581**: Pass the row-5 trim code explicitly and share the screen writer
+- **#584**: Share the vdd filename tag helper across sim generators
+- **#585**: Use one running-Iq report reader for both sides of the row-4 variant comparison
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#586**: refactor(sim): share VDD filename tags across request generators
+- **#587**: refactor: share the row-4 running-Iq report reader
 
 ## Approved (Awaiting Merge)
 
@@ -77,9 +79,9 @@ _None._
 | Very important | 1 |
 | Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 1 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 2 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 3 |
 | Architect / Hermit proposals | 0 |
