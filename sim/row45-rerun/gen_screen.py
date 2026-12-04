@@ -30,11 +30,11 @@ FIRST = {"c": {"base": (None, None, None), "pw3": (3, None, None), "pw6": (6, No
                "ll09": (None, 0.9, None), "ll11": (None, 1.1, None), "tk085": (None, None, 0.85), "tk055": (None, None, 0.55)}}
 
 
-def bench(name: str, vdd: float) -> str:
-    L = [f"* #321 row-5 screen {name} ff code 0x{CODE:02X} VDD={vdd:g}",
+def bench(name: str, vdd: float, code: int = CODE) -> str:
+    L = [f"* #321 row-5 screen {name} ff code 0x{code:02X} VDD={vdd:g}",
          STAT_PARAMS,
          f'.include "dut_{name}.spice"', "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top", f"VDD vdd 0 DC {vdd:g}",
-         *trim_pin_sources(CODE, vdd)]
+         *trim_pin_sources(code, vdd)]
     return "\n".join(L) + "\n"
 
 
@@ -45,15 +45,25 @@ def request(name: str, vdd: float, temps) -> dict:
                          capacity_wait_s=600, timeout_s=1800)
 
 
-if __name__ == "__main__":
-    out = Path(sys.argv[1])
+def write_screen(out: Path, duts, code: int = CODE) -> list:
+    """Write each variant's DUT text plus its 3.3 V / 27 C reference and 3.0 V / -40, 85 C benches and requests; returns
+    the request paths.  Callers supply their own sized DUT map and pass `code` explicitly."""
     out.mkdir(parents=True, exist_ok=True)
-    which = sys.argv[2] if len(sys.argv) > 2 else "a"
-    duts = ({n: variant.first_stage(SRC.read_text(), *a) for n, a in FIRST[which].items()} if which in FIRST else
-            {n: variant.comparator_h_buffer(SRC.read_text(), *a) for n, a in SETS[which].items()})
+    names = []
     for name, text in duts.items():
         (out / f"dut_{name}.spice").write_text(text)
         for vdd, temps in ((3.3, [27.0]), (3.0, [-40.0, 85.0])):
             t = f"{name}_v{int(round(vdd * 10)):02d}"
-            (out / f"tb_{t}.spice").write_text(bench(name, vdd))
-            (out / f"request_{t}.json").write_text(json.dumps(request(name, vdd, temps), indent=2) + "\n")
+            (out / f"tb_{t}.spice").write_text(bench(name, vdd, code))
+            p = out / f"request_{t}.json"
+            p.write_text(json.dumps(request(name, vdd, temps), indent=2) + "\n")
+            names.append(p)
+    return names
+
+
+if __name__ == "__main__":
+    which = sys.argv[2] if len(sys.argv) > 2 else "a"
+    src = SRC.read_text()
+    duts = ({n: variant.first_stage(src, *a) for n, a in FIRST[which].items()} if which in FIRST else
+            {n: variant.comparator_h_buffer(src, *a) for n, a in SETS[which].items()})
+    write_screen(Path(sys.argv[1]), duts)
