@@ -5,13 +5,13 @@
                         and <variant>-iq/ (art/request_c*_v*/report.json). Writes table.md into each, prints a summary.
 Baseline for Iq: sim/row45-rerun/results/20261113T064105Z-iq-extracted-l07 (same basis as DR-0045 `table_vs_l07.md`).
 """
-import glob
 import json
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 BASE_IQ = REPO / "sim" / "row45-rerun" / "results" / "20261113T064105Z-iq-extracted-l07"
+IQ_REPORT = "request_c*_v*/report.json"
 
 
 def fosc(d):
@@ -23,22 +23,17 @@ def fosc(d):
     return f
 
 
-def iq(d):
+def iq(reports):
     out = {}
-    for p in sorted(glob.glob(str(Path(d) / "art" / "request_c*_v*" / "report.json"))):
-        _, code, v = Path(p).parent.name.split("_")
-        for c in json.load(open(p))["corners"]:
+    for p in sorted(reports):
+        _, code, v = p.parent.name.split("_")
+        for c in json.loads(p.read_text())["corners"]:
             m = {x["name"]: x["value"] for x in c["measurements"]}
             out[(code, v, c["process"], c["temperature_c"])] = m["iq_run"] * 1e6
     return out
 
 
-base_iq = {}
-for p in sorted(glob.glob(str(BASE_IQ / "art" / "request_c*_v*" / "report.json")) + glob.glob(str(BASE_IQ / "request_c*_v*" / "report.json"))):
-    _, code, v = Path(p).parent.name.split("_")
-    for c in json.load(open(p))["corners"]:
-        m = {x["name"]: x["value"] for x in c["measurements"]}
-        base_iq[(code, v, c["process"], c["temperature_c"])] = m["iq_run"] * 1e6
+base_iq = iq([*(BASE_IQ / "art").glob(IQ_REPORT), *BASE_IQ.glob(IQ_REPORT)])
 
 root = Path(sys.argv[1])
 for sd in sorted(root.glob("*-stage")):
@@ -52,7 +47,7 @@ for sd in sorted(root.glob("*-stage")):
     (sd / "table.md").write_text("\n".join(out) + "\n")
     print("\n".join(out))
     idir = root / f"{name}-iq"
-    cand = iq(idir)
+    cand = iq((idir / "art").glob(IQ_REPORT))
     rows = ["| code | VDD | die | T (C) | candidate (uA) | rebuilt-layout baseline (uA) | delta (%) |", "|---|---|---|---|---|---|---|"]
     summ = {}
     for k in sorted(cand):
