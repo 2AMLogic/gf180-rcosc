@@ -37,6 +37,7 @@ INLINE_PROBE_TAPS = re.compile(
 INLINE_INTEGRATOR = re.compile(r"Bint 0 qint I=-i\(VDD\)")
 INLINE_IQ_RUN_ENTRIES = re.compile(r"q_a FIND v\(qint\)|iq_run PARAM='\(q_b-q_a\)")
 INLINE_FOSC = re.compile(r"fosc PARAM='20/\(f_tb-f_ta\)'")
+INLINE_VDD_TAG = re.compile(r"int\(round\(vdd\s*\*\s*10\)\)")
 
 FAKE_EXTRACTED_DUT = """\
 * flat extracted DUT fixture
@@ -59,6 +60,21 @@ def _sim_sources():
             if p == DEFINING_MODULE:
                 continue
             yield p
+
+
+@pytest.mark.parametrize(
+    ("vdd", "expected"),
+    [
+        (3.0, "v30"),
+        (3.3, "v33"),
+        (3.6, "v36"),
+        (0.5, "v05"),
+        (3.25, "v32"),
+        (3.75, "v38"),
+    ],
+)
+def test_vdd_tag(vdd, expected):
+    assert bench.vdd_tag(vdd) == expected
 
 
 def test_stat_params_exact_value():
@@ -188,6 +204,7 @@ def test_bench_boilerplate_and_probe_taps_are_defined_once():
         ("INTEG_LINES", INLINE_INTEGRATOR),
         ("iq_run_measurements", INLINE_IQ_RUN_ENTRIES),
         ("fosc_meas", INLINE_FOSC),
+        ("vdd_tag", INLINE_VDD_TAG),
     )
     offenders = []
     for p in _sim_sources():

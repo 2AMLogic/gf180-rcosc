@@ -37,7 +37,7 @@ from _module_loader import load_module  # noqa: E402
 from _request_builder import build_request  # noqa: E402
 import git_provenance  # noqa: E402  shared git HEAD/dirty helper (#216)
 import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
-from harness.bench import STAT_PARAMS  # noqa: E402
+from harness.bench import STAT_PARAMS, vdd_tag as tag_of  # noqa: E402
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 from pvt_sweep import (  # noqa: E402
     PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections, process_library_mapping)
@@ -134,10 +134,6 @@ def grid() -> list[tuple[str, float, float]]:
     if len(pts) != 27 or len(set(pts)) != 27:
         raise PrepareError(f"grid is not 27 unique points ({len(pts)})")
     return pts
-
-
-def tag_of(vdd: float) -> str:
-    return f"v{int(round(vdd * 10)):02d}"
 
 
 def request_tag(vdd: float, pin: int, bg: int, mfrac: float) -> str:

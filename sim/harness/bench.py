@@ -21,6 +21,11 @@ INTEG_LINES = (
 )
 
 
+def vdd_tag(vdd: float) -> str:
+    """Format a supply voltage in tenths of a volt for filenames (e.g. 3.3 V gives v33)."""
+    return f"v{int(round(vdd * 10)):02d}"
+
+
 def trim_pin_sources(code: int, vdd: float) -> list[str]:
     """Fresh ``VT0``..``VT7`` DC source cards driving ``t0``..``t7`` for 8-bit ``code`` at ``vdd`` V."""
     if (

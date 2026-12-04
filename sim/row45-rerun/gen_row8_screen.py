@@ -30,7 +30,7 @@ sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, fosc_meas, probe_taps, trim_pin_sources  # noqa: E402
+from harness.bench import STAT_PARAMS, fosc_meas, probe_taps, trim_pin_sources, vdd_tag  # noqa: E402
 import pvt_sweep  # noqa: E402  process_sections
 import variant  # noqa: E402
 import gen_calib_requests as gc  # noqa: E402
@@ -108,7 +108,7 @@ def delay_request(temps, vdd: float) -> dict:
           {"name": "ev_clk", "spice": f".meas tran ev_clk WHEN v(clk)={m:.4f} RISE=1 TD=700n", "unit": "s"},
           {"name": "vh_avg", "spice": ".meas tran vh_avg AVG v(pvh) FROM=900n TO=1200n", "unit": "V"},
           *fosc_meas(vdd)]
-    return build_request(f"tb_dly_v{int(round(vdd * 10)):02d}.spice", netlist_source="extracted",
+    return build_request(f"tb_dly_{vdd_tag(vdd)}.spice", netlist_source="extracted",
                          corners={"process": [{"name": "ff", "sections": pvt_sweep.process_sections("ff")}],
                                   "temperature_c": list(temps)},
                          analysis={"kind": "tran", "args": "200p 1200n"}, measurements=ms,
@@ -118,7 +118,7 @@ def delay_request(temps, vdd: float) -> dict:
 # --- Iq grid: held codes per process (one process per request) + 0xFF all-process requests -----
 def iq_request(proc: str, code: int, vdd: float) -> dict:
     """Held-code request: one process per request, the bench named per process (the row-8 table reads tb_iq_<proc>_c<code>_v<vdd>)."""
-    return gi.request([proc], code, vdd, netlist=f"tb_iq_{proc}_c{code:02X}_v{int(round(vdd * 10)):02d}.spice", netlist_source="extracted")
+    return gi.request([proc], code, vdd, netlist=f"tb_iq_{proc}_c{code:02X}_{vdd_tag(vdd)}.spice", netlist_source="extracted")
 
 
 def _startup_gen():
@@ -162,7 +162,7 @@ if __name__ == "__main__":
             for vdd in gi.VDDS:
                 r = iq_request(proc, code, vdd)
                 write(out, r["netlist"], gc.bench(code, vdd) + gi.INTEG_LINES)
-                write(out, f"request_iq_{proc}_c{code:02X}_v{int(round(vdd * 10)):02d}.json", json.dumps(r, indent=2) + "\n")
+                write(out, f"request_iq_{proc}_c{code:02X}_{vdd_tag(vdd)}.json", json.dumps(r, indent=2) + "\n")
     elif mode == "delay":
         out, name = Path(sys.argv[2]), sys.argv[3]
         code = int(dict(p.split("=") for p in sys.argv[4].split(","))["ff"], 0)
@@ -171,7 +171,7 @@ if __name__ == "__main__":
         for temps, vdd in (([85.0, -40.0], 3.0), ([85.0], 3.6)):
             r = delay_request(temps, vdd)
             write(out, r["netlist"], delay_bench(code, vdd))
-            write(out, f"request_dly_v{int(round(vdd * 10)):02d}.json", json.dumps(r, indent=2) + "\n")
+            write(out, f"request_dly_{vdd_tag(vdd)}.json", json.dumps(r, indent=2) + "\n")
     elif mode == "startup":
         out, name = Path(sys.argv[2]), sys.argv[3]
         code = int(sys.argv[4], 0)

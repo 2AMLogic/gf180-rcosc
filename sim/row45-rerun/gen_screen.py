@@ -12,7 +12,7 @@ sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, fosc_meas, trim_pin_sources  # noqa: E402
+from harness.bench import STAT_PARAMS, fosc_meas, trim_pin_sources, vdd_tag  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 import variant  # noqa: E402
 
@@ -39,7 +39,7 @@ def bench(name: str, vdd: float, code: int = CODE) -> str:
 
 
 def request(name: str, vdd: float, temps) -> dict:
-    return build_request(f"tb_{name}_v{int(round(vdd * 10)):02d}.spice", netlist_source="extracted",
+    return build_request(f"tb_{name}_{vdd_tag(vdd)}.spice", netlist_source="extracted",
                          corners={"process": [{"name": PROC, "sections": process_sections(PROC)}], "temperature_c": temps},
                          analysis={"kind": "tran", "args": "200p 1200n"}, measurements=fosc_meas(vdd),
                          capacity_wait_s=600, timeout_s=1800)
@@ -53,7 +53,7 @@ def write_screen(out: Path, duts, code: int = CODE) -> list:
     for name, text in duts.items():
         (out / f"dut_{name}.spice").write_text(text)
         for vdd, temps in ((3.3, [27.0]), (3.0, [-40.0, 85.0])):
-            t = f"{name}_v{int(round(vdd * 10)):02d}"
+            t = f"{name}_{vdd_tag(vdd)}"
             (out / f"tb_{t}.spice").write_text(bench(name, vdd, code))
             p = out / f"request_{t}.json"
             p.write_text(json.dumps(request(name, vdd, temps), indent=2) + "\n")

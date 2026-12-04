@@ -14,7 +14,7 @@ sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(HERE))
 import gen_calib_requests as gc  # noqa: E402
 import gen_row5_schematic as g5  # noqa: E402
-from harness.bench import INTEG_LINES, iq_run_measurements  # noqa: E402
+from harness.bench import INTEG_LINES, iq_run_measurements, vdd_tag  # noqa: E402
 
 VDDS = (3.0, 3.3, 3.6)
 PROCS = ("tt", "ff", "ss")
@@ -23,7 +23,7 @@ TEMPS = [-40.0, 27.0, 85.0]
 
 def request(proc_list, code, vdd, *, netlist=None, netlist_source="schematic"):
     r = gc.request("tt", code, vdd)
-    r["netlist"] = f"tb_c{code:02X}_v{int(round(vdd * 10)):02d}.spice" if netlist is None else netlist
+    r["netlist"] = f"tb_c{code:02X}_{vdd_tag(vdd)}.spice" if netlist is None else netlist
     r["netlist_source"] = netlist_source
     r["corners"] = {"process": [{"name": p, "sections": gc.process_sections(p)} for p in proc_list], "temperature_c": TEMPS}
     # f_ta / f_tb give the 20-period window (clk rising edges 5..25).  klt sim emits every .meas at deck level, so neither FROM='f_ta' nor an
@@ -44,7 +44,7 @@ def write_iq(out: Path, dut: str, codes, *, netlist_source: str = "schematic", r
         for vdd in VDDS:
             r = request(PROCS, code, vdd, netlist_source=netlist_source)
             (out / r["netlist"]).write_text(gc.bench(code, vdd) + INTEG_LINES)
-            p = out / f"{req_prefix}_c{code:02X}_v{int(round(vdd * 10)):02d}.json"
+            p = out / f"{req_prefix}_c{code:02X}_{vdd_tag(vdd)}.json"
             p.write_text(json.dumps(r, indent=2) + "\n")
             names.append(p)
     return names

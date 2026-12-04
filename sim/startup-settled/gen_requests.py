@@ -22,7 +22,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS  # noqa: E402
+from harness.bench import STAT_PARAMS, vdd_tag as tag  # noqa: E402
 from pvt_sweep import (  # noqa: E402
     PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections,
 )
@@ -32,10 +32,6 @@ RAMP_NS = 1000
 TSTOP_NS = 20000
 SRC = REPO / "sim" / "recentre" / "p3" / "rcosc_top_p3.spice"
 DUT = "rcosc_top_p3.spice"
-
-
-def tag(vdd):
-    return f"v{int(round(vdd * 10)):02d}"
 
 
 def testbench(vdd, code=DEFAULT_CODE):
