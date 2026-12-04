@@ -37,7 +37,7 @@ sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(REPO / "sim" / "row45-rerun"))
 sys.path.insert(0, str(HERE))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, trim_pin_sources  # noqa: E402
+from harness.bench import INTEG_LINES, STAT_PARAMS, iq_run_measurements, trim_pin_sources  # noqa: E402
 import stage_map as smapp  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 from gen_row5_iq_schematic import TEMPS  # noqa: E402
@@ -136,11 +136,9 @@ def bench_lines(code, vdd, stages_devices, dut="rcosc_top_probed.spice"):
          f'.include "{dut}"',
          "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 " + " ".join(pins) + " rcosc_top",
          f"VDD vdd 0 DC {vdd:g}",
-         *trim_pin_sources(code, vdd),
-         "* supply-current integrator (analysis only): v(qint) = integral of -i(VDD) dt / 1 nF",
-         "Bint 0 qint I=-i(VDD)", "Cint qint 0 1n", "Rint qint 0 1e15", ".ic v(qint)=0",
-         "* per-stage integrators are inside the probed DUT; pins pq_<stage> expose v(qint_<stage>)"]
-    return "\n".join(L) + "\n"
+         *trim_pin_sources(code, vdd)]
+    return ("\n".join(L) + "\n" + INTEG_LINES
+            + "* per-stage integrators are inside the probed DUT; pins pq_<stage> expose v(qint_<stage>)\n")
 
 
 def make_request(tag, code, procs, stages_devices):
@@ -157,9 +155,7 @@ def make_request(tag, code, procs, stages_devices):
     ms = [meas("f_ta", f"f_ta WHEN v(clk)={m:.4f} RISE=5", "s"),
           meas("f_tb", f"f_tb WHEN v(clk)={m:.4f} RISE=25", "s"),
           meas("fosc", "fosc PARAM='20/(f_tb-f_ta)'", "Hz"),
-          meas("q_a", f"q_a FIND v(qint) WHEN v(clk)={m:.4f} RISE=5", "V"),
-          meas("q_b", f"q_b FIND v(qint) WHEN v(clk)={m:.4f} RISE=25", "V"),
-          meas("iq_run", "iq_run PARAM='(q_b-q_a)*1n/(f_tb-f_ta)'", "A")]
+          *iq_run_measurements(vdd)]
     for stage in CURRENT_STAGES:
         devs = stages_devices.get(stage, [])
         if not any(d["vdd_terms"] for d in devs):

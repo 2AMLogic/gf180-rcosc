@@ -9,11 +9,13 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(HERE))
 import gen_calib_requests as gc  # noqa: E402
 import gen_row5_schematic as g5  # noqa: E402
+from harness.bench import INTEG_LINES, iq_run_measurements  # noqa: E402
 
-INTEG_LINES = "* supply-current integrator (analysis only): v(qint) = integral of -i(VDD) dt / 1 nF\nBint 0 qint I=-i(VDD)\nCint qint 0 1n\nRint qint 0 1e15\n.ic v(qint)=0\n"
 VDDS = (3.0, 3.3, 3.6)
 PROCS = ("tt", "ff", "ss")
 TEMPS = [-40.0, 27.0, 85.0]
@@ -27,11 +29,7 @@ def request(proc_list, code, vdd, *, netlist=None, netlist_source="schematic"):
     # f_ta / f_tb give the 20-period window (clk rising edges 5..25).  klt sim emits every .meas at deck level, so neither FROM='f_ta' nor an
     # AVG with TRIG/TARG works; instead the bench integrates the supply current on a 1 nF capacitor (INTEG_LINES) and iq_run is the charge
     # gained between the same two edges over their time difference (positive = current drawn from VDD).
-    m = vdd / 2
-    r["measurements"] = r["measurements"][:2] + [
-        {"name": "q_a", "spice": f".meas tran q_a FIND v(qint) WHEN v(clk)={m:.4f} RISE=5", "unit": "V"},
-        {"name": "q_b", "spice": f".meas tran q_b FIND v(qint) WHEN v(clk)={m:.4f} RISE=25", "unit": "V"},
-        {"name": "iq_run", "spice": ".meas tran iq_run PARAM='(q_b-q_a)*1n/(f_tb-f_ta)'", "unit": "A"}]
+    r["measurements"] = r["measurements"][:2] + iq_run_measurements(vdd)
     r["analysis"] = {"kind": "tran", "args": "200p 4000n"}
     return r
 
