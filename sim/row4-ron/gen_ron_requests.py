@@ -17,7 +17,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS  # noqa: E402
+from harness.bench import STAT_PARAMS, vdd_tag  # noqa: E402
 from pvt_sweep import TEMPS_C, VDDS_V, process_sections  # noqa: E402
 
 NETLIST = REPO / "design" / "netlist" / "rcosc_top.spice"
@@ -63,7 +63,7 @@ def bank_text(ideal: bool, code: int = 0, name: str = "rcosc_trim_bank") -> str:
 
 
 def tag(vdd: float, variant: str) -> str:
-    return f"{variant}_v{int(round(vdd * 10)):02d}"
+    return f"{variant}_{vdd_tag(vdd)}"
 
 
 def bench(vdd: float, variant: str) -> str:
