@@ -8,6 +8,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-04
+
+- **PR #574**: refactor(sim): share the running-Iq integrator and charge measurements in harness.bench
+- **Issue #573** (closed): Share the total running-Iq integrator across three simulation generators
+
 ### 2026-12-03
 
 - **PR #571**: chore(loom): resync installed Loom to v0.20.84
