@@ -36,7 +36,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, fosc_meas, probe_taps, trim_pin_sources  # noqa: E402
+from harness.bench import STAT_PARAMS, fosc_meas, probe_taps, trim_pin_sources, vdd_tag  # noqa: E402
 from pvt_sweep import TEMPS_C, VDDS_V, process_sections  # noqa: E402
 
 SRC = REPO / "sim" / "cmph-fix" / "rcosc_top_p3_cmphfix.spice"
@@ -55,7 +55,7 @@ def probed_dut(text: str, probes=PROBES) -> str:
 
 
 def tag(proc: str, vdd: float) -> str:
-    return f"{proc}_v{int(round(vdd * 10)):02d}"
+    return f"{proc}_{vdd_tag(vdd)}"
 
 
 def testbench(proc: str, vdd: float, *, codes: dict = None, probes=None) -> str:

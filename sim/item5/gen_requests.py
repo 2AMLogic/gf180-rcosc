@@ -47,7 +47,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, trim_pin_sources  # noqa: E402
+from harness.bench import STAT_PARAMS, trim_pin_sources, vdd_tag  # noqa: E402
 from pvt_sweep import (  # noqa: E402
     PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections,
 )
@@ -74,7 +74,7 @@ def dut_text() -> str:
 
 
 def tag(code: int, vdd: float) -> str:
-    return f"c{code:02x}_v{int(round(vdd * 10)):02d}"
+    return f"c{code:02x}_{vdd_tag(vdd)}"
 
 
 def testbench(code: int, vdd: float) -> str:

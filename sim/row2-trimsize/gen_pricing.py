@@ -34,7 +34,7 @@ sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
 import evidence_common  # noqa: E402
 from _request_builder import build_request  # noqa: E402
-from harness.bench import INTEG_LINES, STAT_PARAMS, fosc_meas, iq_run_measurements, trim_pin_sources  # noqa: E402
+from harness.bench import INTEG_LINES, STAT_PARAMS, fosc_meas, iq_run_measurements, trim_pin_sources, vdd_tag  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 import variant  # noqa: E402
 
@@ -106,18 +106,19 @@ def main() -> int:
         for proc in PROCS:
             c = codes[proc]
             for vdd in VDDS:
-                net = f"tb_{proc}_v{int(round(vdd * 10)):02d}.spice"
+                stem = f"{proc}_{vdd_tag(vdd)}"
+                net = f"tb_{stem}.spice"
                 req = base_request(net, proc, TEMPS, vdd, "1200n") | {"measurements": fosc_meas(vdd)}
-                emit("stage", f"{proc}_v{int(round(vdd * 10)):02d}", req, bench(c, vdd))
+                emit("stage", stem, req, bench(c, vdd))
     else:  # iq
         for c in (int(a, 0) for a in sys.argv[4:]):
             for vdd in VDDS:
-                vv = int(round(vdd * 10))
-                net = f"tb_c{c:02X}_v{vv}.spice"
+                stem = f"c{c:02X}_{vdd_tag(vdd)}"
+                net = f"tb_{stem}.spice"
                 req = base_request(net, "tt", TEMPS, vdd, "4000n")
                 req["corners"] = {"process": [s for p in PROCS for s in sections(p)], "temperature_c": TEMPS}
                 req["measurements"] = fosc_meas(vdd)[:2] + iq_run_measurements(vdd)
-                emit("iq", f"c{c:02X}_v{vv}", req, bench(c, vdd) + INTEG_LINES)
+                emit("iq", stem, req, bench(c, vdd) + INTEG_LINES)
 
     prov = {"kind": f"row2-trimsize-pricing-{mode}-requests",
             "evidence": "NOT EVIDENCE: offline request generation, no simulation was run",
