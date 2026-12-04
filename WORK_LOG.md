@@ -10,6 +10,9 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-04
 
+- **PR #580**: refactor: share the 20-cycle oscillator frequency measurement
+- **PR #579**: chore(loom): resync installed Loom to v0.20.87
+- **Issue #578** (closed): Share the 20-cycle frequency measurement across six simulation generators
 - **PR #575**: chore(loom): resync installed Loom to v0.20.86
 - **PR #574**: refactor(sim): share the running-Iq integrator and charge measurements in harness.bench
 - **Issue #573** (closed): Share the total running-Iq integrator across three simulation generators

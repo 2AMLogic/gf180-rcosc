@@ -39,7 +39,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#581**: Pass the row-5 trim code explicitly and share the screen writer
 
 ## PRs Awaiting Review
 
@@ -77,7 +77,7 @@ _None._
 | Very important | 1 |
 | Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 0 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 1 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
