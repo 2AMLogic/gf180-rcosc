@@ -8,8 +8,17 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-05
+
+- **PR #590**: chore(loom): resync installed Loom to v0.20.92
+
 ### 2026-12-04
 
+- **PR #589**: Install Repo Skills 0.27.8
+- **Issue #585** (closed): Use one running-Iq report reader for both sides of the row-4 variant comparison
+- **PR #587**: refactor: share the row-4 running-Iq report reader
+- **Issue #584** (closed): Share the vdd filename tag helper across sim generators
+- **PR #586**: refactor(sim): share VDD filename tags across request generators
 - **PR #583**: fix(sim): preserve the row-5 screen trim code across imports
 - **Issue #581** (closed): Pass the row-5 trim code explicitly and share the screen writer
 - **PR #580**: refactor: share the 20-cycle oscillator frequency measurement
