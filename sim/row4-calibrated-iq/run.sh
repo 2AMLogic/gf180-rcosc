@@ -18,14 +18,20 @@ KLT=(klt sim --backend batch --format json --max-units-per-job 15 --max-concurre
 
 gen() { python3 -I "$HERE/gen.py" "$@"; }
 
+# Campaign status: a leg whose FINAL klt exit (after its one --resume retry) is non-zero fails the run.
+# Logs (exit-codes.txt, stderr_*.txt, report_*.json) are always kept; nothing is re-run locally.
+FAIL=0
+
 for V in w3r65 w2.5r75; do
   D="$ROOT/${RUNID}-cand-$V"
   [[ -e "$D" ]] && { echo "ERROR: $D exists" >&2; exit 1; }
   gen cand "$V" "$D" "$N"
-  ( cd "$D" && for p in tt ff ss; do
+  ( cd "$D" && bad=0 && for p in tt ff ss; do
       KLT_SIM_BACKEND=batch "${KLT[@]}" "request_$p.json" -o "art_$p" > "report_$p.json" 2> "stderr_$p.txt"
-      echo "$p=$?" >> exit-codes.txt
-    done )
+      rc=$?
+      echo "$p=$rc" >> exit-codes.txt
+      [[ $rc -eq 0 ]] || { echo "FAIL: cand-$V $p exit $rc (logs kept in $D)" >&2; bad=1; }
+    done; exit $bad ) || FAIL=1
 done
 
 # Control decks need the finished candidate reports (per-die seeds + calibrated codes).
@@ -35,20 +41,26 @@ done
 for V in w3r65 w2.5r75; do
   D="$ROOT/${RUNID}-ctl-$V"
   [[ -e "$D" ]] && { echo "ERROR: $D exists" >&2; exit 1; }
-  gen ctl "$D" "$ROOT/${RUNID}-cand-$V" "$([[ $N == 2 ]] && echo 2 || true)"
-  ( cd "$D" && for p in tt ff ss; do
+  CTL_N=(); [[ $N == 2 ]] && CTL_N=(2)   # pilot restricts to 2 dice; full mode passes no count (all candidate dice)
+  gen ctl "$D" "$ROOT/${RUNID}-cand-$V" "${CTL_N[@]}" || { FAIL=1; continue; }
+  ( cd "$D" && bad=0 && for p in tt ff ss; do
       KLT_SIM_BACKEND=batch klt sim "request_decks_$p.json" --backend batch --format json \
         --max-units-per-job 15 --max-concurrent-jobs 10 --capacity-retries 2 \
         --wait-for-capacity 600 -o "art_decks_$p" > "report_decks_$p.json" 2> "stderr_$p.txt"
-      echo "$p=$?" >> exit-codes.txt
+      rc=$?
+      echo "$p=$rc" >> exit-codes.txt
       if ! python3 -c "import json,sys; sys.exit(0 if json.load(open('report_decks_$p.json')).get('status')=='pass' else 1)"; then
         KLT_SIM_BACKEND=batch klt sim "request_decks_$p.json" --backend batch --format json \
           --max-units-per-job 15 --max-concurrent-jobs 10 --capacity-retries 2 \
           --wait-for-capacity 600 --resume -o "art_decks_$p" > "report_decks_$p.json" 2> "stderr_$p.resume1.txt"
-        echo "resume $p=$?" >> exit-codes.txt
+        rc=$?
+        echo "resume $p=$rc" >> exit-codes.txt
       fi
-    done )
+      [[ $rc -eq 0 ]] || { echo "FAIL: ctl-$V $p exit $rc after resume (logs kept in $D)" >&2; bad=1; }
+    done; exit $bad ) || FAIL=1
 done
+
+[[ $FAIL -eq 0 ]] || { echo "ERROR: campaign $RUNID has failed legs; see exit-codes.txt and stderr_*.txt under $ROOT/${RUNID}-*" >&2; exit 1; }
 
 # Analysis (offline):
 #   tables.py check  results/<runid>-cand-<V> results/<runid>-ctl-<V>

@@ -2,8 +2,9 @@
 """Tables for the matched-die calibrated-code running-Iq measurement (issue #337). Offline; reads committed
 run dirs, writes markdown + JSON summaries. Launches nothing.
 
-  tables.py check  CANDDIR CTLDIR                 draw-identity checks (seeds vs DR-0032 reports, engine parity,
-                                                 500 dice/group, fixed code per die, control coverage)
+  tables.py check  CANDDIR CTLDIR                 draw-identity checks (seeds vs DR-0032 reports, candidate/control engine
+                                                 parity, 500 dice/group, control coverage, and every control
+                                                 deck's sample, seed and code vs its candidate die)
   tables.py TAG    CANDDIR CTLDIR OUTDIR          per-process Iq distributions and matched-die deltas vs control
 
 CANDDIR: a gen.py cand run dir (art_<proc>/report.json or report_<proc>.json).
@@ -64,6 +65,40 @@ def ctl_samples(rundir: Path, proc: str) -> dict[int, dict]:
     return out
 
 
+BANNER = re.compile(r"Circuit: \* row4-calibrated-iq control deck (\w+) die (\d+) \(code (\d+), seed (\d+)\)")
+
+
+def ctl_banner_mismatches(ctldir: Path, proc: str, cs: list[dict]) -> list[str]:
+    """Compare every passing control unit's stdout banner (proc, die, code, seed) and the control's codes.json
+    entry with the candidate report's sample of the same index. Returns one human-readable line per mismatch."""
+    cand = {}
+    for c in cs:
+        k = c["monte_carlo"]["sample_index"]
+        code = int(next(m["value"] for m in c["measurements"] if m["name"] == "code_clamped"))
+        cand[k] = (code, int(c["monte_carlo"]["seed"]))
+    bad = []
+    for e in json.loads((ctldir / "codes.json").read_text()).get(proc, []):
+        if cand.get(e["sample_index"]) != (e["code"], e["seed"]):
+            bad.append(f"codes.json die {e['sample_index']}: (code, seed)=({e['code']}, {e['seed']}) "
+                       f"vs candidate {cand.get(e['sample_index'])}")
+    for u in ctl_report(ctldir, proc)["units"]:
+        m = re.fullmatch(rf"{proc}_die(\d+)", u["id"])
+        if not m or u["status"] != "pass":
+            continue
+        k = int(m.group(1))
+        unit_dir = ctldir / f"art_decks_{proc}" / u["id"]
+        f = unit_dir / "stdout.txt" if (unit_dir / "stdout.txt").exists() else unit_dir / "stdout.bin"
+        mb = next((BANNER.search(line) for line in f.read_text().splitlines() if BANNER.search(line)), None)
+        if mb is None:
+            bad.append(f"{u['id']}: no control-deck banner in {f.name}")
+            continue
+        got = (mb.group(1), int(mb.group(2)), int(mb.group(3)), int(mb.group(4)))
+        want = (proc, k) + cand.get(k, (None, None))
+        if got != want:
+            bad.append(f"{u['id']}: banner (proc, die, code, seed)={got} vs candidate {want}")
+    return bad
+
+
 def pct(a, b):
     return (a - b) / b * 100.0 if b else float("nan")
 
@@ -86,11 +121,20 @@ def check(canddir: Path, ctldir: Path) -> int:
         ctl_pass = {int(m.group(1)) for u in ctlr["units"] if u["status"] == "pass" and (m := re.fullmatch(rf"{proc}_die(\d+)", u["id"]))}
         envs = _report(canddir, f"art_{proc}/report.json", f"report_{proc}.json")["environment"]
         engines.add(envs["engine_version"])
+        engine_ok = envs["engine_version"] == ctlr["environment"]["engine_version"]
+        mism = ctl_banner_mismatches(ctldir, proc, cs)
         ok = (len(cs) == 500 and n_seed_ok == 500 and len(set(ids)) == 500
-              and len(codes) >= 1 and ctl_ids == set(range(500)) and ctl_pass == set(range(500)))
+              and len(codes) >= 1 and ctl_ids == set(range(500)) and ctl_pass == set(range(500))
+              and engine_ok and not mism)
         print(f"{proc}: corners={len(cs)} seed-parity-vs-DR-0032={n_seed_ok}/500 distinct-dice={len(set(ids))} "
               f"codes={sorted(codes)} control-units={len(ctl_ids)}/500 pass={len(ctl_pass)}/500 "
-              f"engine={envs['engine_version']} -> {'OK' if ok else 'FAIL'}")
+              f"control-draw-mismatches={len(mism)} "
+              f"engine={envs['engine_version']} (control {ctlr['environment']['engine_version']}) "
+              f"-> {'OK' if ok else 'FAIL'}")
+        for line in mism[:5]:
+            print(f"  MISMATCH {line}")
+        if len(mism) > 5:
+            print(f"  ... and {len(mism) - 5} more")
         rc |= 0 if ok else 1
     print(f"engine builds seen (candidate side): {sorted(engines)}; control side: "
           f"{sorted({ctl_report(ctldir, p)['environment']['engine_version'] for p in PROCS})}")

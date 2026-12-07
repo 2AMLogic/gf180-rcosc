@@ -21,6 +21,7 @@ Append-only.
 
 ```
 run.sh RUNID [pilot]                                    # full driver (cand + ctl, batch fleet)
+                                                        # exits non-zero if any leg still fails after its one --resume; logs are kept
 python3 -I sim/row4-calibrated-iq/gen.py cand w3r65 OUTDIR [N]          # benches + MC requests
 python3 -I sim/row4-calibrated-iq/gen.py ctl OUTDIR CANDRUNDIR [N]      # control deck list from a cand run
 python3 -I sim/row4-calibrated-iq/tables.py check CANDDIR CTLDIR        # draw-identity checks
