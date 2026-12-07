@@ -14,6 +14,7 @@ sim/mc/
   gen_campaign.py        writes the benches, requests and limits below (offline; tests: test_gen_campaign.py)
   run-campaign.sh        copies them into a NEW results/<runid>/ and submits each as a sharded `klt sim` batch request
   grade.sh, analyze.py   klt yield-samples + klt yield per (process, row set), control summary -> results/<gradeid>/
+                         (offline report-lookup test: test_grade.py)
   tb_<case>.spice        per-die bench: P3 extracted DUT with the DR-0022 injection inlined
   request_<case>.json    the klt sim requests (cases: main_<p>, inflated_<p>, zero_<p>, sens1_tt, sens10_tt, senszero_tt)
   limits_main.json       klt yield limits: ratified rows, target yield 0.99, 95 % confidence, min 500 samples
