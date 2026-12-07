@@ -33,7 +33,8 @@ for req in sorted(Path(".").glob("request_*.json")):
     codes = {x.get("runner_code") or x.get("code") for c in d.get("corners", []) for x in c.get("diagnostics", [])}
     if d.get("status") == "error" and codes <= {"batch_runner_version_mismatch"}:
         todo.append(req.name)
-print("\n".join(todo))
+if todo:
+    print("\n".join(todo))
 PY
 }
 

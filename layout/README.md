@@ -17,7 +17,7 @@ comparator cell is the pending follow-up in that series.
 
 **Current with the issue #337 `w2.5r75` trim bank (adopted by the operator
 ruling of 2026-12-06, [DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md);
-landed in the schematic, netlist and layout by [DR-0053](../spec/decision-records/0053-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-extraction-reverification-open.md)):**
+landed in the schematic, netlist and layout by [DR-0053](../spec/decision-records/0053-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md)):**
 `rcosc_trim_bank.gds` is re-drawn against the re-sized
 `design/rcosc_trim_bank.sch` -- the sixteen transmission-gate pass devices
 at 2.5x the issue-#50 width (60/40/30/20/15/12.5/10/7.5 µm at `L=0.28u`) and
