@@ -137,7 +137,7 @@ def main() -> int:
         "  `layout/cells/rcosc_top.gds`, then the DR-0023 P3 ladder x0.70 transform)",
         f"- device cards: {counts['variant_devices']} (variant) / {counts['new_devices']} (rebuilt); model or terminal-count differences: {len(model_diffs)}",
         f"- device parameters differing by more than {RTOL:g} relative: {len(param_diffs)}; within it (extractor's 1 nm length grid): {len(within)}",
-        f"- connectivity (nets joined through the star-resistance cards, compared as terminal sets + block pins): "
+        "- connectivity (nets joined through the star-resistance cards, compared as terminal sets + block pins): "
         + ("identical" if same_nets else "DIFFERENT"),
         f"- parasitic cards, variant / rebuilt: capacitors {pv['caps']} / {pn['caps']} ({pv['cap_f'] * 1e15:.1f} / {pn['cap_f'] * 1e15:.1f} fF summed), "
         f"resistors {pv['res']} / {pn['res']} ({pv['res_ohm']:.1f} / {pn['res_ohm']:.1f} ohm summed) -- not expected to match: the rebuilt cell has different wiring",
