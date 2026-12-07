@@ -38,7 +38,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "mc-groundwork"))
+sys.path.insert(0, str(REPO / "sim"))
+sys.path.insert(0, str(REPO / "sim" / "pvt"))
 from mismatch_inject import inject  # noqa: E402
+from _request_builder import build_request  # noqa: E402
+from harness.bench import INTEG_LINES  # noqa: E402
+from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
 
 EXTRACT_L07 = REPO / "sim" / "row45-rerun" / "results" / "20261112T200335Z-extract-l07" / "rcosc_top_p3_cmphfix.spice"
 CONTROL_L1 = REPO / "sim" / "cmph-fix" / "rcosc_top_p3_cmphfix.spice"  # DR-0044 control extraction
@@ -49,8 +54,7 @@ PROCS = ("tt", "ff", "ss")
 POINTS = [(f"{'n40' if t < 0 else t}_{int(v * 10)}", t, v)
           for t in (-40, 27, 85) for v in (3.0, 3.3, 3.6)]
 HDR = ".param sw_stat_global=0 sw_stat_mismatch=1 mc_skew=3 res_mc_skew=3 cap_mc_skew=3 fnoicor=0 mm_scale=1"
-INTEG = ("* supply-current integrator (analysis only): v(qint) = integral of -i(VDD) dt / 1 nF (DR-0044 bench)\n"
-         "Bint 0 qint I=-i(VDD)\nCint qint 0 1n\nRint qint 0 1e15\n.ic v(qint)=0\n")
+INTEG = INTEG_LINES  # the shared harness.bench integrator (DR-0044 bench)
 # Deck-mode control decks name the runner's PDK explicitly: on the fleet $PDK_ROOT is the PDK root
 # (/opt/pdk), so the gf180mcuC package component is part of the relative path (fleet-pilot verified;
 # the corner path composes the same file from models.pdk + models.lib).
@@ -214,19 +218,13 @@ def cand(variant: str, out: Path, n: int) -> None:
         meas.append({"name": f"iq_{lab}_a", "expr": f"$v_iq_{lab}", "unit": "A"})
     for proc in PROCS:
         (out / f"tb_{proc}.spice").write_text(tb_skeleton(proc, body, control_calib()))
-        (out / f"request_{proc}.json").write_text(json.dumps({
-            "netlist": f"tb_{proc}.spice", "engine": "ngspice", "netlist_source": "extracted",
-            "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
-            "corners": {"process": [{"name": proc, "sections": [
-                *{"tt": ("typical", "res_typical", "mimcap_typical"),
-                  "ff": ("ff", "res_ff", "mimcap_ff"),
-                  "ss": ("ss", "res_ss", "mimcap_ss")}[proc], "cap_mim"]}],
-                "temperature_c": [27]},
-            "analysis": {"kind": "op", "args": ""},
-            "measurements": meas,
-            "batch": {"capacity_wait_s": 600},
-            "options": {"timeout_s": 900, "keep_artifacts": False},
-            "monte_carlo": {"n": n, "seed": SEED, "vary": "mismatch"}}, indent=2) + "\n")
+        req = build_request(
+            f"tb_{proc}.spice", netlist_source="extracted",
+            corners={"process": [{"name": proc, "sections": process_sections(proc)}], "temperature_c": [27]},
+            analysis={"kind": "op", "args": ""}, measurements=meas,
+            capacity_wait_s=600, timeout_s=900, keep_artifacts=False, measureprec=False)
+        req["monte_carlo"] = {"n": n, "seed": SEED, "vary": "mismatch"}
+        (out / f"request_{proc}.json").write_text(json.dumps(req, indent=2) + "\n")
     print(f"wrote {out}: tb_{{tt,ff,ss}}.spice request_{{tt,ff,ss}}.json (n={n}, seed={SEED}, variant={variant})")
 
 
@@ -270,11 +268,13 @@ def ctl(out: Path, canddir: Path, n: int | None) -> None:
             (dd / f"{proc}_die{k:03d}.spice").write_text(deck)
             decks.append({"id": f"{proc}_die{k:03d}", "deck": f"{proc}_die{k:03d}.spice",
                           "inputs": ["dut_control.spice"], "timeout_s": 300})
+        batch = {"capacity_wait_s": 600}
+        models = {"pdk": PDK_MODELS["pdk"]}  # deck-mode runner: the pdk name only, no corner lib path
         (out / f"request_decks_{proc}.json").write_text(json.dumps({
             "backend": "batch", "engine": "ngspice",
-            "models": {"pdk": "gf180mcuC"},
+            "models": models,
             "decks": decks,
-            "batch": {"capacity_wait_s": 600}}, indent=2) + "\n")
+            "batch": batch}, indent=2) + "\n")
         print(f"{proc}: {len(decks)} control decks")
     (out / "codes.json").write_text(json.dumps(codes, indent=2) + "\n")
 
