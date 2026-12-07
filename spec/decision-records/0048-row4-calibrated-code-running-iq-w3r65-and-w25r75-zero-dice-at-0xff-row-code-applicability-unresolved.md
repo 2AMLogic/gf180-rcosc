@@ -25,7 +25,8 @@ ss `0xD3`-`0xD6`. **Dice at `0xFF`: 0 of 1 500 baseline (re-counted from the DR-
 decimal), 0 of 1 500 for each candidate.** The `0xFF` penalties on record remain [0045](0045-row4-w3r65-bank-candidate-measured-on-the-rebuilt-layout-extraction-ss-span-clears-but-code-0xff-running-iq-rises-20-28-percent.md) (+18.4..+28.1 %, max 918.9 uA) and [0047](0047-row4-no-bank-variant-in-the-w-r-family-clears-ss-span-without-the-0xff-iq-rise.md) (+12.09..+19.20 %, max 868.3 uA).
 
 Matched-die delta vs control, and the absolute row (ratified "< 500 uA (running)"), per process (full distributions, worst
-dice and code occupancy in `results/20261119T220503Z-analysis-*/table_vs_control.md`):
+dice and code occupancy in [`w3r65`](../../sim/row4-calibrated-iq/results/20261119T220503Z-analysis-w3r65/table_vs_control.md) and
+[`w2.5r75`](../../sim/row4-calibrated-iq/results/20261119T220503Z-analysis-w25r75/table_vs_control.md)):
 
 | variant | process | delta % (min..max) | DR-0044 band -4.57..+0.18 % | cand cells >= 500 uA (of 4 500) | control cells >= 500 uA | worst absolute (uA) |
 |---|---|---|---|---|---|---|
@@ -43,7 +44,8 @@ Worst increases: `w3r65` ss die 463 `0xD6` 3.0 V 27 C +7.08 % (control 231.4 uA)
    (`ss`) +7.08 % (`w3r65`) / +5.42 % (`w2.5r75`) against +18..+28 % / +12..+19 % at `0xFF`. The `0xFF` figure is a code the
    population never calibrates to; it is a recorded fact, not a population exposure.
 2. **The DR-0044 no-regression band (-4.57..+0.18 %) is still not met at calibrated codes** - every process of both variants
-   sits above +0.18 % at its minimum. The band is a base-vs-variant nominal-cell delta, not the ratified row itself.
+   exceeds +0.18 % at its maximum, so neither candidate stays within the band. The tt and ss minima also sit above +0.18 %;
+   the ff minima (-0.20 % `w3r65`, -0.35 % `w2.5r75`) lie inside the band, the ff maxima (+1.16 % / +0.98 %) outside it. The band is a base-vs-variant nominal-cell delta, not the ratified row itself.
 3. **On the absolute ratified figure, tt and ss are met with margin** (max 427.1 / 375.8 uA); ff carries 387/384 cells
    >= 500 uA against the control's 363/374 - the pre-existing fast-corner hot/high-V failure of the row
    ([0011](0011-iq-pvt-corner-factorial-row-4-exceeds-off-reference.md), [0044](0044-row5-comparator-h-mirror-load-l07-trim-range-and-running-iq-unchanged-on-the-extraction-of-the-rebuilt-layout.md)),
