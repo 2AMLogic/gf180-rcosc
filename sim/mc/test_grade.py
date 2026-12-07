@@ -33,11 +33,11 @@ def grade(tmp_path: Path, runs: list[Path]) -> tuple[subprocess.CompletedProcess
     here.mkdir()
     for name in ("grade.sh", "analyze.py", "limits_main.json"):
         shutil.copy(MC / name, here / name)
-    stub = tmp_path / "bin" / "uvx"
-    stub.parent.mkdir()
-    stub.write_text('#!/usr/bin/env bash\necho "{}"\n')
-    stub.chmod(0o755)
-    env = {**os.environ, "PATH": f"{stub.parent}{os.pathsep}{os.environ['PATH']}"}
+    # A function, not an executable: temporary directories may be mounted noexec,
+    # where bash would skip a PATH stub and run the installed uvx instead.
+    stub = tmp_path / "stub_uvx.sh"
+    stub.write_text("uvx() { echo '{}'; }\n")
+    env = {**os.environ, "BASH_ENV": str(stub)}
     proc = subprocess.run(["bash", str(here / "grade.sh"), "g1", *map(str, runs)],
                           capture_output=True, text=True, env=env, check=False)
     return proc, here / "results" / "g1"
