@@ -47,13 +47,29 @@ v {xschem version=3.4.7 file_version=1.2
 * extremes (measured: -6.4% worst, 0x7F->0x80 at tt). The block-
 * staircase stays monotone at every sampled code; the campaign's
 * calibration documents the dips and picks codes accordingly.
+*
+* Re-sized issue #337 (operator ruling 2026-12-06, DR-0052): the adopted
+* `w2.5r75` bank, one re-centred switch-sizing change. All sixteen pass
+* devices go to 2.5x their issue-#43 width at the unchanged L=0.28u:
+*   bit:      0    1    2    3   4    5    6    7   (W = SW<i> = PW<i>)
+*   W (um):  60   40   30   20  15  12.5  10   7.5
+* and the base resistor RFIX goes to 75 %% of its issue-#16 length
+* (17.198 -> 12.8985 um). R0..R7 are untouched. Row 4's ss supply span
+* is carried by the bank switches (DR-0037); the wider shunts held the
+* simulated variant at 4.84 pt against the 4.9 pt window (DR-0047), and
+* at the codes the dice calibrate to the running-Iq cost is
+* +2.75..+5.42 %% vs the matched control (DR-0052: 0 of 1500 dice at
+* 0xFF). The lengths are in the committed ladder basis; the DR-0023 x0.70
+* ladder transform stays a simulation step applied to the extracted
+* lengths (12.8985 x 0.70 = 9.02895 um, the simulated variant's base
+* resistor).
 }
 G {}
 K {}
 V {}
 S {}
 E {}
-C {symbols/ppolyf_u_1k.sym} 0 0 0 0 {name=RFIX model=ppolyf_u_1k W=2u L=17.198u m=1}
+C {symbols/ppolyf_u_1k.sym} 0 0 0 0 {name=RFIX model=ppolyf_u_1k W=2u L=12.8985u m=1}
 N 0 30 0 50 {}
 C {lab_pin.sym} 0 50 0 0 {name=l1 lab=p}
 N 0 -30 0 -50 {}
@@ -67,7 +83,7 @@ N 200 -30 200 -50 {}
 C {lab_pin.sym} 200 -50 0 0 {name=l8 lab=c2}
 N 180 0 160 0 {}
 C {lab_pin.sym} 160 0 0 0 {name=l9 lab=vss}
-C {symbols/nfet_03v3.sym} 200 -300 0 0 {name=SW0 model=nfet_03v3 W=24uu L=0.28u nf=1 m=1}
+C {symbols/nfet_03v3.sym} 200 -300 0 0 {name=SW0 model=nfet_03v3 W=60uu L=0.28u nf=1 m=1}
 N 220 -330 220 -350 {}
 C {lab_pin.sym} 220 -350 0 0 {name=ln0a lab=c1}
 N 180 -300 160 -300 {}
@@ -76,7 +92,7 @@ N 220 -270 220 -250 {}
 C {lab_pin.sym} 220 -250 0 0 {name=ln0c lab=c2}
 N 220 -300 240 -300 {}
 C {lab_pin.sym} 240 -300 0 0 {name=ln0d lab=vss}
-C {symbols/pfet_03v3.sym} 200 -440 0 0 {name=PW0 model=pfet_03v3 W=24uu L=0.28u nf=1 m=1}
+C {symbols/pfet_03v3.sym} 200 -440 0 0 {name=PW0 model=pfet_03v3 W=60uu L=0.28u nf=1 m=1}
 N 220 -470 220 -490 {}
 C {lab_pin.sym} 220 -490 0 0 {name=lp0a lab=c1}
 N 220 -410 220 -390 {}
@@ -110,7 +126,7 @@ N 400 -30 400 -50 {}
 C {lab_pin.sym} 400 -50 0 0 {name=l11 lab=c3}
 N 380 0 360 0 {}
 C {lab_pin.sym} 360 0 0 0 {name=l12 lab=vss}
-C {symbols/nfet_03v3.sym} 400 -300 0 0 {name=SW1 model=nfet_03v3 W=16uu L=0.28u nf=1 m=1}
+C {symbols/nfet_03v3.sym} 400 -300 0 0 {name=SW1 model=nfet_03v3 W=40uu L=0.28u nf=1 m=1}
 N 420 -330 420 -350 {}
 C {lab_pin.sym} 420 -350 0 0 {name=ln1a lab=c2}
 N 380 -300 360 -300 {}
@@ -119,7 +135,7 @@ N 420 -270 420 -250 {}
 C {lab_pin.sym} 420 -250 0 0 {name=ln1c lab=c3}
 N 420 -300 440 -300 {}
 C {lab_pin.sym} 440 -300 0 0 {name=ln1d lab=vss}
-C {symbols/pfet_03v3.sym} 400 -440 0 0 {name=PW1 model=pfet_03v3 W=16uu L=0.28u nf=1 m=1}
+C {symbols/pfet_03v3.sym} 400 -440 0 0 {name=PW1 model=pfet_03v3 W=40uu L=0.28u nf=1 m=1}
 N 420 -470 420 -490 {}
 C {lab_pin.sym} 420 -490 0 0 {name=lp1a lab=c2}
 N 420 -410 420 -390 {}
@@ -153,7 +169,7 @@ N 600 -30 600 -50 {}
 C {lab_pin.sym} 600 -50 0 0 {name=l14 lab=c4}
 N 580 0 560 0 {}
 C {lab_pin.sym} 560 0 0 0 {name=l15 lab=vss}
-C {symbols/nfet_03v3.sym} 600 -300 0 0 {name=SW2 model=nfet_03v3 W=12uu L=0.28u nf=1 m=1}
+C {symbols/nfet_03v3.sym} 600 -300 0 0 {name=SW2 model=nfet_03v3 W=30uu L=0.28u nf=1 m=1}
 N 620 -330 620 -350 {}
 C {lab_pin.sym} 620 -350 0 0 {name=ln2a lab=c3}
 N 580 -300 560 -300 {}
@@ -162,7 +178,7 @@ N 620 -270 620 -250 {}
 C {lab_pin.sym} 620 -250 0 0 {name=ln2c lab=c4}
 N 620 -300 640 -300 {}
 C {lab_pin.sym} 640 -300 0 0 {name=ln2d lab=vss}
-C {symbols/pfet_03v3.sym} 600 -440 0 0 {name=PW2 model=pfet_03v3 W=12uu L=0.28u nf=1 m=1}
+C {symbols/pfet_03v3.sym} 600 -440 0 0 {name=PW2 model=pfet_03v3 W=30uu L=0.28u nf=1 m=1}
 N 620 -470 620 -490 {}
 C {lab_pin.sym} 620 -490 0 0 {name=lp2a lab=c3}
 N 620 -410 620 -390 {}
@@ -196,7 +212,7 @@ N 800 -30 800 -50 {}
 C {lab_pin.sym} 800 -50 0 0 {name=l17 lab=c5}
 N 780 0 760 0 {}
 C {lab_pin.sym} 760 0 0 0 {name=l18 lab=vss}
-C {symbols/nfet_03v3.sym} 800 -300 0 0 {name=SW3 model=nfet_03v3 W=8uu L=0.28u nf=1 m=1}
+C {symbols/nfet_03v3.sym} 800 -300 0 0 {name=SW3 model=nfet_03v3 W=20uu L=0.28u nf=1 m=1}
 N 820 -330 820 -350 {}
 C {lab_pin.sym} 820 -350 0 0 {name=ln3a lab=c4}
 N 780 -300 760 -300 {}
@@ -205,7 +221,7 @@ N 820 -270 820 -250 {}
 C {lab_pin.sym} 820 -250 0 0 {name=ln3c lab=c5}
 N 820 -300 840 -300 {}
 C {lab_pin.sym} 840 -300 0 0 {name=ln3d lab=vss}
-C {symbols/pfet_03v3.sym} 800 -440 0 0 {name=PW3 model=pfet_03v3 W=8uu L=0.28u nf=1 m=1}
+C {symbols/pfet_03v3.sym} 800 -440 0 0 {name=PW3 model=pfet_03v3 W=20uu L=0.28u nf=1 m=1}
 N 820 -470 820 -490 {}
 C {lab_pin.sym} 820 -490 0 0 {name=lp3a lab=c4}
 N 820 -410 820 -390 {}
@@ -239,7 +255,7 @@ N 1000 -30 1000 -50 {}
 C {lab_pin.sym} 1000 -50 0 0 {name=l20 lab=c6}
 N 980 0 960 0 {}
 C {lab_pin.sym} 960 0 0 0 {name=l21 lab=vss}
-C {symbols/nfet_03v3.sym} 1000 -300 0 0 {name=SW4 model=nfet_03v3 W=6uu L=0.28u nf=1 m=1}
+C {symbols/nfet_03v3.sym} 1000 -300 0 0 {name=SW4 model=nfet_03v3 W=15uu L=0.28u nf=1 m=1}
 N 1020 -330 1020 -350 {}
 C {lab_pin.sym} 1020 -350 0 0 {name=ln4a lab=c5}
 N 980 -300 960 -300 {}
@@ -248,7 +264,7 @@ N 1020 -270 1020 -250 {}
 C {lab_pin.sym} 1020 -250 0 0 {name=ln4c lab=c6}
 N 1020 -300 1040 -300 {}
 C {lab_pin.sym} 1040 -300 0 0 {name=ln4d lab=vss}
-C {symbols/pfet_03v3.sym} 1000 -440 0 0 {name=PW4 model=pfet_03v3 W=6uu L=0.28u nf=1 m=1}
+C {symbols/pfet_03v3.sym} 1000 -440 0 0 {name=PW4 model=pfet_03v3 W=15uu L=0.28u nf=1 m=1}
 N 1020 -470 1020 -490 {}
 C {lab_pin.sym} 1020 -490 0 0 {name=lp4a lab=c5}
 N 1020 -410 1020 -390 {}
@@ -282,7 +298,7 @@ N 1200 -30 1200 -50 {}
 C {lab_pin.sym} 1200 -50 0 0 {name=l23 lab=c7}
 N 1180 0 1160 0 {}
 C {lab_pin.sym} 1160 0 0 0 {name=l24 lab=vss}
-C {symbols/nfet_03v3.sym} 1200 -300 0 0 {name=SW5 model=nfet_03v3 W=5uu L=0.28u nf=1 m=1}
+C {symbols/nfet_03v3.sym} 1200 -300 0 0 {name=SW5 model=nfet_03v3 W=12.5uu L=0.28u nf=1 m=1}
 N 1220 -330 1220 -350 {}
 C {lab_pin.sym} 1220 -350 0 0 {name=ln5a lab=c6}
 N 1180 -300 1160 -300 {}
@@ -291,7 +307,7 @@ N 1220 -270 1220 -250 {}
 C {lab_pin.sym} 1220 -250 0 0 {name=ln5c lab=c7}
 N 1220 -300 1240 -300 {}
 C {lab_pin.sym} 1240 -300 0 0 {name=ln5d lab=vss}
-C {symbols/pfet_03v3.sym} 1200 -440 0 0 {name=PW5 model=pfet_03v3 W=5uu L=0.28u nf=1 m=1}
+C {symbols/pfet_03v3.sym} 1200 -440 0 0 {name=PW5 model=pfet_03v3 W=12.5uu L=0.28u nf=1 m=1}
 N 1220 -470 1220 -490 {}
 C {lab_pin.sym} 1220 -490 0 0 {name=lp5a lab=c6}
 N 1220 -410 1220 -390 {}
@@ -325,7 +341,7 @@ N 1400 -30 1400 -50 {}
 C {lab_pin.sym} 1400 -50 0 0 {name=l26 lab=c8}
 N 1380 0 1360 0 {}
 C {lab_pin.sym} 1360 0 0 0 {name=l27 lab=vss}
-C {symbols/nfet_03v3.sym} 1400 -300 0 0 {name=SW6 model=nfet_03v3 W=4uu L=0.28u nf=1 m=1}
+C {symbols/nfet_03v3.sym} 1400 -300 0 0 {name=SW6 model=nfet_03v3 W=10uu L=0.28u nf=1 m=1}
 N 1420 -330 1420 -350 {}
 C {lab_pin.sym} 1420 -350 0 0 {name=ln6a lab=c7}
 N 1380 -300 1360 -300 {}
@@ -334,7 +350,7 @@ N 1420 -270 1420 -250 {}
 C {lab_pin.sym} 1420 -250 0 0 {name=ln6c lab=c8}
 N 1420 -300 1440 -300 {}
 C {lab_pin.sym} 1440 -300 0 0 {name=ln6d lab=vss}
-C {symbols/pfet_03v3.sym} 1400 -440 0 0 {name=PW6 model=pfet_03v3 W=4uu L=0.28u nf=1 m=1}
+C {symbols/pfet_03v3.sym} 1400 -440 0 0 {name=PW6 model=pfet_03v3 W=10uu L=0.28u nf=1 m=1}
 N 1420 -470 1420 -490 {}
 C {lab_pin.sym} 1420 -490 0 0 {name=lp6a lab=c7}
 N 1420 -410 1420 -390 {}
@@ -368,7 +384,7 @@ N 1600 -30 1600 -50 {}
 C {lab_pin.sym} 1600 -50 0 0 {name=l29 lab=m}
 N 1580 0 1560 0 {}
 C {lab_pin.sym} 1560 0 0 0 {name=l30 lab=vss}
-C {symbols/nfet_03v3.sym} 1600 -300 0 0 {name=SW7 model=nfet_03v3 W=3uu L=0.28u nf=1 m=1}
+C {symbols/nfet_03v3.sym} 1600 -300 0 0 {name=SW7 model=nfet_03v3 W=7.5uu L=0.28u nf=1 m=1}
 N 1620 -330 1620 -350 {}
 C {lab_pin.sym} 1620 -350 0 0 {name=ln7a lab=c8}
 N 1580 -300 1560 -300 {}
@@ -377,7 +393,7 @@ N 1620 -270 1620 -250 {}
 C {lab_pin.sym} 1620 -250 0 0 {name=ln7c lab=m}
 N 1620 -300 1640 -300 {}
 C {lab_pin.sym} 1640 -300 0 0 {name=ln7d lab=vss}
-C {symbols/pfet_03v3.sym} 1600 -440 0 0 {name=PW7 model=pfet_03v3 W=3uu L=0.28u nf=1 m=1}
+C {symbols/pfet_03v3.sym} 1600 -440 0 0 {name=PW7 model=pfet_03v3 W=7.5uu L=0.28u nf=1 m=1}
 N 1620 -470 1620 -490 {}
 C {lab_pin.sym} 1620 -490 0 0 {name=lp7a lab=c8}
 N 1620 -410 1620 -390 {}

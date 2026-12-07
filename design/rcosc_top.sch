@@ -6,7 +6,10 @@ v {xschem version=3.4.7 file_version=1.2
 *   XBIAS   rcosc_bias.sym       -- ratiometric V_H/V_L + tail-current bias
 *   XTRIM   rcosc_trim_bank.sym  -- 8-bit switched-R trim bank (the timing R;
 *     issue #43 restructures the per-bit shunts to transmission gates with
-*     locally inverted pfet gates, and wires the new vdd pin for them)
+*     locally inverted pfet gates, and wires the new vdd pin for them;
+*     issue #337 re-sizes the sixteen pass devices to 2.5x W and the base
+*     resistor RFIX to 75 % length -- the adopted w2.5r75 bank, DR-0052;
+*     the cell interface is unchanged)
 *   CTIMING cap_mim_1f0fF        -- timing capacitor (200 fF)
 *   XCMPH   rcosc_comparator.sym   -- vc vs vh (charge-complete detector)
 *   XCMPL   rcosc_comparator_p.sym -- vl vs vc (discharge-complete detector);
