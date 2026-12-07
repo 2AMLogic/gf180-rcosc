@@ -1,4 +1,4 @@
-# 0048: Row 4 running Iq at per-die calibrated codes: `w3r65` and `w2.5r75` measured over the DR-0032 population; 0 of 1 500 dice calibrate at `0xFF`; the row's trim-code applicability is unresolved and returns to the operator
+# 0052: Row 4 running Iq at per-die calibrated codes: `w3r65` and `w2.5r75` measured over the DR-0032 population; 0 of 1 500 dice calibrate at `0xFF`; the row's trim-code applicability is unresolved and returns to the operator
 
 - **Status**: proposed - measurement only. Changes no ratified row or window, no schematic, netlist or layout file; per-die basis
   ([0032](0032-rows-4-5-per-die-calibrated-basis-and-monte-carlo-on-dr0028.md)) unchanged; no per-corner trim; [0004](0004-no-active-tc-compensation-runtime-discipline.md) untouched.

@@ -43,4 +43,4 @@ Run dirs (append-only, under `results/`):
   `stdout.txt` / `stderr.bin` / `unit.json` are the evidence.
 - `*-analysis-*` - `tables.py` output (`table_vs_control.md`, `summary.json`).
 
-Outcome: `spec/decision-records/0048-*.md`.
+Outcome: `spec/decision-records/0052-*.md`.
