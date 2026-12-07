@@ -4,6 +4,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
 ## Entries
@@ -613,11 +614,3 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **Issue #64** (closed): T1 items 1, 9, 10 (and item 2's binding): cite artifact-anchored evidence now that klt signoff can bind it (klayout-tools#2843)
 - **PR #57**: feat: cite T1 item 11 (analog) via psub substrate tie; pin klt v0.6.0 (#54)
 - **Issue #54** (closed): T1 item 11 (analog): declare the array's substrate tie, re-run klt erc and LVS, and cite the power-delivery row
-
-### 2026-10-07
-
-- **PR #50**: Prepare supply and reliability decision record for the sense-path contract (#49)
-
-### 2026-10-05
-
-- **Issue #45** (closed): [Epic #24] Characterize achievable stored levels and loaded-column read separation
