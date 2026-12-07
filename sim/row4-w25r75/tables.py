@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Tables for the sim/row4-w25r75 request sets on the extraction of the rebuilt layout (issue #337). Offline: reads `klt sim` reports, launches
+nothing, and writes `<RUNDIR>/table.md`.
+
+  tables.py calib CALIBDIR     per-die frequency against trim code (27 C / 3.3 V): the code nearest 48 MHz per die, the 0x00 / 0xFF trim ends
+                               against the committed layout's (sim/row45-rerun/results/20261113T064105Z-ends-extracted-l07), and each die's
+                               reference frequency against the committed layout's (sim/row45-rerun/results/20261112T203500Z-stage-extracted-l07)
+  tables.py stage STAGEDIR     error against the same die's 3.3 V / 27 C frequency, percent; the 27 C (3.6 - 3.0 V) span is the row 4 figure,
+                               ff 85 C / 3.0 V (+8.8 limit) and ff -40 C (-10.8 limit) the row 5 figures (DR-0043's table)
+  tables.py iq IQDIR           running Iq (uA) per code and die over 3.0 / 3.3 / 3.6 V x -40 / 27 / 85 C; the per-die row 8 reading uses each
+                               die at its own calibrated code (codes read from the calib table named by --calib)
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+RERUN = REPO / "sim" / "row45-rerun" / "results"
+BASE_ENDS = RERUN / "20261113T064105Z-ends-extracted-l07"
+BASE_STAGE = RERUN / "20261112T203500Z-stage-extracted-l07"
+PROCS = ("tt", "ff", "ss")
+VDDS = (3.0, 3.3, 3.6)
+TEMPS = (-40.0, 27.0, 85.0)
+TARGET_HZ = 48.0e6
+ROW4_LIMIT_PT = 4.9
+ROW5_LIMITS_PT = {"hot": 8.8, "cold": -10.8}
+CALIB_RE = r"request_(tt|ff|ss)_c[0-9A-F]{2}"
+IQ_RE = r"request_c[0-9A-F]{2}_v\d+"
+
+
+def _reports(run: Path, stem_re: str) -> dict:
+    """`{request stem: report}` for every `<stem>/report.json` directly under `run` or its `art/` whose stem matches `stem_re`."""
+    out = {}
+    for p in sorted(list(run.glob("*/report.json")) + list(run.glob("art/*/report.json"))):
+        if re.fullmatch(stem_re, p.parent.name):
+            out[p.parent.name] = json.loads(p.read_text())
+    return out
+
+
+def _fosc(corner: dict, name: str = "fosc"):
+    return next((m["value"] for m in corner["measurements"] if m["name"] == name), None)
+
+
+def _write(run: Path, lines: list[str]) -> None:
+    text = "\n".join(lines) + "\n"
+    (run / "table.md").write_text(text)
+    print(text, end="")
+
+
+def _freqs(reports: dict, stem_re: str) -> dict:
+    """`{(process, code): fosc}` from single-corner calibration reports (`request_<proc>_c<HEX>`)."""
+    out = {}
+    for stem, r in reports.items():
+        m = re.fullmatch(stem_re, stem)
+        if m and r["corners"]:
+            out[(m.group(1), int(stem[-2:], 16))] = _fosc(r["corners"][0])
+    return out
+
+
+def _mhz(x):
+    return "-" if x is None else f"{x / 1e6:.3f}"
+
+
+def calib(run: Path) -> None:
+    new = _freqs(_reports(run, CALIB_RE), CALIB_RE)
+    requested = [(m.group(1), int(p.stem[-2:], 16)) for p in run.glob("request_*.json")
+                 if (m := re.fullmatch(CALIB_RE, p.stem))]
+    base = _freqs(_reports(BASE_ENDS, CALIB_RE), CALIB_RE)
+    base_ref = {}
+    for proc in PROCS:
+        r = _reports(BASE_STAGE, rf"request_{proc}_v33").get(f"request_{proc}_v33")
+        base_ref[proc] = next((_fosc(c) for c in r["corners"] if c["temperature_c"] == 27.0), None)
+    base_code = {"tt": 0xA4, "ff": 0x4F, "ss": 0xD4}  # DR-0043's per-die codes on the committed layout
+
+    lines = ["| die | code -> f (MHz), 27 C / 3.3 V | nearest 48 MHz | committed layout |", "|---|---|---|---|"]
+    for proc in PROCS:
+        codes = sorted(c for p, c in requested if p == proc and c not in (0x00, 0xFF))
+        if not codes:
+            lines.append(f"| {proc} | no requests | - | - |")
+            continue
+        scan = " ".join(f"0x{c:02X} {_mhz(new.get((proc, c)))}" for c in codes)
+        done = [c for c in codes if new.get((proc, c)) is not None]
+        nonmono = [f"0x{a:02X}->0x{b:02X}" for a, b in zip(codes, codes[1:])
+                   if a in done and b in done and new[(proc, b)] <= new[(proc, a)]]
+        note = f" (dips: {', '.join(nonmono)})" if nonmono else ""
+        if len(done) < len(codes):
+            note += f" (no result: {len(codes) - len(done)} of {len(codes)})"
+        committed = f"0x{base_code[proc]:02X} {_mhz(base_ref[proc])} MHz"
+        if not done:
+            lines.append(f"| {proc} | {scan}{note} | - | {committed} |")
+            continue
+        c_best = min(done, key=lambda c: abs(new[(proc, c)] - TARGET_HZ))
+        lines.append(f"| {proc} | {scan}{note} | **0x{c_best:02X} {_mhz(new[(proc, c_best)])} MHz** "
+                     f"({(new[(proc, c_best)] / TARGET_HZ - 1) * 100:+.2f} %) | {committed} |")
+    lines += ["", "Trim ends, MHz: rebuilt / committed layout, change", "",
+              "| die | 0x00 rebuilt | 0x00 committed | 0xFF rebuilt | 0xFF committed |", "|---|---|---|---|---|"]
+    for proc in PROCS:
+        cells = []
+        for end in (0x00, 0xFF):
+            a, b = new.get((proc, end)), base.get((proc, end))
+            cells.append(_mhz(a) + (f" ({(a / b - 1) * 100:+.2f} %)" if a is not None and b else ""))
+            cells.append(_mhz(b))
+        lines.append(f"| {proc} | " + " | ".join(cells) + " |")
+    _write(run, lines)
+
+
+def stage(run: Path) -> None:
+    f = {}
+    for proc in PROCS:
+        r = _reports(run, rf"request_{proc}_v\d+")
+        for stem, rep in r.items():
+            v = int(stem.rsplit("_v", 1)[1]) / 10
+            for c in rep["corners"]:
+                f[(proc, v, c["temperature_c"])] = _fosc(c)
+    lines = ["| die | T C | 3.0 V | 3.3 V | 3.6 V | span (3.6-3.0) |", "|---|---|---|---|---|---|"]
+    spans = {}
+    for proc in PROCS:
+        ref = f[(proc, 3.3, 27.0)]
+        lines.append(f"| {proc} | ref f(3.3 V, 27 C) = {ref / 1e6:.3f} MHz | | | | |")
+        for t in TEMPS:
+            e = [100 * (f[(proc, v, t)] / ref - 1) for v in VDDS]
+            lines.append(f"| {proc} | {t:g} | {e[0]:+.2f} | {e[1]:+.2f} | {e[2]:+.2f} | {e[2] - e[0]:.2f} |")
+            if t == 27.0:
+                spans[proc] = e[2] - e[0]
+    ff_hot = 100 * (f[("ff", 3.0, 85.0)] / f[("ff", 3.3, 27.0)] - 1)
+    ff_cold = 100 * (f[("ff", 3.0, -40.0)] / f[("ff", 3.3, 27.0)] - 1)
+    lines += ["", "Row 4 span at 27 C (limit 4.9 pt): " + ", ".join(f"{p} {spans[p]:.2f}" for p in PROCS)
+              + f"; ff 85 C / 3.0 V {ff_hot:+.2f} pt (limit +{ROW5_LIMITS_PT['hot']}); ff -40 C / 3.0 V {ff_cold:+.2f} pt (limit {ROW5_LIMITS_PT['cold']})."]
+    _write(run, lines)
+
+
+def iq(run: Path, calib_dir: Path) -> None:
+    codes = {}
+    for line in (calib_dir / "table.md").read_text().splitlines():
+        m = re.match(r"\| (tt|ff|ss) \| .*?\*\*0x([0-9A-F]{2}) ", line)
+        if m:
+            codes[m.group(1)] = int(m.group(2), 16)
+    vals = {}
+    for stem, rep in _reports(run, IQ_RE).items():
+        m = re.fullmatch(r"request_c([0-9A-F]{2})_v(\d+)", stem)
+        for c in rep["corners"]:
+            q = _fosc(c, "iq_run")
+            vals[(int(m.group(1), 16), int(m.group(2)) / 10, c["process"], c["temperature_c"])] = None if q is None else q * 1e6
+    lines = ["| code | die | Iq min..max (uA) over 3.0/3.3/3.6 V x -40/27/85 C | 3.3 V 27 C | cells >= 500 uA |", "|---|---|---|---|---|"]
+    for code in sorted({k[0] for k in vals}):
+        for proc in PROCS:
+            cells = [v for k, v in vals.items() if k[0] == code and k[2] == proc and v is not None]
+            tag = " (calibrated code)" if codes.get(proc) == code else ""
+            over = sorted(f"{k[1]:g} V {k[3]:g} C {v:.1f}" for k, v in vals.items() if k[0] == code and k[2] == proc and v is not None and v >= 500)
+            lines.append(f"| 0x{code:02X} | {proc}{tag} | {min(cells):.1f}..{max(cells):.1f} (n={len(cells)}) | "
+                         f"{vals[(code, 3.3, proc, 27.0)]:.1f} | {len(over)}{(':' + '; '.join(over)) if over else ''} |")
+    _write(run, lines)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] in ("calib", "stage"):
+        globals()[sys.argv[1]](Path(sys.argv[2]).resolve())
+    elif len(sys.argv) >= 4 and sys.argv[1] == "iq" and "--calib" in sys.argv:
+        iq(Path(sys.argv[2]).resolve(), Path(sys.argv[sys.argv.index("--calib") + 1]).resolve())
+    else:
+        sys.exit(__doc__)
