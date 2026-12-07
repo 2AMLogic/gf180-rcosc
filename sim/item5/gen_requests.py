@@ -55,7 +55,6 @@ from pvt_sweep import (  # noqa: E402
 # Calibration code: DR-0029 (amends DR-0023) re-centres it to 0xA4 on the comparator-H-fixed netlist;
 # the neighbour for the LSB step is CAL_CODE + 1.  `--cal-code` regenerates for another code.
 CAL_CODE = 0xA4
-CODES = [0x00, 0x80, CAL_CODE, CAL_CODE + 1, 0xFF]
 IQ_MAX_UA = 500.0
 # `klt signoff` grades item 5 only from envelopes with at least one checked
 # limit.  The only corner-wide limits that state a ratified row faithfully are
@@ -67,10 +66,6 @@ IQ_MAX_UA = 500.0
 OSC_PRESENT_HZ = 1.0e6
 SRC = REPO / "sim" / "cmph-fix" / "rcosc_top_p3_cmphfix.spice"   # DR-0028 netlist (pre-fix: sim/recentre/p3/)
 DUT = "rcosc_top_p3.spice"
-
-
-def dut_text() -> str:
-    return SRC.read_text()
 
 
 def tag(code: int, vdd: float) -> str:
@@ -90,11 +85,11 @@ def testbench(code: int, vdd: float) -> str:
     return "\n".join(lines) + "\n"
 
 
-def request(code: int, vdd: float) -> dict:
+def request(code: int, vdd: float, cal_code: int = CAL_CODE) -> dict:
     vmid = vdd / 2
     iq = {"name": "iq_run_ua",
           "spice": ".meas tran iq_run_ua AVG v(iq_ua) FROM=200n TO=1200n", "unit": "uA"}
-    if code == CAL_CODE:
+    if code == cal_code:
         iq["limits"] = {"max": IQ_MAX_UA}   # row 8, ratified < 500 uA
     return build_request(
         f"tb_{tag(code, vdd)}.spice", netlist_source="extracted",
@@ -114,7 +109,8 @@ def request(code: int, vdd: float) -> dict:
         capacity_wait_s=1200, timeout_s=3600)
 
 
-def generate(out: Path) -> list[Path]:
+def generate(out: Path, dut: Path | None = None, cal_code: int = CAL_CODE) -> list[Path]:
+    """Write the DUT (`dut`, default SRC) plus one bench and request per (code, VDD); returns the written paths in order."""
     out.mkdir(parents=True, exist_ok=True)
     written = []
 
@@ -122,12 +118,12 @@ def generate(out: Path) -> list[Path]:
         (out / name).write_text(text)
         written.append(out / name)
 
-    put(DUT, dut_text())
-    for code in CODES:
+    put(DUT, (SRC if dut is None else dut).read_text())
+    for code in (0x00, 0x80, cal_code, cal_code + 1, 0xFF):
         for vdd in VDDS_V:
             t = tag(code, vdd)
             put(f"tb_{t}.spice", testbench(code, vdd))
-            put(f"request_{t}.json", json.dumps(request(code, vdd), indent=2) + "\n")
+            put(f"request_{t}.json", json.dumps(request(code, vdd, cal_code), indent=2) + "\n")
     return written
 
 
@@ -140,11 +136,7 @@ def main() -> None:
     ap.add_argument("--cal-code", type=lambda x: int(x, 0), default=CAL_CODE,
                     help="calibration trim code (default 0xA4, DR-0029); the LSB-step neighbour is code+1")
     a = ap.parse_args()
-    if a.dut is not None:
-        globals()["SRC"] = a.dut.resolve()
-    globals()["CAL_CODE"] = a.cal_code
-    globals()["CODES"] = [0x00, 0x80, a.cal_code, a.cal_code + 1, 0xFF]
-    generate(a.out)
+    generate(a.out, None if a.dut is None else a.dut.resolve(), a.cal_code)
 
 
 if __name__ == "__main__":
