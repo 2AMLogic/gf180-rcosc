@@ -1,16 +1,22 @@
 """Offline tests for the pure analysis cores of the legacy sim drivers
-(issue #121): sim/pvt/pvt_sweep.py (calibrate, pct, spread),
+(issue #121): sim/pvt/pvt_sweep.py (calibrate, pct, spread, the untrimmed
+process-spread verdict and its summary row, issue #504),
 sim/startup/startup_report.py (rising_edges, analyse) and
 sim/iq/iq_sweep.py (verdict, _grab).
 
-Every input here is a SYNTHETIC FIXTURE built in memory or in pytest's tmp_path.
+Every input here is a SYNTHETIC FIXTURE built in memory or in pytest's tmp_path,
+except the read-only replay of committed sim/pvt results (issue #504): those
+runs are append-only evidence and are only ever read, never rewritten.
+
 Nothing is measured evidence; no ngspice, PDK, klt or network is used and
 nothing is written under sim/*/results/.
 
 Run:  python3 -I -m pytest -p no:cacheprovider sim/legacy-analysis/test_analysis_cores.py
 """
+import csv
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -90,6 +96,212 @@ def test_spread_empty_or_no_reference_is_nan_not_error(freqs, ref):
 def test_spread_single_point_has_zero_half_span():
     s = pvt.spread(_results([100e6]), 100e6)
     assert s["half_span_pct"] == 0.0 and s["lo_pct"] == s["hi_pct"] == 0.0
+
+
+# ------------- pvt: untrimmed process-spread verdict (issue #504)
+#
+# The free-running untrimmed process-spread row compares each measured
+# endpoint with its own signed ratified limit (-27.7% / +47.6%, DR-0003),
+# inclusively -- never against the larger of the two magnitudes: a low-side
+# excursion must not borrow the high limit's magnitude.
+
+SCH_RESULTS = SIM / "pvt" / "results"
+
+_UNTRIMMED_ROW = re.compile(
+    r"^\| Free-running untrimmed process spread \|.*"
+    r"\| (within the ratified bound|\*\*exceeds the ratified bound\*\*) \|$",
+    re.MULTILINE,
+)
+
+
+def _committed_untrimmed_verdict(runid):
+    m = _UNTRIMMED_ROW.search((SCH_RESULTS / runid / "summary.md").read_text())
+    assert m, f"no untrimmed process-spread row in {runid}/summary.md"
+    return m.group(1)
+
+
+def _replay_pretrim_process_spread(runid):
+    """spread() over a committed run's pretrim rows at 0x80 / 27 C / 3.3 V,
+    referenced to that run's tt point: a read-only replay of exactly the
+    rows the summary's process-only spread row reports."""
+    with (SCH_RESULTS / runid / "results.csv").open() as fh:
+        rows = list(csv.DictReader(fh))
+    pre = {}
+    for row in rows:
+        if row["pass"] != "pretrim" or row["temp_c"] != "27" or row["vdd_v"] != "3.3":
+            continue
+        pt = pvt.Point(
+            row["process"], pvt.REF_TEMP_C, pvt.REF_VDD_V, int(row["trim_code"])
+        )
+        pre[pt] = pvt.Result(pt, float(row["f_hz"]), None, row["status"], "", 1200)
+    ref = pre[
+        pvt.Point(pvt.REF_PROCESS, pvt.REF_TEMP_C, pvt.REF_VDD_V, pvt.MIDSCALE_CODE)
+    ].f_hz
+    return pvt.spread(pre, ref)
+
+
+def test_untrimmed_verdict_low_side_breach_historical_run():
+    # 20260906T030219Z: ss -> -28.73% (past the -27.7% low limit by ~1.03
+    # points) while ff -> +46.53% stays inside +47.6%.  The committed summary
+    # said "within" only because the old verdict compared each side against
+    # the larger limit magnitude.
+    s = _replay_pretrim_process_spread("20260906T030219Z")
+    assert s["lo_pct"] == pytest.approx(-28.73, abs=0.01)
+    assert s["hi_pct"] == pytest.approx(+46.53, abs=0.01)
+    assert (
+        pvt.untrimmed_process_verdict(s["lo_pct"], s["hi_pct"])
+        == "**exceeds the ratified bound**"
+    )
+
+
+@pytest.mark.parametrize(
+    "lo,hi",
+    [
+        (-20.0, +47.61),  # high side past its own limit, low side well within
+        (-27.71, +46.0),  # low side past its own limit by a hundredth
+    ],
+)
+def test_untrimmed_verdict_breaches_either_signed_limit(lo, hi):
+    assert pvt.untrimmed_process_verdict(lo, hi) == "**exceeds the ratified bound**"
+
+
+def test_untrimmed_verdict_exactly_at_both_limits_is_within():
+    # inclusive comparisons: the endpoints themselves are inside the bounds
+    assert pvt.untrimmed_process_verdict(-27.7, +47.6) == "within the ratified bound"
+
+
+RETAINED_RUNS = (
+    "20260905T211140Z",
+    "20260906T060104Z",
+    "20260907T090653Z",
+    "20260921T065703Z",
+    "20260921T075822Z",
+    "20260921T164939Z",
+    "20260921T173529Z",
+    "20260922T010039Z",
+    "20260923T030125Z",
+)
+
+
+@pytest.mark.parametrize("runid", RETAINED_RUNS)
+def test_untrimmed_verdict_retains_committed_verdict_on_nine_runs(runid):
+    # the other nine committed schematic PVT sweeps keep their current
+    # verdicts under the signed comparison
+    s = _replay_pretrim_process_spread(runid)
+    assert pvt.untrimmed_process_verdict(s["lo_pct"], s["hi_pct"]) == (
+        _committed_untrimmed_verdict(runid)
+    )
+
+
+# 20260906T030219Z pretrim, 27 C / 3.3 V (MHz): tt is the reference; ss/ff
+# are that run's measured process-only extremes.
+_HIST_PRETRIM_MHZ = {
+    "tt": 42.06779,
+    "ff": 61.64337,
+    "ss": 29.98335,
+    "fs": 50.83702,
+    "sf": 37.29075,
+    "rc_f": 56.00392,
+    "rc_s": 32.71934,
+}
+
+
+def _fixture_summary():
+    """build_summary() over a synthetic campaign whose pretrim process-only
+    row carries the committed 20260906T030219Z measurements."""
+
+    def f_pre(p, t, v):
+        return (
+            _HIST_PRETRIM_MHZ[p]
+            * 1e6
+            * (1.0 + 2e-4 * (t - 27.0))
+            * (1.0 + 5e-3 * (v - 3.3))
+        )
+
+    def grid(f_fn):
+        return {
+            pt: pvt.Result(pt, f_fn(pt), None, "ok", "", 1200)
+            for pt in (
+                pvt.Point(p, t, v, pvt.MIDSCALE_CODE)
+                for p in pvt.PROCESS_CORNERS
+                for t in pvt.TEMPS_C
+                for v in pvt.VDDS_V
+            )
+        }
+
+    pre = grid(lambda pt: f_pre(pt.process, pt.temp_c, pt.vdd_v))
+    post_spec = grid(lambda pt: f_pre(pt.process, pt.temp_c, pt.vdd_v) * 0.999)
+    post_surr = grid(lambda pt: f_pre(pt.process, pt.temp_c, pt.vdd_v) * 1.001)
+
+    def ref_curve_pt(c):
+        return pvt.Point(pvt.REF_PROCESS, pvt.REF_TEMP_C, pvt.REF_VDD_V, c)
+
+    curve_codes = [0x00, 0x40, 0x80, 0xC0, 0xFF]
+    curve = {
+        ref_curve_pt(c): pvt.Result(
+            ref_curve_pt(c), 29.5e6 + 0.12e6 * c, None, "ok", "", 1200
+        )
+        for c in curve_codes
+    }
+    probe = {
+        pvt.Point("ss", pvt.REF_TEMP_C, v, c): pvt.Result(
+            pvt.Point("ss", pvt.REF_TEMP_C, v, c),
+            30e6 * (1.0 + 5e-3 * (v - 3.3)),
+            None,
+            "ok",
+            "",
+            1200,
+        )
+        for c in (pvt.MIDSCALE_CODE, 0xEF)
+        for v in pvt.VDDS_V
+    }
+    cal_spec = {p: (0x80, f_pre(p, 27.0, 3.3), False) for p in pvt.PROCESS_CORNERS}
+    cal_surr = {p: (0x80, f_pre(p, 27.0, 3.3), False) for p in pvt.PROCESS_CORNERS}
+    camp = pvt.Campaign("20260906T030219Z-fixture", Path("."), Path("."), Path("."), 1)
+    manifest = {
+        "git_sha": "fixture",
+        "git_dirty": False,
+        "ngspice": "fixture",
+        "pdk": "gf180mcuD",
+        "pdk_revision": "fixture",
+        "pdk_revision_source": "fixture",
+        "netlist": "design/netlist/pvt_tb.spice",
+        "unique_points_simulated": 0,
+        "rows_recorded": 0,
+        "failed_points": [],
+        "wall_clock_s": 0.0,
+        "jobs": 1,
+    }
+    return pvt.build_summary(
+        camp,
+        manifest,
+        curve,
+        curve_codes,
+        pre,
+        post_spec,
+        post_surr,
+        None,
+        probe,
+        [pvt.MIDSCALE_CODE, 0xEF],
+        cal_spec,
+        cal_surr,
+        f_pre("tt", 27.0, 3.3),
+        curve[ref_curve_pt(curve_codes[0])].f_hz,
+        curve[ref_curve_pt(curve_codes[-1])].f_hz,
+        0x80,
+    )
+
+
+def test_build_summary_untrimmed_row_reports_the_low_side_breach():
+    text = _fixture_summary()
+    row = [
+        line
+        for line in text.splitlines()
+        if line.startswith("| Free-running untrimmed process spread |")
+    ]
+    assert len(row) == 1
+    assert "-28.73% / +46.53%" in row[0]
+    assert row[0].endswith("**exceeds the ratified bound** |")
 
 
 # ----------------------------------------------------------- pvt: calibrate
@@ -190,6 +402,62 @@ def test_calibrate_exits_when_a_point_has_no_measurement(monkeypatch):
     with pytest.raises(SystemExit) as e:
         _calibrate(monkeypatch, FakeSim(linear, none_codes={0x00}), 100e6)
     assert "no measurement" in str(e.value)
+
+
+# ---------------------------------- pvt: bisect_trim_code (issue #462)
+#
+# The numerical search itself, shared with the post-layout guardrail's
+# calibration (sim/pvt-postlayout/pex_pvt_sweep.py) so the schematic and
+# extracted trim decisions can never drift apart.
+
+def test_bisect_trim_code_returns_the_endpoint_frequencies():
+    code, f, sat, f00, f0ff = pvt.bisect_trim_code(100.4e6, linear)
+    assert (code, f, sat) == (90, 100e6, False)
+    assert f00 == 10e6 and f0ff == 265e6
+
+
+@pytest.mark.parametrize(
+    "target,code,f,sat",
+    [
+        (1e6, 0x00, 10e6, True),     # below range clamps at 0x00
+        (10e6, 0x00, 10e6, True),    # endpoint equality clamps too (<=)
+        (265e6, 0xFF, 265e6, True),  # endpoint equality clamps too (>=)
+        (900e6, 0xFF, 265e6, True),  # above range clamps at 0xFF
+        (100.5e6, 90, 100e6, False),  # exact midpoint tie resolves lower
+        (100.6e6, 91, 101e6, False),  # nearer to the upper code
+    ],
+)
+def test_bisect_trim_code_clamps_and_ties_like_calibrate(target, code, f, sat):
+    assert pvt.bisect_trim_code(target, linear) == (code, f, sat, 10e6, 265e6)
+
+
+def test_bisect_trim_code_preserves_code_request_order():
+    calls = []
+
+    def f_at(code):
+        calls.append(code)
+        return linear(code)
+
+    pvt.bisect_trim_code(123.4e6, f_at)
+    # endpoints first, then bisection mids, then the final adjacent-bracket
+    # read -- the same order the pre-#462 inlined loops requested (caching
+    # makes repeats free, but the request order is part of the contract)
+    assert calls[0] == 0x00 and calls[1] == 0xFF
+    assert calls[-1] == calls[-2] + 1
+    assert len(calls) <= 12
+
+
+def test_calibrate_delegates_to_bisect_trim_code(monkeypatch):
+    seen = []
+    real = pvt.bisect_trim_code
+
+    def spy(target, f_at):
+        seen.append(target)
+        return real(target, f_at)
+
+    monkeypatch.setattr(pvt, "bisect_trim_code", spy)
+    assert _calibrate(monkeypatch, FakeSim(linear), 100e6) == (90, 100e6, False)
+    assert seen == [100e6]
 
 
 # ----------------------------------------------------- startup: rising_edges
@@ -440,3 +708,148 @@ def test_run_ngspice_deck_stdout_stderr_merge_order(tmp_path, monkeypatch):
     out, _elapsed, returncode = pvt.run_ngspice_deck(rundir, ".end\n")
     assert returncode == 0
     assert out == "A\nC\n\nB\n"
+
+
+# --------------------------------------------------- pvt: run_point (#516)
+#
+# run_point delegates to simulate_point -- the single home of the
+# single-point measurement, TSTOP_NS_RETRY retry loop and corner-log
+# formatter that pex_pvt_sweep.run_point also wraps (issue #516). A scripted
+# stand-in for run_ngspice_deck hands each attempt its own merged output, so
+# the per-attempt rundir/deck, the Result fields and the written corner log
+# are all observable; the log is compared byte-for-byte against the format
+# the pre-#516 driver wrote (the literal golden below), so sharing the loop
+# cannot drift a committed log's bytes. Synthetic, no ngspice, no PDK; not
+# evidence.
+
+_RP_RUNID = "20260101T000000Z"
+_RP_PT = pvt.Point("ss", -40.0, 3.0, 0x80)
+_RP_KEY = "ss_T-040C_V3p0_code0x80"
+_RP_NETLIST = (
+    "* synthetic netlist, not evidence\n"
+    ".include pvt_corner.spice\n"
+    ".include pvt_control.spice\n"
+    ".end\n"
+)
+_RP_OK_OUT = "fosc = 4.8e7\nperiod = 2.0833333e-08\n"
+_RP_TAIL_OUT = "".join(f"ngspice noise line {i}\n" for i in range(8))
+
+# id, per-attempt (merged out, elapsed s, returncode), then the expected
+# Result: status, (f_hz, period_s), tstop_ns
+_RP_SCENARIOS = [
+    ("first-attempt-ok", [(_RP_OK_OUT, 1.5, 0)], "ok", (4.8e7, 2.0833333e-08), 1200),
+    (
+        "retry-to-ok",
+        [("no fosc here\n", 0.2, 1), (_RP_OK_OUT, 2.5, 0)],
+        "ok",
+        (4.8e7, 2.0833333e-08),
+        4000,
+    ),
+    (
+        "nonpositive",
+        [("fosc = 0\nperiod = 2e-08\n", 0.3, 0), ("fosc = 4e7\nperiod = 0\n", 0.4, 0)],
+        "nonpositive",
+        (4e7, 0.0),
+        4000,
+    ),
+    (
+        "no-measurement",
+        [("no fosc here\n", 0.1, 1), (_RP_TAIL_OUT, 0.1, 1)],
+        "no-measurement",
+        (None, None),
+        4000,
+    ),
+]
+
+
+def _scripted_deck_runner(attempts):
+    """Stand-in for run_ngspice_deck: hands back one (out, elapsed,
+    returncode) per attempt and records (rundir, deck), so the retry window
+    and the composed deck are observable."""
+
+    def fake(rundir, deck):
+        fake.calls.append((rundir, deck))
+        return attempts[len(fake.calls) - 1]
+
+    fake.calls = []
+    return fake
+
+
+def _golden_corner_log(tstop, elapsed, returncode, out):
+    """The corner log the pre-#516 schematic driver wrote for _RP_PT under
+    _RP_RUNID, byte-for-byte."""
+    header = (
+        "====================================================================\n"
+        f"gf180-rcosc PVT corner run: {_RP_KEY}\n"
+        f"run id      : {_RP_RUNID}\n"
+        "process     : ss (fets=ss res=res_ss mimcap=mimcap_ss)\n"
+        "temperature : -40 C\n"
+        "supply      : 3 V\n"
+        "trim code   : 0x80 (128)\n"
+        f"transient   : tran 200p {tstop}n, f = 20 periods / "
+        "(t[rise=25] - t[rise=5])\n"
+        f"wall clock  : {elapsed:.1f} s\n"
+        f"exit status : {returncode}\n"
+        "====================================================================\n"
+    )
+    return (header + out).encode()
+
+
+def _campaign(tmp_path):
+    log_dir = tmp_path / "logs"
+    log_dir.mkdir()
+    return pvt.Campaign(_RP_RUNID, tmp_path / "models", log_dir, tmp_path / "build", 1)
+
+
+@pytest.mark.parametrize("scenario", _RP_SCENARIOS, ids=[s[0] for s in _RP_SCENARIOS])
+def test_run_point_retry_status_and_corner_log_bytes(tmp_path, monkeypatch, scenario):
+    _id, attempts, status, (f_hz, per), tstop = scenario
+    runner = _scripted_deck_runner(attempts)
+    monkeypatch.setattr(pvt, "run_ngspice_deck", runner)
+    camp = _campaign(tmp_path)
+
+    res = pvt.run_point(camp, _RP_NETLIST, _RP_PT)
+
+    tstops = [pvt.TSTOP_NS_DEFAULT, pvt.TSTOP_NS_RETRY][: len(attempts)]
+    assert [r for r, _ in runner.calls] == [
+        camp.build_dir / _RP_KEY / f"t{t}" for t in tstops
+    ]
+    assert all(r.is_dir() for r, _ in runner.calls)
+    for (_r, deck), t in zip(runner.calls, tstops):
+        assert f"tran {pvt.TSTEP} {t}n" in deck
+        assert f".lib {camp.model_dir / 'sm141064.ngspice'} ss" in deck
+    out, elapsed, returncode = attempts[-1]
+    assert res.point == _RP_PT
+    assert res.status == status
+    assert (res.f_hz, res.period_s) == (f_hz, per)
+    assert (res.tstop_ns, res.seconds) == (tstop, elapsed)
+    assert res.log_path == f"sim/pvt/corners/{_RP_RUNID}/{_RP_KEY}.log"
+    expected_tail = (
+        "\n".join(out.strip().splitlines()[-6:]) if status == "no-measurement" else ""
+    )
+    assert res.stderr_tail == expected_tail
+    assert [p.name for p in camp.log_dir.iterdir()] == [f"{_RP_KEY}.log"]
+    assert (camp.log_dir / f"{_RP_KEY}.log").read_bytes() == _golden_corner_log(
+        tstop, elapsed, returncode, out
+    )
+
+
+def test_run_point_delegates_to_the_shared_simulate_point(tmp_path, monkeypatch):
+    """Issue #516: the schematic run_point adds only the schematic stem;
+    the path and banner strings are simulate_point's own schematic defaults."""
+    seen = {}
+
+    def fake(*args, **kwargs):
+        seen["call"] = (args, kwargs)
+        return pvt.Result(_RP_PT, 48.0e6, 2.08e-8, "ok", "log", 1200, 1.0)
+
+    monkeypatch.setattr(pvt, "simulate_point", fake)
+    camp = _campaign(tmp_path)
+
+    res = pvt.run_point(camp, _RP_NETLIST, _RP_PT)
+
+    assert seen["call"] == (
+        (_RP_NETLIST, camp.model_dir, _RP_PT, camp.build_dir, camp.log_dir, _RP_RUNID),
+        {"stem": _RP_KEY},
+    )
+    assert res is not None and res.f_hz == 48.0e6

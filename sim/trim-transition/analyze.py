@@ -218,17 +218,11 @@ def analyse_report(tag, report_path: Path, bench_dir: Path, p: Params = Params()
     except (OSError, ValueError) as e:
         return fail(f"schedule unreadable: {e}"), {"report": rp.name, "tag": tag}
     base |= {"vdd_v": sched["vdd_v"], "skew": sched["skew"]}
-    try:
-        d = json.loads(rp.read_text())
-    except OSError as e:
-        return fail(f"report unreadable: {e}", **base), {"report": rp.name, "tag": tag}
-    except ValueError as e:
-        return fail(f"report is not valid JSON: {e}", **base), {"report": rp.name, "tag": tag}
+    d, err = evidence_common.load_klt_report(rp)
+    if err:
+        return fail(err, **base), {"report": rp.name, "tag": tag}
     meta = {"report": rp.name, "tag": tag, "vdd_v": sched["vdd_v"], "skew": sched["skew"],
-            "status": d.get("status"), "corner_count": d.get("corner_count"),
-            "remote": (d.get("environment") or {}).get("remote"),
-            "klt": (d.get("provenance") or {}).get("klt_version"),
-            "synthetic": bool(d.get("synthetic"))}
+            **evidence_common.klt_report_meta(d)}
     corners = d.get("corners")
     if not isinstance(corners, list) or not corners:
         return [base | {"process": None, "verdict": "FAIL", "status": "FAIL: report has no corners"}], meta
@@ -241,13 +235,10 @@ def analyse_report(tag, report_path: Path, bench_dir: Path, p: Params = Params()
         if c.get("status") in (None, "error"):
             rows.append(cb | {"verdict": "FAIL", "status": f"FAIL: klt corner status {c.get('status')!r}"})
             continue
-        wfp = (c.get("artifacts") or {}).get("waveform")
-        if not wfp:
+        wfp = evidence_common.resolve_waveform_artifact(c, artifacts_root)
+        if wfp is None:
             rows.append(cb | {"verdict": "FAIL", "status": "FAIL: no waveform artifact"})
             continue
-        wfp = Path(wfp)
-        if artifacts_root:
-            wfp = Path(artifacts_root) / wfp.parent.name / wfp.name
         try:
             t, clk, vdd = load_waveform_dedup(wfp)
             rows += [cb | x for x in analyse_corner(t, clk, vdd, sched, p)]

@@ -24,23 +24,11 @@ def dut(load_l: float) -> str:
 
 if __name__ == "__main__":
     mode, out, load_l = sys.argv[1], Path(sys.argv[2]), float(sys.argv[3])
-    out.mkdir(parents=True, exist_ok=True)
     if mode == "calib":
-        gc.dut_text = lambda: dut(load_l)
-        (out / gc.DUT).write_text(dut(load_l))
-        for spec in sys.argv[4:]:
-            proc, codes = spec.split(":")
-            for c in codes.split(","):
-                c = int(c, 0)
-                (out / f"tb_{proc}_c{c:02X}.spice").write_text(gc.bench(c))
-                (out / f"request_{proc}_c{c:02X}.json").write_text(__import__("json").dumps(gc.request(proc, c), indent=2) + "\n")
+        gc.write_calib(out, dut(load_l), sys.argv[4:])
     elif mode == "stage":
-        src = out / "rcosc_top_variant_src.spice"
-        src.write_text(dut(load_l))
-        gs.SRC = src
-        gs.CODES.clear()
-        gs.CODES.update({k: int(v) for k, v in (p.split("=") for p in sys.argv[4].split(","))})
-        for n in gs.generate(out):
+        codes = {k: int(v) for k, v in (p.split("=") for p in sys.argv[4].split(","))}
+        for n in gs.generate(out, dut_text=dut(load_l), codes=codes):
             print(n)
     else:
         sys.exit(__doc__)

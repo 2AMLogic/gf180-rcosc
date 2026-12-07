@@ -19,8 +19,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-from pvt_sweep import PROCESS_CORNERS, TEMPS_C, VDDS_V  # noqa: E402
+from _request_builder import build_request  # noqa: E402
+from harness.bench import STAT_PARAMS, vdd_tag as tag  # noqa: E402
+from pvt_sweep import (  # noqa: E402
+    PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections,
+)
 
 DEFAULT_CODE = 0xA9  # settled-netlist calibration code (issue #227); --code overrides
 RAMP_NS = 1000
@@ -29,15 +34,11 @@ SRC = REPO / "sim" / "recentre" / "p3" / "rcosc_top_p3.spice"
 DUT = "rcosc_top_p3.spice"
 
 
-def tag(vdd):
-    return f"v{int(round(vdd * 10)):02d}"
-
-
 def testbench(vdd, code=DEFAULT_CODE):
     r = RAMP_NS
     lines = [
         f"* rcosc_top settled-netlist startup bench, VDD ramp 0->{vdd:g} V in {r} ns, trim 0x{code:02X} (gen_requests.py)",
-        ".param sw_stat_global=0 sw_stat_mismatch=0 mc_skew=3 res_mc_skew=3 cap_mc_skew=3 fnoicor=0",
+        STAT_PARAMS,
         f'.include "{DUT}"',
         "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top",
         f"VDD vdd 0 PWL(0 0 {r}n {vdd:g})",
@@ -50,25 +51,19 @@ def testbench(vdd, code=DEFAULT_CODE):
 
 def request(vdd):
     vmid = vdd / 2
-    return {
-        "netlist": f"tb_{tag(vdd)}.spice",
-        "engine": "ngspice",
-        "netlist_source": "extracted",
-        "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
-        "corners": {"process": [{"name": n, "sections": [*PROCESS_CORNERS[n], "cap_mim"]}
-                                for n in PROCESS_CORNERS],
-                    "temperature_c": TEMPS_C},
-        "analysis": {"kind": "tran", "args": f"200p {TSTOP_NS}n"},
-        "measurements": [
+    return build_request(
+        f"tb_{tag(vdd)}.spice", netlist_source="extracted",
+        corners={"process": [{"name": n, "sections": process_sections(n)}
+                             for n in PROCESS_CORNERS],
+                 "temperature_c": TEMPS_C},
+        analysis={"kind": "tran", "args": f"200p {TSTOP_NS}n"},
+        measurements=[
             {"name": "t_first_edge", "unit": "s",
              "spice": f".meas tran t_first_edge WHEN v(clk)={vmid:.4f} RISE=1"},
             {"name": "t_edge_50", "unit": "s",
              "spice": f".meas tran t_edge_50 WHEN v(clk)={vmid:.4f} RISE=50"},
         ],
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": 1800, "keep_artifacts": True, "waveforms": True,
-                    "save_mode": "netlist", "ngspice_init": ["set measureprec=8"]},
-    }
+        capacity_wait_s=1200, timeout_s=1800, waveforms=True)
 
 
 def main():

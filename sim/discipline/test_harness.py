@@ -8,7 +8,6 @@ Run:  python3 -I -m pytest -p no:cacheprovider sim/discipline/test_harness.py
 """
 import math
 import random
-import subprocess
 import sys
 from pathlib import Path
 
@@ -27,15 +26,6 @@ def _load(name, fname):
 
 dm = _load("disc_model_t", "discipline_model.py")
 OP = (27.0, 3.3)
-
-
-@pytest.fixture
-def no_sim(monkeypatch):
-    """Offline guard: no subprocess of any kind may be spawned."""
-    def guard(cmd, *a, **k):
-        raise AssertionError(f"offline test must not run subprocesses: {cmd}")
-    monkeypatch.setattr(subprocess, "run", guard)
-    monkeypatch.setattr(subprocess, "Popen", guard)
 
 
 # ------------------------------------------------------------ fixtures -----

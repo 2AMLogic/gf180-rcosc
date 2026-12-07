@@ -1,4 +1,5 @@
 """Synthetic regression suite for netlist_consistency (offline, no PDK/sim)."""
+import hashlib
 import json
 import subprocess
 import sys
@@ -104,8 +105,8 @@ def _tree(tmp_path, prov=None, copy=TOP):
     (d / "rcosc_top_schematic.spice").write_text(copy)
     if prov is not None:
         base = {"source": nc.CANONICAL,
-                "source_sha256": nc.sha256_bytes(TB.encode()),
-                "extracted_sha256": nc.sha256_bytes(copy.encode())}
+                "source_sha256": hashlib.sha256(TB.encode()).hexdigest(),
+                "extracted_sha256": hashlib.sha256(copy.encode()).hexdigest()}
         base.update(prov)
         base = {k: v for k, v in base.items() if v is not None}
         (d / "provenance.json").write_text(json.dumps({"dut": base}))
@@ -178,8 +179,8 @@ def _archive_fixture(tmp_path, sha_field=True):
     arch.mkdir(parents=True)
     (arch / "rcosc_top_schematic.spice").write_text(TOP)
     dut = {"source": nc.CANONICAL,
-           "source_sha256": nc.sha256_bytes(old_src.encode()),
-           "extracted_sha256": nc.sha256_bytes(TOP.encode())}
+           "source_sha256": hashlib.sha256(old_src.encode()).hexdigest(),
+           "extracted_sha256": hashlib.sha256(TOP.encode()).hexdigest()}
     if sha_field:
         dut["source_git_sha"] = sha
     (arch / "provenance.json").write_text(json.dumps({"dut": dut}))
@@ -203,7 +204,7 @@ def test_archive_historical_semantic_mismatch_fails(tmp_path):
     copy.write_text(bad)
     prov = copy.parent / "provenance.json"
     d = json.loads(prov.read_text())
-    d["dut"]["extracted_sha256"] = nc.sha256_bytes(bad.encode())
+    d["dut"]["extracted_sha256"] = hashlib.sha256(bad.encode()).hexdigest()
     prov.write_text(json.dumps(d))
     assert any("subckt" in e for e in nc.check_archive(copy, root))
 

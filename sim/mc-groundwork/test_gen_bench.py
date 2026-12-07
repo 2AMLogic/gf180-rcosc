@@ -49,3 +49,14 @@ def test_default_run_leaves_committed_files_identical():
     subprocess.run([sys.executable, "-I", str(HERE / "gen_bench.py")], check=True)
     r = subprocess.run(["git", "diff", "--exit-code", "--", str(HERE)], capture_output=True)
     assert r.returncode == before
+
+
+def test_calibration_control_builder_is_shared_by_both_generators():
+    # issue #548: one set_code / probe / 8-bit search (calib_control.py) bound by BOTH
+    # generators, not a copy per generator to keep in sync by hand; what it emits is
+    # pinned byte for byte by test_default_benches_unchanged and sim/mc/test_gen_campaign.py
+    sys.path.insert(0, str(HERE.parent / "mc"))
+    import gen_campaign as gc
+    import calib_control as cc
+    assert gb.probe is gc.probe is cc.probe
+    assert gb.calibration_search is gc.calibration_search is cc.calibration_search

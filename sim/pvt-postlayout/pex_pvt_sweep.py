@@ -48,13 +48,20 @@ sides (schematic + extracted, same run/host):
 - a per-process (`tt`/`ff`/`ss`) single-point trim calibration at 27 C /
   3.3 V against the ratified 48.000 MHz target, reporting each side's
   realized `f(0x00)`/`f(0xFF)` range, the calibrated code, and whether it
-  is inner-range or saturated. The search mirrors `sim/pvt/pvt_sweep.py`'s
-  own `calibrate` semantics (same endpoint-saturation rule, same
-  bisection, same closest-of-the-final-bracket pick) but is re-implemented
-  here against this driver's two-sided `run_point`, so every calibration
-  sim is logged under this run's own `corners/<runid>/` beside the PEX
-  points (`base.calibrate` itself cannot be reused verbatim: its
-  `Campaign` logs under `sim/pvt/corners/` paths).
+  is inner-range or saturated. The numerical search is `pvt_sweep`'s own
+  `bisect_trim_code` (issue #462), shared with the schematic calibration
+  so the two trim decisions can never drift apart; only the
+  frequency-at-code callback is this driver's own, running through its
+  two-sided `run_point` so every calibration sim is logged under this
+  run's own `corners/<runid>/` beside the PEX points.
+
+Every point, on both sides, is measured through `pvt_sweep.simulate_point`
+(issue #516): the same deck, TSTOP_NS_RETRY retry window, f/period
+extraction, status classification and `====` corner-log header as the
+schematic `pvt_sweep.run_point`, so the post-layout re-verification cannot
+drift from the schematic campaign's measurement methodology. This driver
+adds only the side-qualified stem, its own path/banner strings and the
+side-aware `Result`.
 """
 
 from __future__ import annotations
@@ -104,10 +111,7 @@ GUARDRAIL_VDD_V = 3.6
 DECK_OPTIONS = ["poly_res=1k", "mim_cap=cap_mim_1f0_m4m5_noshield"]
 EXTRACT_PINS = "vdd,vss,clk,t0,t1,t2,t3,t4,t5,t6,t7"
 
-RCOSC_TOP_HEADER_RE = re.compile(
-    r"^\.subckt\s+rcosc_top\s+.*$", re.IGNORECASE | re.MULTILINE
-)
-SUBCKT_LINE_RE = re.compile(r"^\.subckt\s+(\S+)\s+(.*)$", re.IGNORECASE)
+RCOSC_TOP_HEADER_RE = re.compile(r"^\.subckt\s+(rcosc_top)\s+(.*)$", re.IGNORECASE)
 ENDS_LINE_RE = re.compile(r"^\.ends\b.*$", re.IGNORECASE)
 
 # `klt extract --parasitics --pdk gf180mcuC` annotates the one *drawn*
@@ -158,6 +162,22 @@ def find_latest_schematic_baseline() -> tuple[str, Path]:
     return latest.name, latest
 
 
+def find_rcosc_top_header(lines: list[str], missing: str) -> tuple[int, str, list[str]]:
+    """Line index, subcircuit name and parsed pin list of the
+    `.subckt rcosc_top ...` header in `lines`.
+
+    The *complete* subcircuit name must match, case-insensitively -- a
+    sibling whose name merely shares the `rcosc_top` prefix (e.g.
+    `rcosc_top_probe`) is never accepted (#480). Raises
+    `SystemExit(missing)` when no such header exists.
+    """
+    for i, line in enumerate(lines):
+        m = RCOSC_TOP_HEADER_RE.match(line.strip())
+        if m:
+            return i, m.group(1), m.group(2).split()
+    raise SystemExit(missing)
+
+
 def extract_rcosc_top_block(text: str) -> tuple[str, str, list[str]]:
     """Split `text` (a `.subckt rcosc_top ... .ends` region, possibly
     followed by unrelated sibling `.subckt` blocks) into
@@ -167,18 +187,9 @@ def extract_rcosc_top_block(text: str) -> tuple[str, str, list[str]]:
     of body lines between the header and its matching `.ends`.
     """
     lines = text.splitlines()
-    start = None
-    for i, line in enumerate(lines):
-        if SUBCKT_LINE_RE.match(line.strip()) and line.strip().lower().startswith(
-            ".subckt rcosc_top"
-        ):
-            start = i
-            break
-    if start is None:
-        raise SystemExit("ERROR: no '.subckt rcosc_top ...' header found")
-    m = SUBCKT_LINE_RE.match(lines[start].strip())
-    assert m is not None
-    pins = m.group(2).split()
+    start, _name, pins = find_rcosc_top_header(
+        lines, "ERROR: no '.subckt rcosc_top ...' header found"
+    )
     end = None
     for j in range(start + 1, len(lines)):
         if ENDS_LINE_RE.match(lines[j].strip()):
@@ -206,21 +217,16 @@ def reorder_extracted_header(extracted_text: str, pin_order: list[str]) -> str:
     itself only static-checks the *count* of, not the order).
     """
     lines = extracted_text.splitlines()
-    for i, line in enumerate(lines):
-        stripped = line.strip()
-        if stripped.lower().startswith(".subckt rcosc_top"):
-            m = SUBCKT_LINE_RE.match(stripped)
-            assert m is not None
-            name = m.group(1)
-            found_pins = m.group(2).split()
-            if sorted(found_pins) != sorted(pin_order):
-                raise SystemExit(
-                    "ERROR: extracted netlist pin set "
-                    f"{sorted(found_pins)} != schematic pin set {sorted(pin_order)}"
-                )
-            lines[i] = f".SUBCKT {name} " + " ".join(pin_order)
-            return "\n".join(lines) + "\n"
-    raise SystemExit("ERROR: extracted netlist has no '.SUBCKT rcosc_top ...' header")
+    i, name, found_pins = find_rcosc_top_header(
+        lines, "ERROR: extracted netlist has no '.SUBCKT rcosc_top ...' header"
+    )
+    if sorted(found_pins) != sorted(pin_order):
+        raise SystemExit(
+            "ERROR: extracted netlist pin set "
+            f"{sorted(found_pins)} != schematic pin set {sorted(pin_order)}"
+        )
+    lines[i] = f".SUBCKT {name} " + " ".join(pin_order)
+    return "\n".join(lines) + "\n"
 
 
 def run_extract(runid: str, out_dir: Path) -> tuple[Path, dict]:
@@ -281,50 +287,36 @@ def run_point(
     log_dir: Path,
     runid: str,
 ) -> Result:
-    tstop = base.TSTOP_NS_DEFAULT
-    last: Result | None = None
-    for attempt in (1, 2):
-        rundir = build_dir / f"{side}_{point.key}" / f"t{tstop}"
-        rundir.mkdir(parents=True, exist_ok=True)
-        deck = base.compose_deck(netlist_text, model_dir, point, tstop)
-        out, elapsed, returncode = base.run_ngspice_deck(rundir, deck)
-        m_f, m_p = base.FOSC_RE.search(out), base.PERIOD_RE.search(out)
-        log_rel = f"sim/pvt-postlayout/corners/{runid}/{side}_{point.key}.log"
-        header = (
-            "====================================================================\n"
-            f"gf180-rcosc post-layout PEX PVT run: {side}_{point.key}\n"
-            f"side        : {side}\n"
-            f"run id      : {runid}\n"
-            f"process     : {point.process} "
-            f"(fets={base.PROCESS_CORNERS[point.process][0]} "
-            f"res={base.PROCESS_CORNERS[point.process][1]} "
-            f"mimcap={base.PROCESS_CORNERS[point.process][2]})\n"
-            f"temperature : {point.temp_c:g} C\n"
-            f"supply      : {point.vdd_v:g} V\n"
-            f"trim code   : 0x{point.code:02X} ({point.code})\n"
-            f"transient   : tran {base.TSTEP} {tstop}n, "
-            f"f = {base.MEAS_LAST_EDGE - base.MEAS_FIRST_EDGE} periods / "
-            f"(t[rise={base.MEAS_LAST_EDGE}] - t[rise={base.MEAS_FIRST_EDGE}])\n"
-            f"wall clock  : {elapsed:.1f} s\n"
-            f"exit status : {returncode}\n"
-            "====================================================================\n"
-        )
-        (log_dir / f"{side}_{point.key}.log").write_text(header + out)
-        if m_f and m_p:
-            f_hz = float(m_f.group(1))
-            per = float(m_p.group(1))
-            status = "ok" if (f_hz > 0 and per > 0) else "nonpositive"
-            last = Result(side, point, f_hz, per, status, log_rel, tstop, elapsed)
-            if status == "ok":
-                return last
-        else:
-            last = Result(
-                side, point, None, None, "no-measurement", log_rel, tstop, elapsed
-            )
-        if attempt == 1:
-            tstop = base.TSTOP_NS_RETRY
-    assert last is not None
-    return last
+    """Measure one operating point on one side through pvt_sweep's shared
+    ``simulate_point`` (issue #516): same deck, TSTOP_NS_RETRY retry window,
+    f/period extraction and status classification as the schematic
+    ``pvt_sweep.run_point``, so the two drivers cannot drift apart in how
+    they measure f.  Only the side-qualified stem, the post-layout path and
+    banner strings, and the side-aware ``Result`` wrapper are this driver's.
+    """
+    stem = f"{side}_{point.key}"
+    res = base.simulate_point(
+        netlist_text,
+        model_dir,
+        point,
+        build_dir,
+        log_dir,
+        runid,
+        stem=stem,
+        corners_prefix="sim/pvt-postlayout/corners",
+        banner_title="gf180-rcosc post-layout PEX PVT run",
+        extra_header=f"side        : {side}\n",
+    )
+    return Result(
+        side,
+        res.point,
+        res.f_hz,
+        res.period_s,
+        res.status,
+        res.log_path,
+        res.tstop_ns,
+        res.seconds,
+    )
 
 
 def run_guardrail_passes(
@@ -361,9 +353,11 @@ def run_guardrail_passes(
 
     def calibrate_side(side: str, process: str) -> dict:
         """Single-point trim search at (process, 27 C, 3.3 V) against the
-        ratified target, mirroring `pvt_sweep.calibrate`'s search semantics
-        exactly (see this module's docstring for why it is re-implemented
-        rather than imported)."""
+        ratified target: `pvt_sweep.bisect_trim_code` (issue #462) -- the
+        very search the schematic `calibrate` uses -- decides the code,
+        with this driver's own two-sided `run_point` as the
+        frequency-at-code callback so every calibration sim is logged
+        under this run's own `corners/<runid>/` beside the PEX points."""
 
         def f_at(code: int) -> float:
             pt = base.Point(process, base.REF_TEMP_C, base.REF_VDD_V, code)
@@ -375,31 +369,11 @@ def run_guardrail_passes(
                 )
             return res.f_hz
 
-        f_lo, f_hi = f_at(0x00), f_at(0xFF)
-        if target_hz <= f_lo:
-            return {
-                "code": 0x00, "f_hz": f_lo, "saturated": True,
-                "f_code0x00_hz": f_lo, "f_code0xff_hz": f_hi,
-            }
-        if target_hz >= f_hi:
-            return {
-                "code": 0xFF, "f_hz": f_hi, "saturated": True,
-                "f_code0x00_hz": f_lo, "f_code0xff_hz": f_hi,
-            }
-        lo, hi = 0x00, 0xFF
-        while hi - lo > 1:
-            mid = (lo + hi) // 2
-            if f_at(mid) < target_hz:
-                lo = mid
-            else:
-                hi = mid
-        f_l, f_h = f_at(lo), f_at(hi)
-        if abs(f_l - target_hz) <= abs(f_h - target_hz):
-            code, f = lo, f_l
-        else:
-            code, f = hi, f_h
+        code, f_hz, saturated, f_lo, f_hi = base.bisect_trim_code(
+            target_hz, f_at
+        )
         return {
-            "code": code, "f_hz": f, "saturated": False,
+            "code": code, "f_hz": f_hz, "saturated": saturated,
             "f_code0x00_hz": f_lo, "f_code0xff_hz": f_hi,
         }
 

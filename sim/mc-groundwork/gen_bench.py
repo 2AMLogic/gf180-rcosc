@@ -30,45 +30,23 @@ import sys
 from pathlib import Path
 
 here = Path(__file__).parent
+sys.path.insert(0, str(here.parent))
 sys.path.insert(0, str(here))  # also works under python -I
+from _request_builder import build_request  # noqa: E402
+from harness.bench import STAT_PARAMS  # noqa: E402
 from mismatch_inject import inject  # noqa: E402
+from calib_control import calibration_search, probe  # noqa: E402
 sys.path.insert(0, str(here.parent / "pvt"))
-from pvt_sweep import PROCESS_CORNERS  # noqa: E402
+from pvt_sweep import process_sections, schematic_dut_lines  # noqa: E402
 SRC = here.parent.parent / "design" / "netlist" / "pvt_tb.spice"
-TARGET_HZ = 48.0e6
 VDD = 3.3
 VMID = VDD / 2
-PROC = {n: [*PROCESS_CORNERS[n], "cap_mim"] for n in ("tt", "ff", "ss")}
+PROC = {n: process_sections(n) for n in ("tt", "ff", "ss")}
 
-# --- DUT (same extraction as sim/pvt-postlayout/klt-pex/gen_requests.py) ----
-text = SRC.read_text().splitlines()
-start = next(i for i, l in enumerate(text) if "expanding" in l and "rcosc_top.sym" in l)
-end = next(i for i, l in enumerate(text) if l.strip() == ".end")
-block = [l for l in text[start:end] if not l.startswith(("** sym_path:", "** sch_path:"))]
-DUT_TEXT = "\n".join(block)
+# --- DUT (the shared pvt_tb.spice rcosc_top slice, pvt_sweep.schematic_dut_lines) ----
+DUT_TEXT = "\n".join(schematic_dut_lines(SRC))
 # The DUT is inlined into every bench (one self-contained netlist per request):
 # the batch fleet does not reliably stage sibling .include files (klayout-tools#2882).
-
-
-def set_code(var: str) -> list[str]:
-    """control lines that drive VT0..VT7 from the integer vector `var`."""
-    out = []
-    for i in range(8):
-        out.append(f"  let vb = {VDD} * (floor({var} / {1 << i}) - 2 * floor({var} / {1 << (i + 1)}))")
-        out.append(f"  alter vt{i} = $&vb")
-    return out
-
-
-def probe(var: str, dest: str) -> list[str]:
-    return set_code(var) + [
-        "  tran 200p 1200n",
-        f"  meas tran ta when v(clk)={VMID:.4f} rise=5",
-        f"  meas tran tb when v(clk)={VMID:.4f} rise=25",
-        "  let fq = 20 / (tb - ta)",
-        "  set fq_s = $&fq",
-        "  setplot $sp",
-        f"  let {dest} = $fq_s",
-    ]
 
 
 def bench(mismatch: int, dut_text: str = DUT_TEXT) -> str:
@@ -82,40 +60,11 @@ def bench(mismatch: int, dut_text: str = DUT_TEXT) -> str:
     L += [
         "* Calibration search lives in the body (klt sim owns the final control block; the",
         "* search needs several solves per sample -- see README.md, tool-gap section).",
-        ".control",
-        "set noaskquit",
-        "set measureprec=8",
-        "* Each tran makes a new current plot; the search state lives in a plot of its own.",
-        "setplot new",
-        "set sp = $curplot",
-        f"let tgt = {TARGET_HZ:g}",
-        "let lo = -1",
-        "let hi = 256",
-        "let flo = -1e12",
-        "let fhi = 1e12",
-        "while hi - lo > 1",
-        "  let mid = floor((lo + hi) / 2)",
     ]
-    L += probe("mid", "fm")
-    L += [
-        "  if fm < tgt",
-        "    let lo = mid",
-        "    let flo = fm",
-        "  else",
-        "    let hi = mid",
-        "    let fhi = fm",
-        "  end",
-        "end",
-        "if abs(flo - tgt) <= abs(fhi - tgt)",
-        "  let csel = lo",
-        "  let fsel = flo",
-        "else",
-        "  let csel = hi",
-        "  let fsel = fhi",
-        "end",
-        # re-run at the chosen code: proves the held code reproduces the search value
-    ]
-    L += probe("csel", "fhold")
+    L += calibration_search(temp=None, vdd=VDD, plot_comment=(
+        "* Each tran makes a new current plot; the search state lives in a plot of its own."))
+    # re-run at the chosen code: proves the held code reproduces the search value
+    L += probe("csel", "fhold", temp=None, vdd=VDD)
     L += [
         "let fres_pct = (fhold - tgt) / tgt * 100",
         "let fgap = abs(fhold - fsel)",
@@ -130,26 +79,20 @@ def bench(mismatch: int, dut_text: str = DUT_TEXT) -> str:
 
 
 def request(netlist: str, procs: list[str], temps: list[float], mc: dict | None) -> dict:
-    req = {
-        "netlist": netlist,
-        "engine": "ngspice",
-        "netlist_source": "schematic",
-        "models": {"pdk": "gf180mcuC", "lib": "libs.tech/ngspice/sm141064.ngspice"},
-        "corners": {
-            "process": [{"name": n, "sections": PROC[n]} for n in procs],
-            "temperature_c": temps,
-        },
-        "analysis": {"kind": "op", "args": ""},
-        "measurements": [
-            {"name": "code_sel", "expr": "$v_code", "unit": ""},
-            {"name": "f_sel_hz", "expr": "$v_fsel", "unit": "Hz"},
-            {"name": "f_hold_hz", "expr": "$v_fhold", "unit": "Hz"},
-            {"name": "resid_pct", "expr": "$v_res", "unit": "%"},
-            {"name": "hold_gap_hz", "expr": "$v_gap", "unit": "Hz"},
-        ],
-        "batch": {"capacity_wait_s": 1200},
-        "options": {"timeout_s": 1800, "keep_artifacts": True},
-    }
+    req = build_request(netlist, netlist_source="schematic",
+                        corners={
+                            "process": [{"name": n, "sections": PROC[n]} for n in procs],
+                            "temperature_c": temps,
+                        },
+                        analysis={"kind": "op", "args": ""},
+                        measurements=[
+                            {"name": "code_sel", "expr": "$v_code", "unit": ""},
+                            {"name": "f_sel_hz", "expr": "$v_fsel", "unit": "Hz"},
+                            {"name": "f_hold_hz", "expr": "$v_fhold", "unit": "Hz"},
+                            {"name": "resid_pct", "expr": "$v_res", "unit": "%"},
+                            {"name": "hold_gap_hz", "expr": "$v_gap", "unit": "Hz"},
+                        ],
+                        capacity_wait_s=1200, timeout_s=1800, measureprec=False)
     if mc:
         req["monte_carlo"] = mc
     return req
@@ -161,7 +104,7 @@ def fixed_code_bench(dut_text: str = DUT_TEXT) -> str:
     path (file-scope .meas cards, no body .control)."""
     L = [
         "* rcosc_top fixed-code reference, mismatch off (generated by gen_bench.py)",
-        ".param sw_stat_global=0 sw_stat_mismatch=0 mc_skew=3 res_mc_skew=3 cap_mc_skew=3 fnoicor=0",
+        STAT_PARAMS,
         dut_text,
         "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top",
         f"VDD vdd 0 DC {VDD:g}",
@@ -173,16 +116,17 @@ def fixed_code_bench(dut_text: str = DUT_TEXT) -> str:
 
 
 def ref_request(codes: list[int]) -> dict:
-    r = request("tb_fixedcode.spice", ["tt"], [27], None)
-    r["corners"]["supply_v"] = {"vc": [float(c) for c in codes]}
-    r["analysis"] = {"kind": "tran", "args": "200p 1200n"}
-    r["measurements"] = [
-        {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={VMID:.4f} RISE=5", "unit": "s"},
-        {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={VMID:.4f} RISE=25", "unit": "s"},
-        {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(tb-ta)'", "unit": "Hz"},
-    ]
-    r["options"]["ngspice_init"] = ["set measureprec=8"]
-    return r
+    return build_request(
+        "tb_fixedcode.spice", netlist_source="schematic",
+        corners={"process": [{"name": "tt", "sections": PROC["tt"]}], "temperature_c": [27],
+                 "supply_v": {"vc": [float(c) for c in codes]}},
+        analysis={"kind": "tran", "args": "200p 1200n"},
+        measurements=[
+            {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={VMID:.4f} RISE=5", "unit": "s"},
+            {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={VMID:.4f} RISE=25", "unit": "s"},
+            {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(tb-ta)'", "unit": "Hz"},
+        ],
+        capacity_wait_s=1200, timeout_s=1800)
 
 
 def write_set(tag: str = "", inject_mismatch: bool = False) -> None:

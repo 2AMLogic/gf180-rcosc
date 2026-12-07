@@ -265,15 +265,10 @@ def analyse_report(tag: str, report_path: Path, meta: dict, p: Params = Params()
     def fail(msg, **kw):
         return [base | {"id": None, "valid": False, "status": f"FAIL: {msg}"} | kw]
     rmeta = {"report": rp.name, "tag": tag}
-    try:
-        d = json.loads(rp.read_text())
-    except OSError as e:
-        return fail(f"report unreadable: {e}"), rmeta
-    except ValueError as e:
-        return fail(f"report is not valid JSON: {e}"), rmeta
-    rmeta |= {"status": d.get("status"), "corner_count": d.get("corner_count"),
-              "remote": (d.get("environment") or {}).get("remote"),
-              "klt": (d.get("provenance") or {}).get("klt_version"), "synthetic": bool(d.get("synthetic"))}
+    d, err = evidence_common.load_klt_report(rp)
+    if err:
+        return fail(err), rmeta
+    rmeta |= evidence_common.klt_report_meta(d)
     corners = d.get("corners")
     if not isinstance(corners, list) or not corners:
         return fail("report has no corners"), rmeta
@@ -293,13 +288,10 @@ def analyse_report(tag: str, report_path: Path, meta: dict, p: Params = Params()
         if c.get("status") != "pass":
             rows.append(cb | {"valid": False, "status": f"FAIL: klt corner status {c.get('status')!r}"})
             continue
-        wfp = (c.get("artifacts") or {}).get("waveform")
-        if not wfp:
+        wfp = evidence_common.resolve_waveform_artifact(c, artifacts_root)
+        if wfp is None:
             rows.append(cb | {"valid": False, "status": "FAIL: no waveform artifact"})
             continue
-        wfp = Path(wfp)
-        if artifacts_root:
-            wfp = Path(artifacts_root) / wfp.parent.name / wfp.name
         try:
             x, tb, ip, iin = load_sweep(wfp, meta["pin"])
             rows.append(cb | analyse_sweep(x, tb, ip, iin, meta["vdd_v"], meta["m_frac"], p))

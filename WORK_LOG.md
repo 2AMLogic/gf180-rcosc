@@ -2,6 +2,151 @@
 
 Chronological record of merged pull requests and closed issues, maintained by the Loom Guide role. Newest activity appears first.
 
+## Archives
+
+- [2026-09](work_log/WORK_LOG_2026-09.md)
+
+## Entries
+
+### 2026-12-05
+
+- **PR #590**: chore(loom): resync installed Loom to v0.20.92
+
+### 2026-12-04
+
+- **PR #589**: Install Repo Skills 0.27.8
+- **Issue #585** (closed): Use one running-Iq report reader for both sides of the row-4 variant comparison
+- **PR #587**: refactor: share the row-4 running-Iq report reader
+- **Issue #584** (closed): Share the vdd filename tag helper across sim generators
+- **PR #586**: refactor(sim): share VDD filename tags across request generators
+- **PR #583**: fix(sim): preserve the row-5 screen trim code across imports
+- **Issue #581** (closed): Pass the row-5 trim code explicitly and share the screen writer
+- **PR #580**: refactor: share the 20-cycle oscillator frequency measurement
+- **PR #579**: chore(loom): resync installed Loom to v0.20.87
+- **Issue #578** (closed): Share the 20-cycle frequency measurement across six simulation generators
+- **PR #575**: chore(loom): resync installed Loom to v0.20.86
+- **PR #574**: refactor(sim): share the running-Iq integrator and charge measurements in harness.bench
+- **Issue #573** (closed): Share the total running-Iq integrator across three simulation generators
+
+### 2026-12-03
+
+- **PR #571**: chore(loom): resync installed Loom to v0.20.84
+
+### 2026-12-02
+
+- **Issue #555** (closed): Shrink waveform fixtures for startup provenance and overwrite tests
+- **PR #556**: test(sim): shrink startup-settled provenance fixtures to one 96-sample report
+- **Issue #551** (closed): Consolidate duplicated klt sim report loading and waveform artifact resolution into sim/evidence_common.py
+- **PR #552**: refactor(sim): single-source klt sim report reading in evidence_common
+- **Issue #548** (closed): Share the per-die ngspice trim-calibration control builder between sim/mc-groundwork/gen_bench.py and sim/mc/gen_campaign.py
+- **PR #549**: refactor: share the per-die trim-calibration .control builder
+
+### 2026-12-01
+
+- **PR #541**: chore(loom): resync installed Loom to v0.20.59
+
+### 2026-11-30
+
+- **Issue #542** (closed): Consolidate duplicated klt sim request skeleton across sim generators
+- **PR #543**: refactor(sim): build the klt sim request envelope once in sim/_request_builder.py
+- **Issue #538** (closed): Dedupe synthetic report/waveform test helpers across sim harnesses
+- **PR #540**: refactor: consolidate synthetic report/waveform fixture builders into sim/_synthetic.py
+- **Issue #536** (closed): signoff/verify-work-plan-region.py ALLOWED_SUFFIXES rejects *(held)* emitted by resynced guide.md
+- **PR #537**: fix: accept renderer-emitted *(held)* suffixes in plan-region guard
+- **Issue #531** (closed): Consolidate duplicated SPICE bench boilerplate and probed_dut across sim generators
+- **PR #535**: refactor: share bench header, DC trim sources, and probe taps
+- **Issue #533** (closed): Remove dr0044_table.py: hand-copied DR-0044 Iq table duplicates committed table.md
+- **PR #534**: refactor: parse DR-0044 Iq table from committed table.md
+- **Issue #529** (closed): Consolidate duplicated schematic rcosc_top DUT slicing from pvt_tb.spice into sim/pvt/pvt_sweep.py
+- **PR #532**: refactor(sim): define the schematic rcosc_top DUT slicer once in pvt_sweep for every generator
+- **Issue #527** (closed): Finish #526: trim-dense MODELS/sections and the manifest process_library_mapping "extra" literal
+- **PR #530**: refactor(sim): consolidate the manifest extra section and trim-dense's models/sections into pvt_sweep
+- **Issue #526** (closed): Consolidate duplicated PDK models/process-corner literals across sim request generators
+- **PR #528**: refactor(sim): define PDK_MODELS / process_sections once in pvt_sweep for every request generator
+- **Issue #523** (closed): Parameterize row-4/5/8 base request generators to eliminate global monkey-patching and duplicated CLI loops
+- **PR #525**: refactor: parameterize row-4/5/8 request generators, drop global monkey-patching
+- **Issue #521** (closed): Remove duplicate sha256 helpers superseded by sim/evidence_common.py
+- **PR #524**: refactor: replace local sha256 helper copies with evidence_common
+- **Issue #522** (closed): Fold the remaining two sim/ subprocess guards (temperature, trim-dense) into sim/conftest.py
+- **Issue #519** (closed): Consolidate six duplicated no_sim offline-guard fixtures into one shared conftest
+- **PR #520**: refactor: consolidate six per-suite no_sim offline guards into sim/conftest.py
+- **Issue #516** (closed): Share the single-point PVT measurement and retry loop between pvt_sweep.py and pex_pvt_sweep.py
+- **PR #518**: refactor: share the PVT single-point loop across sweep drivers
+- **Issue #515** (closed): Unify all four channel-routed leaf cell builders in layout/build_cells.py
+- **PR #517**: refactor: unify channel-routed leaf cell builders in build_cells.py
+- **Issue #513** (closed): Share the row-2 bench writer between gen_screen.py and gen_full.py
+- **PR #514**: refactor: extract shared write_bench helper for row2-trimsize CLIs
+- **PR #510**: chore: resync installed Loom surfaces
+
+### 2026-11-26
+
+- **PR #506**: refactor(sim): import solve_ls from fit_weights in analyze_screen
+- **PR #507**: fix: compare untrimmed PVT process spread against its signed limits
+- **PR #503**: fix: accept a pre-created empty bench directory in the row-2 generators
+- **PR #501**: fix(sim): publish row2-trimsize member reports atomically in run_group
+- **PR #497**: fix: batch row2-trimsize requests per (variant, corner) directory
+- **PR #496**: docs: correct the trim screen ranges and per-code step claim in DR-0048
+- **PR #502**: refactor: derive cell inventory in build_cells.py from the builder table
+- **Issue #505** (closed): Reuse the dense trim-fit solver in the sparse row-2 screen
+- **Issue #504** (closed): Compare untrimmed PVT process spread directly with its signed limits
+- **Issue #500** (closed): Share the row-2 bench directory check so both generators accept an empty output directory
+- **Issue #498** (closed): A partial tagged-report write makes the row-2 runner skip a completed job on resume
+- **Issue #482** (closed): sim/row2-trimsize/run_set.py: make the batch-set cross-wiring guard structural, not procedural
+- **Issue #483** (closed): DR-0048: two scope-inconsistent prose figures in the screen failure-mode list (measured)
+- **Issue #499** (closed): Derive layout cell order and parser inputs from the builder table
+
+### 2026-11-25
+
+- **PR #473**: sim(row2-trimsize): row-2 trim-bank sizing screen is negative at every corner; DR-0048 names the thermometer upper bank as next option
+- **Issue #460** (closed): Row 2: name a trim-bank sizing that meets 0.314 %/code with monotonic carries (simulation only, bounded screen)
+
+### 2026-11-24
+
+- **PR #466**: signoff: anchor plan-region suffix check to the end-of-line run
+- **Issue #452** (closed): Plan-region guard: anchor the tag suffix match to end-of-line so an issue title cannot false-positive
+- **PR #491**: sim: route row4/discipline path-based imports through _module_loader
+- **PR #489**: sim: drive row4-iq-variant through row4-w3r65 main(); share decimal w<K>r<P> sizing in row4-nonron
+- **PR #486**: feat(sim): seeded-defect negative controls per row set and fine-timing sensitivity pilot
+- **Issue #490** (closed): sim: route the row4 generators' path-based imports through sim/_module_loader.py
+- **Issue #487** (closed): Call the row-4 generator directly and share its trim-bank sizing rule
+- **Issue #461** (closed): T1 item 6: define and prove a known-bad negative control per statistical row set (rows 2, 4, 5 x tt/ff/ss); the 3x-inflated control is detected in 2 of 12 cells
+
+### 2026-11-23
+
+- **PR #485**: docs(spec): annotate explicit amendments in the decision-record index
+- **Issue #476** (closed): Decision-record index annotates 'supersedes' but not 'amends': DR-0023's row omits DR-0029's calibration re-centring
+- **PR #481**: Match the exact rcosc_top subcircuit name in the post-layout driver
+- **Issue #480** (closed): Share one exact rcosc_top header lookup in the post-layout driver
+- **PR #478**: docs: add decision-record index rule to TEMPLATE.md and CLAUDE.md
+- **PR #477**: fix: clean up temp dirs in decision-record index test fixtures
+- **PR #468**: sim(row8): comparator-H tail x0.85 clears 500 uA at calibrated codes; DR-0050 records the screen (0xFF basis fails)
+- **Issue #475** (closed): TEMPLATE.md does not tell record authors to add the spec/README.md index row, now a CI gate
+- **Issue #474** (closed): signoff/test_verify_decision_record_index.py leaks temp dirs: bare mkdtemp with no cleanup
+- **Issue #458** (closed): Row 8: screen the DR-0046 comparator-H current lever for running Iq < 500 uA at the ff corners (simulation only)
+
+### 2026-11-22
+
+- **PR #472**: fix(sim): fail trim-dense campaigns whose reports lack an identifiable engine_version
+- **PR #471**: docs(spec): backfill the decision-record index and guard it against drift
+- **PR #465**: sim: commit dense 256-code trim analysis and row-2 step/monotonicity decision record
+- **Issue #470** (closed): trim-dense analyze.py: a report with no environment.engine_version is invisible to the mixed-version gate
+- **Issue #469** (closed): spec/README.md decision-record index is 19 records behind spec/decision-records/
+- **Issue #459** (closed): Row 2: commit the dense 256-code trim analysis and write the verdict decision record (finish what #87 left open)
+
+### 2026-11-21
+
+- **Issue #462** (closed): Share the trim-code bisection between schematic and post-layout calibration
+- **PR #464**: refactor(sim): share the trim-code bisection between schematic and post-layout calibration
+
+### 2026-11-20
+
+- **Issue #451** (closed): gitignore gap: daemon-owned .loom/account-ranking.* false-positives check-main-clean
+- **PR #455**: gitignore: ignore .loom/account-ranking.* token-pool ranking files
+- **Issue #453** (closed): Read trim-bank LVS resistor terminals from the parsed netlist
+- **PR #454**: fix: derive trim-bank LVS resistor terminals from parsed netlist nodes
+- **PR #450**: feat(signoff): plan-region guard for WORK_PLAN.md's generated region (#448)
+- **Issue #448** (closed): Guard WORK_PLAN.md's generated region against hand-annotations the Guide renderer cannot emit
+
 ### 2026-11-19
 
 - **PR #443**: docs: one 54-cell basis for DR-0047 Iq counts and the named re-centre baseline
@@ -476,60 +621,3 @@ Chronological record of merged pull requests and closed issues, maintained by th
 ### 2026-10-05
 
 - **Issue #45** (closed): [Epic #24] Characterize achievable stored levels and loaded-column read separation
-
-### 2026-09-23
-
-- **PR #62**: feat(sim): post-layout PEX re-verify of DR-0017 respin + guardrails
-- **PR #60**: feat(design): re-reference the low-side comparator to a complementary PMOS-input cell — supply slope flattened, post-trim rows re-derived (DR-0017)
-- **Issue #61** (closed): Post-layout PEX PVT re-verification for the DR-0017 re-spun rcosc_comparator_p/rcosc_top hierarchy
-- **Issue #57** (closed): Flatten the low-side comparator's supply-dependent delay (near-ground common mode) to tighten the DR-0016 post-trim accuracy rows
-
-### 2026-09-22
-
-- **PR #58**: feat(spec): budget the measured comparator/latch delay residue into the post-trim rows (DR-0016)
-- **PR #56**: feat(layout): re-spin rcosc_trim_bank (post-#43 shunts) + PEX re-verify
-- **Issue #51** (closed): Comparator/latch delay residue now dominates the remaining post-trim accuracy rows (3x period weight; supply+temperature share grows as trim mass falls)
-- **Issue #50** (closed): Trim-bank + top layout re-spin for the #43 transmission-gate shunts: regenerate GDS/LVS/extract evidence and re-grade signoff
-
-### 2026-09-21
-
-- **PR #54**: docs: cite the DR-0013 post-re-spin PEX campaign in signoff item 7
-- **PR #53**: docs: refresh §4 accuracy rows 5/6/9 + post-layout note to the DR-0012/DR-0013 evidence chain
-- **PR #52**: feat(design): replace trim-bank pass switches with per-position transmission gates — trim range restored (issue #43)
-- **PR #48**: feat(layout): re-spin rcosc_bias (post-#39 core) + PEX re-verify
-- **PR #46**: feat(signoff): declare nwell supply tie and cite compound erc+lvs evidence to grade T1 item 11 met
-- **PR #45**: rcosc_bias: self-biased supply-independent current reference (comparator/bias-path PVT revision)
-- **PR #41**: feat(layout): add klt erc supply spec and report for T1 item 11
-- **PR #40**: feat: add klt signoff block manifest with CI re-grade gate
-- **Issue #49** (closed): signoff/README.md item-7 section still cites pre-re-spin PEX campaign (DR-0010) after PR #48's DR-0013 re-spin
-- **Issue #47** (closed): Characterization record (challenge-5-proposal.md) still cites the pre-#39 evidence chain: refresh its rows from DR-0012/DR-0013
-- **Issue #43** (closed): Trim-bank pass switches lose effectiveness over the top of the charge ramp (body-effect VGS collapse): dead mid-block trim steps and PVT-dependent phantom resistance
-- **Issue #44** (closed): Re-spin rcosc_bias layout + redo PEX PVT re-verification for the issue #39 self-biased current-reference core
-- **Issue #42** (closed): T1 item 11 graded flip: cite the landed erc+lvs evidence in signoff/block-manifest.json and re-grade the signoff report
-- **Issue #39** (closed): Post-trim accuracy misses the ratified rows by 15-50x — target the comparator/bias path's PVT sensitivity, not the timing R/C (DR-0006 follow-up)
-- **Issue #37** (closed): T1 item 11 (power delivery, structural): no klt erc supply spec or report in this repo
-- **Issue #38** (closed): Commit a klt signoff block manifest so this block's T1 state is graded, not hand-read
-
-### 2026-09-12
-
-- **Issue #9** (closed): [Epic #542] 3A — gf180-rcosc maturation + Challenge #5 brief
-
-### 2026-09-09
-
-- **PR #36**: PVT-corner factorial for quiescent current (Iq) — DR-0003 Row 4 exceeds off-reference
-- **Issue #35** (closed): PVT-corner factorial for quiescent current (Iq) — close the reference-corner-only gap on DR-0003 Row 4
-
-### 2026-09-07
-
-- **PR #34**: docs: update stale maturity-status text to reflect post-layout evidence
-- **PR #32**: docs: add Chipalooza Challenge #5 proposal document
-- **PR #31**: feat(sim): post-layout (PEX-extracted) PVT re-verification subset (issue #28)
-- **PR #30**: feat(layout): DRC-clean + LVS-matched GDS for rcosc_comparator + rcosc_top
-- **PR #29**: feat(layout): DRC-clean + LVS-matched GDS for rcosc_bias and rcosc_trim_bank
-- **PR #26**: fix(design): re-derive RBIAS against the running Iq metric to recover trim range (issue #24)
-- **Issue #33** (closed): Stale maturity-status text in README.md / design/README.md (pre-layout claims, post-layout evidence exists)
-- **Issue #14** (closed): [Epic #542 / 3A, 4 of 4] Chipalooza Challenge #5 proposal document
-- **Issue #13** (closed): [Epic #542 / 3A, 3 of 4] Layout: DRC-clean + LVS-matched GDS, post-layout PVT re-verification
-- **Issue #28** (closed): [Epic #542 / 3A] Post-layout (PEX-extracted) PVT re-verification subset
-- **Issue #27** (closed): [Epic #542 / 3A] Layout: rcosc_comparator + rcosc_top composition (DRC-clean, LVS-matched)
-- **Issue #24** (closed): Re-derive bias sizing against the running-Iq metric to recover trim range lost in issue #22

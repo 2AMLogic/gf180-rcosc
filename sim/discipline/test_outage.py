@@ -4,7 +4,6 @@ PDK, simulator, cloud, or CSV access, and results/ is never read or written.
 Run:  python3 -I -m pytest -p no:cacheprovider sim/discipline/test_outage.py
 """
 import random
-import subprocess
 import sys
 from pathlib import Path
 
@@ -26,12 +25,7 @@ dm = om.dm
 OP = (27.0, 3.3)
 
 
-@pytest.fixture(autouse=True)
-def no_sim(monkeypatch):
-    def guard(cmd, *a, **k):
-        raise AssertionError(f"offline test must not run subprocesses: {cmd}")
-    monkeypatch.setattr(subprocess, "run", guard)
-    monkeypatch.setattr(subprocess, "Popen", guard)
+pytestmark = pytest.mark.usefixtures("no_sim")
 
 
 def make_plant(fn, gain=None):

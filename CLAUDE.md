@@ -29,9 +29,20 @@ agents.
   accuracy claim requires both the PVT-corner spread *and* trim-range /
   trim-resolution evidence — an oscillator spec without its trim math is not
   a spec. `sim/` results are append-only evidence.
-- Spec changes go through `spec/` with a decision record; agents do not relax
-  the ratified spec to make results pass.
+- Spec changes go through `spec/` with a decision record (copy
+  `spec/decision-records/TEMPLATE.md` and add the matching row to
+  `spec/README.md`'s Decision records table, enforced by CI); agents do not
+  relax the ratified spec to make results pass.
 
 <!-- BEGIN LOOM ORCHESTRATION -->
 This repository uses [Loom](https://github.com/rjwalters/loom) for AI-powered development orchestration — see the Loom repository for the full guide (roles, labels, worktrees, configuration). When installed, Loom also writes a locally-substituted copy of that guide to `.loom/CLAUDE.md`.
 <!-- END LOOM ORCHESTRATION -->
+
+<!-- BEGIN REPO-SKILLS -->
+This repository has [Repo Skills](https://github.com/2AMLogic/repo) v0.27.8 installed —
+general repository hygiene and environment commands invoked as `/repo:<command>`. Run
+`/repo:help` for the command list, or see `.claude/skills/repo/SKILL.md` for the full
+guide. Hygiene commands apply safe, reversible fixes by default and report each
+change; run with `--ask` to review first, and `--prune` to allow irreversible
+removals. Managed by `install.sh` — edit outside the markers only.
+<!-- END REPO-SKILLS -->
