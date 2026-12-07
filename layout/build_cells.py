@@ -41,7 +41,11 @@ resistor length landing on an *exact* half-nanometre grid tie -- reproduced
 in isolation only at `length_um=1.4965` (trim bank `R1`'s exact schematic
 value), not any neighbouring length. Worked around by drawing `R1` at
 `1.4966um` instead (`_R1_LENGTH_NUDGE_UM` below) -- a 0.1nm / <0.007%
-resistance nudge, filed upstream rather than silently absorbed.
+resistance nudge, filed upstream rather than silently absorbed. Issue #337
+(DR-0052's adopted `w2.5r75` bank) put the trim bank's `RFIX` on the same
+grid tie: its schematic length `12.8985um` (= 12898.5 nm) draws the same
+219nm end contact (`contact.width.1`, one violation), so it gets the same
+0.1nm nudge (`_RFIX_LENGTH_NUDGE_UM`, <0.001%).
 
 ## Floorplan
 
@@ -97,6 +101,7 @@ SHEET_RHO_OHM_SQ = 1000.0  # ppolyf_u_1k, DR-0003 sec 5.1/6.1
 
 # klayout-tools#1551 workaround -- see module docstring.
 _R1_LENGTH_NUDGE_UM = 1.4966
+_RFIX_LENGTH_NUDGE_UM = 12.8986
 
 # -- issue #27 channel-routed cells (rcosc_comparator, rcosc_top) ------------
 #
@@ -331,6 +336,13 @@ def build_rcosc_trim_bank(devices: dict) -> tuple[Composer, list[str]]:
     (`NINV<i>` 2u / `PINV<i>` 4u at `L=0.5u`) that generate the pfet gates
     `tb<i>`, drawn against the post-#43 `design/rcosc_trim_bank.sch`.
 
+    Issue #337 (DR-0052's adopted `w2.5r75` bank) re-sizes the same
+    construction: the sixteen pass devices at 2.5x width (60/40/30/20/15/
+    12.5/10/7.5 um) and `RFIX` at 75 % length (12.8985 um schematic). The
+    row grows with the wider `SW<i>` blocks and the PMOS group's well with
+    the wider `PW<i>` blocks; nothing else in the construction changed and
+    every dimension still comes from the netlist.
+
     One row of blocks, one metal2 track per net above it, one metal1 column
     per terminal -- `gen_lib.Channel`'s discipline, for the same structural
     reason `rcosc_comparator` and the re-spun `rcosc_bias` needed it (nets
@@ -360,7 +372,7 @@ def build_rcosc_trim_bank(devices: dict) -> tuple[Composer, list[str]]:
         pins=_TRIM_PINS,
         well_anchor="pw0",
         pin_column_fn=pin_column,
-        res_length_overrides={"XR1": _R1_LENGTH_NUDGE_UM},
+        res_length_overrides={"XR1": _R1_LENGTH_NUDGE_UM, "XRFIX": _RFIX_LENGTH_NUDGE_UM},
         expected_resistors=9,
     )
 

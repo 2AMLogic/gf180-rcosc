@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "engine": "klayout",
-  "layout": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-57/layout/reports/rcosc_trim_bank.extracted.spice",
-  "reference": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-57/layout/lvs_ref/rcosc_trim_bank.spice",
+  "layout": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-337/layout/reports/rcosc_trim_bank.extracted.spice",
+  "reference": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-337/layout/lvs_ref/rcosc_trim_bank.spice",
   "top": "RCOSC_TRIM_BANK",
   "reference_top": "RCOSC_TRIM_BANK",
   "parameter_tolerance": 0.001,
@@ -14,10 +14,10 @@
     "parameter_tolerance": 0.001
   },
   "status": "match",
-  "mismatch_count": 6,
+  "mismatch_count": 7,
   "error_count": 0,
   "category_counts": {
-    "device.parameter_tolerated": 6
+    "device.parameter_tolerated": 7
   },
   "category_error_counts": {},
   "counts": {
@@ -41,8 +41,8 @@
   "environment": {
     "engine": "klayout",
     "engine_version": "0.30.12",
-    "layout_sha256": "c4ff49b3b54a056be8f566af45cd99ea8330ebae724e0b9e6f86b9112caff29c",
-    "reference_sha256": "8570c801bfcce0fbb594d205666cad02524d000bbc05b266bc19ddf4c744f054",
+    "layout_sha256": "62206dc21e0491c0e64be2787531d46ff59d9f4c7d1ad65f1fdb4f443cdbc858",
+    "reference_sha256": "4f77e987d56a0ae1a0f15ac64a95a98563e1a89d86306bd4d7d69be444e4dd27",
     "extracted_netlist": null
   },
   "provenance": {
@@ -53,6 +53,30 @@
     "input": null
   },
   "mismatches": [
+    {
+      "category": "device.parameter_tolerated",
+      "severity": "warning",
+      "description": "matched device parameter 'r' differs by 0.003876%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": "\\$33",
+        "reference": "\\$RFIX",
+        "class": "PPOLYF_U_1K"
+      },
+      "property": {
+        "name": "r",
+        "layout": 6449.5,
+        "reference": 6449.25
+      },
+      "details": {
+        "relative_delta": 3.876269478254128e-05,
+        "tolerance": 0.001
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
     {
       "category": "device.parameter_tolerated",
       "severity": "warning",
@@ -200,42 +224,42 @@
   ],
   "net_correspondence": [
     {
-      "layout": "\\$6",
+      "layout": "\\$5",
       "reference": "C1",
       "pin": false
     },
     {
-      "layout": "\\$7",
+      "layout": "\\$6",
       "reference": "C2",
       "pin": false
     },
     {
-      "layout": "\\$10",
+      "layout": "\\$9",
       "reference": "C3",
       "pin": false
     },
     {
-      "layout": "\\$12",
+      "layout": "\\$11",
       "reference": "C4",
       "pin": false
     },
     {
-      "layout": "\\$14",
+      "layout": "\\$13",
       "reference": "C5",
       "pin": false
     },
     {
-      "layout": "\\$16",
+      "layout": "\\$15",
       "reference": "C6",
       "pin": false
     },
     {
-      "layout": "\\$18",
+      "layout": "\\$17",
       "reference": "C7",
       "pin": false
     },
     {
-      "layout": "\\$20",
+      "layout": "\\$19",
       "reference": "C8",
       "pin": false
     },
@@ -290,42 +314,42 @@
       "pin": true
     },
     {
-      "layout": "\\$9",
+      "layout": "\\$8",
       "reference": "TB0",
       "pin": false
     },
     {
-      "layout": "\\$11",
+      "layout": "\\$10",
       "reference": "TB1",
       "pin": false
     },
     {
-      "layout": "\\$13",
+      "layout": "\\$12",
       "reference": "TB2",
       "pin": false
     },
     {
-      "layout": "\\$15",
+      "layout": "\\$14",
       "reference": "TB3",
       "pin": false
     },
     {
-      "layout": "\\$17",
+      "layout": "\\$16",
       "reference": "TB4",
       "pin": false
     },
     {
-      "layout": "\\$19",
+      "layout": "\\$18",
       "reference": "TB5",
       "pin": false
     },
     {
-      "layout": "\\$21",
+      "layout": "\\$20",
       "reference": "TB6",
       "pin": false
     },
     {
-      "layout": "\\$23",
+      "layout": "\\$22",
       "reference": "TB7",
       "pin": false
     },
