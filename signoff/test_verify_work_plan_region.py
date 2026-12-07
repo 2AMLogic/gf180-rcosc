@@ -6,11 +6,16 @@ install. Fixtures are throwaway directories holding a ``WORK_PLAN.md``;
 nothing under the real repository is written.
 
 The two principal fixtures are built from the shapes of the two commits the
-issue names: ``9f03c31d`` (PR #445, canonical renderer output — must pass)
-and ``97c84f9c`` (PR #446, a ``_Generated:`` line plus six ``*(held)*``
-suffixes inside the markers — must fail on the ``_Generated:`` line alone,
-because the resynced renderer emits ``*(held)*`` itself since ``a39aa0d3b``,
-issue #536).
+issue names: ``9f03c31d`` (PR #445, renderer output with no stamp — must
+pass) and ``97c84f9c`` (PR #446, a ``_Generated:`` stamp as the region's
+first line plus six ``*(held)*`` suffixes inside the markers — must also
+pass). Since Loom's #13909 stamp-on-write the Guide's splice step writes
+exactly that stamp line and ``strip_plan_stamp()`` drops it before the body
+comparison, so it is the one ``_Generated:`` line the guard carves out
+(issue #597), and the suffixes are what the resynced renderer emits itself
+since ``a39aa0d3b``, issue #536). A stamp of any other shape, anywhere but
+the first line, or repeated must still fail on the offending line, as must
+every other ``_Generated:`` line (issue #448).
 
 Run (CI: ``.github/workflows/doc-citations.yml``)::
 
@@ -91,11 +96,13 @@ Issues carrying `loom:curated`.
 (Region ends above; hand-maintained notes live below.)
 """
 
-# Shape of 97c84f9c (PR #446): same plan plus a _Generated line directly
-# inside the start marker and *(held)* suffixes — bare on the Important and
-# Epics bullets, stacked after *(curated)* on the Proposed bullets. Only
-# the _Generated line is a finding: those *(held)* suffixes are exactly what
-# held_sfx in .loom/roles/guide.md (a39aa0d3b) emits on a held bullet.
+# Shape of 97c84f9c (PR #446): same plan plus the Guide's snapshot stamp
+# directly inside the start marker and *(held)* suffixes — bare on the
+# Important and Epics bullets, stacked after *(curated)* on the Proposed
+# bullets. Both halves are Guide-written, so the shape passes: the stamp is
+# the fixed-shape first line splice_plan_body emits (issue #597), and the
+# suffixes are exactly what held_sfx in .loom/roles/guide.md (a39aa0d3b)
+# emits on a held bullet (issue #536).
 ANNOTATED_PLAN = CLEAN_PLAN.replace(
     "<!-- guide:plan-body:start -->\n## Operator Attention",
     "<!-- guide:plan-body:start -->\n"
@@ -139,6 +146,17 @@ MINIMAL_PLAN = """\
 <!-- guide:plan-body:end -->
 """
 
+START_MARKER_LINE = "<!-- guide:plan-body:start -->\n"
+# The Guide's stamp, in the exact fixed shape plan_stamp_line() prints
+# (issue #597) — here the literal line PR #596's head 3db505de carried.
+STAMP = "_Generated: 2026-12-07T06:01:46Z (snapshot; compare against live labels)_"
+# Shape of PR #596's head 3db505de: 9f03c31d's renderer output with the
+# Guide's splice-written stamp as the region's first line — must pass.
+STAMPED_PLAN = CLEAN_PLAN.replace(
+    START_MARKER_LINE + "## Operator Attention",
+    START_MARKER_LINE + STAMP + "\n## Operator Attention",
+)
+
 
 class PlanDir:
     def __init__(self, plan_text: str | None):
@@ -151,8 +169,17 @@ class PlanDir:
         self._tmp.cleanup()
 
 
-def line_of(text: str, needle: str) -> int:
-    return text[: text.index(needle)].count("\n") + 1
+def line_of(text: str, needle: str, occurrence: int = 1) -> int:
+    """1-based line of the ``occurrence``-th (1-based) copy of ``needle``."""
+    at = -1
+    for _ in range(occurrence):
+        at = text.index(needle, at + 1)
+    return text[:at].count("\n") + 1
+
+
+def stamped(after_marker: str) -> str:
+    """MINIMAL_PLAN with ``after_marker`` directly after the start marker."""
+    return MINIMAL_PLAN.replace(START_MARKER_LINE, START_MARKER_LINE + after_marker)
 
 
 class WorkPlanRegionGuardTest(unittest.TestCase):
@@ -162,26 +189,91 @@ class WorkPlanRegionGuardTest(unittest.TestCase):
         return d.root
 
     def test_clean_tree_shape_passes(self):
-        # Blob shape of 9f03c31d (PR #445).
+        # Blob shape of 9f03c31d (PR #445): no stamp at all — a region written
+        # before #13909 — still passes when its contents are valid.
         root = self.make(CLEAN_PLAN)
         self.assertEqual(vwpr.find_findings(root), [])
         self.assertEqual(vwpr.main(root), 0)
 
-    def test_annotated_tree_shape_fails(self):
-        # Blob shape of 97c84f9c (PR #446): the _Generated line plus the six
-        # *(held)* suffixes, exactly as that commit wrote them. The suffixes
-        # are renderer-emittable (issue #536), so the _Generated line is the
-        # only finding.
+    def test_stamp_first_line_passes(self):
+        # Blob shape of PR #596's head 3db505de: the Guide's splice-written
+        # stamp as the region's first line is the one _Generated: line the
+        # guard accepts (issue #597) — on the real plan and on the minimal one.
+        for name, plan in (
+            ("PR #596", STAMPED_PLAN),
+            ("minimal", stamped(STAMP + "\n")),
+        ):
+            with self.subTest(plan=name):
+                self.assertEqual(plan.count(STAMP), 1)
+                root = self.make(plan)
+                self.assertEqual(vwpr.find_findings(root), [])
+                self.assertEqual(vwpr.main(root), 0)
+
+    def test_annotated_tree_shape_passes(self):
+        # Blob shape of 97c84f9c (PR #446): the stamp line plus the six
+        # *(held)* suffixes, exactly as that commit wrote them. Both halves
+        # are Guide-written — the stamp is the carve-out (issue #597), the
+        # suffixes renderer-emittable (issue #536) — so nothing is a finding.
+        self.assertEqual(ANNOTATED_PLAN.count("_Generated:"), 1)
         root = self.make(ANNOTATED_PLAN)
+        self.assertEqual(vwpr.find_findings(root), [])
+        self.assertEqual(vwpr.main(root), 0)
+
+    def assert_single_generated_finding(self, plan: str, line: str, occurrence: int = 1):
+        root = self.make(plan)
         findings = vwpr.find_findings(root)
         self.assertEqual(vwpr.main(root), 1)
-        gen_line = line_of(ANNOTATED_PLAN, "_Generated:")
         self.assertEqual(len(findings), 1, findings)
+        at = line_of(plan, line, occurrence)
         self.assertTrue(
-            findings[0].startswith(f"WORK_PLAN.md:{gen_line}:")
-            and "_Generated:" in findings[0],
+            findings[0].startswith(f"WORK_PLAN.md:{at}:") and "'_Generated:'" in findings[0],
             findings,
         )
+
+    def test_stamp_malformed_fails(self):
+        # The exception is the fixed shape alone: on the first line, every
+        # other _Generated: line is still a hand annotation and is flagged
+        # where it sits (issue #448).
+        for old, new in (
+            ("T06", " 06"),
+            ("46Z", "46+00:00"),
+            ("46Z", "Z"),
+            ("(snapshot; compare against live labels)", "(snapshot)"),
+            (")_", ")"),
+            ("labels)_", "labels)_ "),
+            ("labels)_", "labels)_ note"),
+            ("12-07", "12-7"),
+            ("_Generated:", " _Generated:"),
+        ):
+            with self.subTest(change=f"{old!r} -> {new!r}"):
+                line = STAMP.replace(old, new, 1)
+                self.assertNotEqual(line, STAMP)
+                self.assert_single_generated_finding(stamped(line + "\n"), line)
+
+    def test_stamp_misplaced_fails(self):
+        # The exception is the physical line directly after the start marker
+        # only. A blank line before the stamp, a stamp below the first body
+        # line, one on the marker's own line and one just above the end
+        # marker are all outside it, each flagged on its own line.
+        end_marker_line = "<!-- guide:plan-body:end -->\n"
+        after_ready = "## Ready\n" + STAMP + "\n"
+        for name, plan in (
+            ("blank line before", stamped("\n" + STAMP + "\n")),
+            ("below first body line", MINIMAL_PLAN.replace("## Ready\n", after_ready)),
+            ("on the marker line", MINIMAL_PLAN.replace(
+                START_MARKER_LINE,
+                "<!-- guide:plan-body:start -->" + STAMP + "\n",
+            )),
+            ("above end marker", MINIMAL_PLAN.replace(end_marker_line, STAMP + "\n" + end_marker_line)),
+        ):
+            with self.subTest(case=name):
+                self.assert_single_generated_finding(plan, STAMP)
+
+    def test_stamp_repeated_fails_on_the_later_copy(self):
+        # The first-line stamp is accepted; a second copy further down is a
+        # hand annotation and is the only finding, on its own line.
+        plan = stamped(STAMP + "\n").replace("## Ready\n", "## Ready\n" + STAMP + "\n")
+        self.assert_single_generated_finding(plan, STAMP, occurrence=2)
 
     def test_mid_line_tag_in_title_passes(self):
         # The renderer interpolates an issue title verbatim after the bullet

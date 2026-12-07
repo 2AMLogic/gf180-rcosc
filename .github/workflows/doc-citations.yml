@@ -52,12 +52,13 @@ jobs:
       - name: Run the orphaned-test guard's own tests (stdlib unittest)
         run: python3 -I signoff/test_verify_test_coverage.py
       # Plan-region guard (issue #448): the text between the guide:plan-body
-      # markers is render_plan_body()'s byte-compared output, so anything in
-      # it the renderer cannot emit (a _Generated: line, a suffix other than
-      # *(curated)* / *(architect)* / *(hermit)* and the *(held)* /
-      # *(held: <reason>)* hold markers) is deleted on the next
-      # Guide tick; the guard fails at PR time instead. Text outside the
-      # markers is never checked.
+      # markers is render_plan_body()'s byte-compared output plus the Guide's
+      # fixed-shape _Generated: snapshot stamp alone on the region's first
+      # line (issue #597), so anything else in it (any other _Generated:
+      # line, a suffix other than *(curated)* / *(architect)* / *(hermit)*
+      # and the *(held)* / *(held: <reason>)* hold markers) is deleted on
+      # the next Guide tick; the guard fails at PR time instead. Text
+      # outside the markers is never checked.
       - name: Verify WORK_PLAN.md's generated region is renderer-emittable
         run: python3 -I signoff/verify-work-plan-region.py
       - name: Run the plan-region guard's own tests (stdlib unittest)
