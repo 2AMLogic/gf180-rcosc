@@ -130,16 +130,26 @@ def mim_law_f(w_um: float, l_um: float) -> float:
     return 9.87e-16 * w_um * l_um + 3.3e-16 * 2.0 * (w_um + l_um)
 
 
+#: The trim ladder the DR-0023 P3 transform re-scales as one: RFIX + R0..R7 (nine
+#: `ppolyf_u_1k` cards). The bias divider (rcosc_bias RBA/RBB/RBC at 100u, RZ at 32u, all 2u
+#: wide) is the only other `ppolyf_u_1k` group in the extraction and is never touched. The
+#: ladder is recognised by that rule, not by its literal lengths: a rebuilt layout whose RFIX
+#: extracts at a new length (issue #337, the adopted `w2.5r75` bank: 12.899U) used to fall out
+#: of the transform silently.
+TRIM_LADDER_RESISTORS = 9
+BIAS_DIVIDER_LENGTHS = {"100U", "32U"}
+
+
 def sizing(cards: list[str], *, c_timing_f: float | None = None,
            mim_wl: tuple[float, float] | None = None,
            r_scale: float = 1.0, vc_c_scale: float = 1.0) -> list[str]:
     """Re-size the timing components of a variant: MIM value (farads) and a
     uniform scale of every trim-ladder poly resistor length (RFIX + R0..R7,
-    the nine resistors of rcosc_trim_bank, lengths 17.198u .. 95.775u or
-    0.748u..).  The bias-divider resistors (100u, 32u) are NOT touched."""
+    the nine resistors of rcosc_trim_bank).  The bias-divider resistors (100u, 32u)
+    are NOT touched.  With `r_scale != 1` exactly nine ladder resistors must have
+    been scaled, else `ValueError`: a partial transform must not pass silently."""
     out = []
-    trim_lengths = {"17.198U", "0.748U", "1.497U", "2.993U", "5.986U",
-                    "11.972U", "23.944U", "47.888U", "95.775U"}
+    n_ladder = 0
     for c in cards:
         if c.startswith("C$86") and mim_wl is not None:
             # schematic-form, process-corner-aware MiM (the PDK cap_mim_1f0fF
@@ -154,12 +164,17 @@ def sizing(cards: list[str], *, c_timing_f: float | None = None,
         elif c.startswith("C_26 ") and vc_c_scale != 1.0:
             p = c.split()
             c = f"{p[0]} {p[1]} {p[2]} {float(p[3]) * vc_c_scale:.6e}"
-        elif c.startswith("X$") and "ppolyf_u_1k" in c:
+        elif c.startswith("X$") and "ppolyf_u_1k" in c and r_scale != 1.0:
             m = re.search(r"r_length=([0-9.]+U)", c)
-            if m and m.group(1) in trim_lengths and r_scale != 1.0:
+            if m and m.group(1) not in BIAS_DIVIDER_LENGTHS:
                 val = float(m.group(1)[:-1]) * r_scale
                 c = c.replace(m.group(0), f"r_length={val:.5f}U")
+                n_ladder += 1
         out.append(c)
+    if r_scale != 1.0 and n_ladder != TRIM_LADDER_RESISTORS:
+        raise ValueError(
+            f"P3 ladder transform scaled {n_ladder} trim-ladder resistors, expected "
+            f"{TRIM_LADDER_RESISTORS} (RFIX + R0..R7)")
     return out
 
 

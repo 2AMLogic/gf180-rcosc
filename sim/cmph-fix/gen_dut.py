@@ -6,7 +6,8 @@ Same recipe as sim/recentre/gen_requests.py `write_dut` (P3 = ladder x0.70 + PDK
 layout/cells/rcosc_top.gds (MBUFN W 2u -> 1u).  Needs the pinned layout toolchain
 (klayout-tools 0.4.0 / klayout 0.30.12, see layout/run_checks.sh) on PATH for `klt extract`.
 
-Usage: python3 -I gen_dut.py [--out DIR]    # writes pex/rcosc_top.pex.{spice,extract.json} and rcosc_top_p3_cmphfix.spice
+Usage: python3 -I gen_dut.py [--out DIR] [--title TEXT]    # writes pex/rcosc_top.pex.{spice,extract.json} and rcosc_top_p3_cmphfix.spice
+`--title` replaces the DUT's first header line when the extraction is of a later layout revision (issue #337: the w2.5r75 rebuild).
 """
 import argparse, subprocess, sys
 from pathlib import Path
@@ -24,7 +25,9 @@ DECK = ["poly_res=1k", "mim_cap=cap_mim_1f0_m4m5_noshield"]
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=HERE)
-    out = ap.parse_args().out
+    ap.add_argument("--title", default="rcosc_top, settled P3 sizing (DR-0023) on the comparator-H output-stage fix (DR-0028, issue #229):")
+    args = ap.parse_args()
+    out = args.out
     pexdir = out / "pex"
     pexdir.mkdir(parents=True, exist_ok=True)
     pex = pexdir / "rcosc_top.pex.spice"
@@ -39,7 +42,7 @@ def main():
     text, _ = L.pex.strip_capacitor_model_annotations("\n".join(cards) + "\n")
     text = L.pex.reorder_extracted_header(text, ["vdd", "vss", "clk"] + [f"t{i}" for i in range(8)])
     (out / "rcosc_top_p3_cmphfix.spice").write_text(
-        "* rcosc_top, settled P3 sizing (DR-0023) on the comparator-H output-stage fix (DR-0028, issue #229):\n"
+        f"* {args.title}\n"
         "* parasitic-annotated extraction of the revised layout/cells/rcosc_top.gds (MBUFN W=1u) with the\n"
         "* nine trim-ladder poly resistor lengths x0.70 and the PDK cap_mim_1f0fF 20u x 10u timing MiM.\n"
         "* Same transformation as sim/recentre/p3/rcosc_top_p3.spice; nothing else edited.\n" + text)
