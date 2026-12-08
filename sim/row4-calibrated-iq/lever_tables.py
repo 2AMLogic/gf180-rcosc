@@ -50,8 +50,8 @@ def cand_dies(canddir: Path, proc: str) -> dict[int, dict]:
 
 
 def ctl_dies(ctldir: Path | None, proc: str) -> dict[int, dict]:
-    if ctldir is None:
-        return {}
+    if ctldir is None or not any((ctldir / n).exists() for n in (f"art_decks_{proc}/report.json", f"report_decks_{proc}.json")):
+        return {}  # no control leg run for this process (e.g. ff-only code-matched control)
     out = {}
     for k, v in T.ctl_samples(ctldir, proc).items():
         out[k] = {"iq": {lab: v[f"iq_{lab}"] * 1e6 for lab in LABS}, "f": {lab: v[f"f_{lab}"] for lab in LABS}}
@@ -59,7 +59,7 @@ def ctl_dies(ctldir: Path | None, proc: str) -> dict[int, dict]:
 
 
 def ctl_codes(ctldir: Path, proc: str) -> dict[int, tuple[int, int]]:
-    return {e["sample_index"]: (e["seed"], e["code"]) for e in json.loads((ctldir / "codes.json").read_text())[proc]}
+    return {e["sample_index"]: (e["seed"], e["code"]) for e in json.loads((ctldir / "codes.json").read_text()).get(proc, [])}
 
 
 def e_pct(f: float) -> float:
@@ -137,7 +137,7 @@ def lever(canddir: Path, outdir: Path, ctlnew: Path | None) -> dict:
         occ = {}
         for c in codes:
             occ[c] = occ.get(c, 0) + 1
-        ge = {"lever": [], "base": [], "ctl": []}
+        ge = {"lever": [], "base": [], "ctl": [], "ctl_committed": []}
         for k, d in Ld.items():
             for lab in LABS:
                 t, v = lab_tv(lab)
@@ -147,6 +147,8 @@ def lever(canddir: Path, outdir: Path, ctlnew: Path | None) -> dict:
                     ge["base"].append((k, lab))
                 if k in ctl and ctl[k]["iq"][lab] >= T.LIMIT_UA:
                     ge["ctl"].append((k, lab))
+                if k in Cc and Cc[k]["iq"][lab] >= T.LIMIT_UA:
+                    ge["ctl_committed"].append((k, lab))
 
         def hot(cells, t_want=None, v_want=None):
             return sum(1 for _, lab in cells if (t_want is None or lab_tv(lab)[0] == t_want) and (v_want is None or lab_tv(lab)[1] == v_want))
@@ -154,6 +156,8 @@ def lever(canddir: Path, outdir: Path, ctlnew: Path | None) -> dict:
         per_lab = {lab: {"lever": sum(1 for _, l in ge["lever"] if l == lab), "base": sum(1 for _, l in ge["base"] if l == lab)} for lab in LABS}
         wl, wb = worst(Ld, lambda d: d["iq"]), worst(Bd, lambda d: d["iq"])
         wc = worst({k: v for k, v in ctl.items()}, lambda d: d["iq"])
+        wcc = worst(Cc, lambda d: d["iq"])
+        CTL_CODES = ctl_codes(CTL, proc)
         dl, dc = [], []
         for k, d in Ld.items():
             for lab in LABS:
@@ -162,6 +166,7 @@ def lever(canddir: Path, outdir: Path, ctlnew: Path | None) -> dict:
                     dc.append(((d["iq"][lab] / ctl[k]["iq"][lab] - 1) * 100, k, lab, d["iq"][lab] - ctl[k]["iq"][lab]))
         dua = [x[3] for x in dl]
         duc = [x[3] for x in dc]
+        dc2 = [((Ld[k]["iq"][lab] / Cc[k]["iq"][lab] - 1) * 100, k, lab) for k in Ld if k in Cc for lab in LABS]
         s2L, s2B, s2C = ({k: s2(d["f"]) for k, d in D.items()} for D in (Ld, Bd, ctl))
         s3L, s3B, s3C = ({k: s3(d["f"]) for k, d in D.items()} for D in (Ld, Bd, ctl))
         e8530 = {name: [s["e"]["85_30"] for s in S.values()] for name, S in (("lever", s3L), ("w25r75", s3B))}
@@ -173,7 +178,8 @@ def lever(canddir: Path, outdir: Path, ctlnew: Path | None) -> dict:
             "code_occupancy": {f"0x{c:02X}": n for c, n in sorted(occ.items())}, "code_min": min(codes), "code_max": max(codes),
             "codes_at_0xFF": occ.get(255, 0), "code_headroom_min": min(head),
             "code_shift_vs_w25r75_hist": {str(s): n for s, n in sorted(sh_hist.items())}, "dice_code_moved": len(moved),
-            "cells_ge_limit": {"lever": len(ge["lever"]), "w25r75": len(ge["base"]), "control": len(ge["ctl"]) if ctl else None},
+            "cells_ge_limit": {"lever": len(ge["lever"]), "w25r75": len(ge["base"]), "control_same_code": len(ge["ctl"]) if ctl else None,
+                               "control_at_w25r75_code": len(ge["ctl_committed"]) if Cc else None},
             "cells_ge_limit_of": len(Ld) * len(LABS),
             "cells_ge_limit_hot_85C": {"lever": hot(ge["lever"], 85.0), "w25r75": hot(ge["base"], 85.0), "control": hot(ge["ctl"], 85.0)},
             "cells_ge_limit_hot_high_v": {"lever": hot(ge["lever"], 85.0, 3.6), "w25r75": hot(ge["base"], 85.0, 3.6), "control": hot(ge["ctl"], 85.0, 3.6)},
@@ -183,13 +189,17 @@ def lever(canddir: Path, outdir: Path, ctlnew: Path | None) -> dict:
                           "ctl_same_point": ctl[wl[1]]["iq"][wl[2]] if wl[1] in ctl else None},
                 "w25r75": {"iq": wb[0], "die": wb[1], "code": Bd[wb[1]]["code"], "lab": wb[2], "lever_same_point": Ld[wb[1]]["iq"][wb[2]],
                            "ctl_same_point": ctl[wb[1]]["iq"][wb[2]] if wb[1] in ctl else None},
-                "control": {"iq": wc[0], "die": wc[1], "lab": wc[2], "lever_same_point": Ld[wc[1]]["iq"][wc[2]]} if wc else None},
+                "control_same_code": {"iq": wc[0], "die": wc[1], "lab": wc[2], "lever_same_point": Ld[wc[1]]["iq"][wc[2]]} if wc else None,
+                "control_at_w25r75_code": {"iq": wcc[0], "die": wcc[1], "lab": wcc[2], "code": CTL_CODES.get(wcc[1], (None, None))[1],
+                                           "lever_same_point": Ld[wcc[1]]["iq"][wcc[2]], "w25r75_same_point": Bd[wcc[1]]["iq"][wcc[2]]} if wcc else None},
             "max_ua": {"lever": max(d["iq"][l] for d in Ld.values() for l in LABS), "w25r75": max(d["iq"][l] for d in Bd.values() for l in LABS),
-                       "control": max((d["iq"][l] for d in ctl.values() for l in LABS), default=None)},
+                       "control_same_code": max((d["iq"][l] for d in ctl.values() for l in LABS), default=None),
+                       "control_at_w25r75_code": max((d["iq"][l] for d in Cc.values() for l in LABS), default=None)},
             "delta_vs_w25r75_pct": {"min": min(x[0] for x in dl), "p50": q([x[0] for x in dl], 0.5), "max": max(x[0] for x in dl)},
             "delta_vs_w25r75_ua": {"min": min(dua), "p50": q(dua, 0.5), "max": max(dua)},
             "delta_vs_control_pct": {"n": len(dc), "min": min(x[0] for x in dc), "p50": q([x[0] for x in dc], 0.5), "max": max(x[0] for x in dc)} if dc else None,
             "delta_vs_control_ua": {"min": min(duc), "p50": q(duc, 0.5), "max": max(duc)} if duc else None,
+            "delta_vs_committed_control_other_code_pct": {"n": len(dc2), "min": min(x[0] for x in dc2), "p50": q([x[0] for x in dc2], 0.5), "max": max(x[0] for x in dc2)} if dc2 else None,
             "row4_span_pt": {"lever": [min(s["span"] for s in s2L.values()), q([s["span"] for s in s2L.values()], 0.5), max(s["span"] for s in s2L.values())],
                              "w25r75": [min(s["span"] for s in s2B.values()), q([s["span"] for s in s2B.values()], 0.5), max(s["span"] for s in s2B.values())],
                              "control": [min(s["span"] for s in s2C.values()), q([s["span"] for s in s2C.values()], 0.5), max(s["span"] for s in s2C.values())] if ctl else None},
@@ -214,18 +224,21 @@ def lever(canddir: Path, outdir: Path, ctlnew: Path | None) -> dict:
             + f"; range 0x{min(codes):02X}..0x{max(codes):02X}; headroom to a rail {min(head)} codes; dice at 0xFF: {occ.get(255, 0)}",
             f"- code shift vs `w2.5r75` (lever - baseline, per die): {len(moved)} of {len(Ld)} dice moved; histogram "
             + ", ".join(f"{s:+d}: {n}" for s, n in sorted(sh_hist.items())),
-            f"- Iq uA max (over 4 500 cells): lever {p['max_ua']['lever']:.1f}, `w2.5r75` {p['max_ua']['w25r75']:.1f}"
-            + (f", control {p['max_ua']['control']:.1f}" if ctl else ""),
-            f"- cells >= {T.LIMIT_UA:.0f} uA (of {p['cells_ge_limit_of']}): lever {len(ge['lever'])}, `w2.5r75` {len(ge['base'])}, control {len(ge['ctl'])}"
-            f"; at 85 C: {hot(ge['lever'], 85.0)} / {hot(ge['base'], 85.0)} / {hot(ge['ctl'], 85.0)}; at 85 C / 3.6 V: "
-            f"{hot(ge['lever'], 85.0, 3.6)} / {hot(ge['base'], 85.0, 3.6)} / {hot(ge['ctl'], 85.0, 3.6)} (lever / `w2.5r75` / control)",
+            f"- Iq uA max (over 4 500 cells): lever {p['max_ua']['lever']:.1f}, `w2.5r75` {p['max_ua']['w25r75']:.1f}, control at the `w2.5r75` code {p['max_ua']['control_at_w25r75_code']:.1f}"
+            + (f", control at the lever's code {p['max_ua']['control_same_code']:.1f}" if ctl else ""),
+            f"- cells >= {T.LIMIT_UA:.0f} uA (of {p['cells_ge_limit_of']}): lever {len(ge['lever'])}, `w2.5r75` {len(ge['base'])}, control at the `w2.5r75` code {len(ge['ctl_committed'])}"
+            + (f", control at the lever's code {len(ge['ctl'])}" if ctl else "")
+            + f"; at 85 C: lever {hot(ge['lever'], 85.0)}, `w2.5r75` {hot(ge['base'], 85.0)}, control {hot(ge['ctl_committed'], 85.0)}; at 85 C / 3.6 V: "
+            f"lever {hot(ge['lever'], 85.0, 3.6)}, `w2.5r75` {hot(ge['base'], 85.0, 3.6)}, control {hot(ge['ctl_committed'], 85.0, 3.6)}",
             "- cells >= 500 uA per grid point (lever / `w2.5r75`): " + "; ".join(
                 f"{lab} {per_lab[lab]['lever']}/{per_lab[lab]['base']}" for lab in LABS if per_lab[lab]["lever"] or per_lab[lab]["base"]) or "- no cell >= 500 uA on either DUT",
             f"- worst absolute: lever {wl[0]:.1f} uA (die {wl[1]}, code 0x{Ld[wl[1]]['code']:02X}, {T.TEMPV[wl[2]][1]:.1f} V, {T.TEMPV[wl[2]][0]:.0f} C; "
-            f"`w2.5r75` same point {Bd[wl[1]]['iq'][wl[2]]:.1f}" + (f", control same point {ctl[wl[1]]['iq'][wl[2]]:.1f}" if wl[1] in ctl else "") + "); "
+            f"`w2.5r75` same point {Bd[wl[1]]['iq'][wl[2]]:.1f}" + (f", control same point (its code) {ctl[wl[1]]['iq'][wl[2]]:.1f}" if wl[1] in ctl else "")
+            + (f", committed control same point {Cc[wl[1]]['iq'][wl[2]]:.1f}" if wl[1] in Cc else "") + "); "
             f"`w2.5r75` worst {wb[0]:.1f} uA (die {wb[1]}, code 0x{Bd[wb[1]]['code']:02X}, {T.TEMPV[wb[2]][1]:.1f} V, {T.TEMPV[wb[2]][0]:.0f} C; lever same point {Ld[wb[1]]['iq'][wb[2]]:.1f})",
             f"- matched-die delta vs `w2.5r75` (each at its own code): % {rng(x[0] for x in dl)}; uA {rng(dua, 1)}",
-            (f"- matched-die delta vs control at the SAME code ({len(dc)} points): % {rng(x[0] for x in dc)}; uA {rng(duc, 1)}" if dc else "- no matched control point"),
+            (f"- matched-die delta vs control at the SAME code ({len(dc)} points): % {rng(x[0] for x in dc)}; uA {rng(duc, 1)}" if dc else "- no code-matched control point (the committed control decks sit at the `w2.5r75` codes)"),
+            (f"- matched-die delta vs the committed control at the `w2.5r75` code (NOT code-matched; {len(dc2)} points): % {rng(x[0] for x in dc2)}" if dc2 else "- no committed control point"),
             f"- row 4 supply span at 27 C (pt; window 4.9): lever {rng(s['span'] for s in s2L.values())}, `w2.5r75` {rng(s['span'] for s in s2B.values())}"
             + (f", control {rng(s['span'] for s in s2C.values())}" if ctl else ""),
             f"- row 4 dice inside (-2.9, +2.0) % at all three 27 C points: lever {p['row4_within_window_dice']['lever']}, `w2.5r75` {p['row4_within_window_dice']['w25r75']}"
@@ -237,7 +250,7 @@ def lever(canddir: Path, outdir: Path, ctlnew: Path | None) -> dict:
             f"- S1 calibration residual |e| max: {max(residL):.3f} % (lever) / {max(abs(e_pct(d['fcal'])) for d in Bd.values()):.3f} % (`w2.5r75`)",
             "",
         ]
-        (outdir / "table_vs_w25r75.md").write_text("\n".join(L) + "\n")
+    (outdir / "table_vs_w25r75.md").write_text("\n".join(L) + "\n")
     summary_path = outdir / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2) + "\n")
     print(f"wrote {outdir}/table_vs_w25r75.md and summary.json")
@@ -247,14 +260,14 @@ def lever(canddir: Path, outdir: Path, ctlnew: Path | None) -> dict:
 def cross(outdir: Path, summaries: list[Path]) -> None:
     ss = [json.loads(p.read_text()) for p in summaries]
     L = ["# Lever cross-table (issue #594): every lever on the `w2.5r75` bank, DR-0032 population, per-die calibrated codes", "",
-         "| lever | proc | cells >= 500 uA (of 4 500) lever / `w2.5r75` / control | hot 85 C/3.6 V cells lever / `w2.5r75` | worst uA lever / `w2.5r75` / control | delta vs `w2.5r75` % (min..max) | code moved | row 4 span pt p50 (max) lever / `w2.5r75` | row 4 in-window dice lever / `w2.5r75` | row 5 in-window dice lever / `w2.5r75` |",
+         "| lever | proc | cells >= 500 uA (of 4 500) lever / `w2.5r75` / control at the `w2.5r75` code | hot 85 C/3.6 V cells lever / `w2.5r75` | worst uA lever / `w2.5r75` / control | delta vs `w2.5r75` % (min..max) | code moved | row 4 span pt p50 (max) lever / `w2.5r75` | row 4 in-window dice lever / `w2.5r75` | row 5 in-window dice lever / `w2.5r75` |",
          "|---|---|---|---|---|---|---|---|---|---|"]
     for s in ss:
         for proc in PROCS:
             p = s["procs"][proc]
             g, m, d, sp = p["cells_ge_limit"], p["max_ua"], p["delta_vs_w25r75_pct"], p["row4_span_pt"]
-            ctl_txt = f" / {g['control']}" if g["control"] is not None else ""
-            ctl_max = f" / {m['control']:.1f}" if m["control"] is not None else ""
+            ctl_txt = f" / {g['control_at_w25r75_code']}" if g["control_at_w25r75_code"] is not None else ""
+            ctl_max = f" / {m['control_at_w25r75_code']:.1f}" if m["control_at_w25r75_code"] is not None else ""
             L.append(f"| `{s['variant']}` | {proc} | {g['lever']} / {g['w25r75']}{ctl_txt} | {p['cells_ge_limit_hot_high_v']['lever']} / {p['cells_ge_limit_hot_high_v']['w25r75']} | "
                      f"{m['lever']:.1f} / {m['w25r75']:.1f}{ctl_max} | {d['min']:+.2f}..{d['max']:+.2f} | {p['dice_code_moved']} | "
                      f"{sp['lever'][1]:.2f} ({sp['lever'][2]:.2f}) / {sp['w25r75'][1]:.2f} ({sp['w25r75'][2]:.2f}) | "
