@@ -3,16 +3,21 @@
 Synthetic-free but evidence-free: parses the committed requests and ROWS.md,
 and asserts the map is complete. Runs no simulator and needs no PDK.
 """
+import importlib.util
 import json
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 ROWS = HERE / "ROWS.md"
 REQS = HERE / "requests"
 GEN = HERE / "gen_requests.py"
+ALT_DUT = HERE.parent / "recentre" / "p3" / "rcosc_top_p3.spice"
+IQ_LIMIT = {"max": 500.0}
 
 # Row table lines look like "| 4 | ... |".
 ROW_RE = re.compile(r"^\|\s*(\d+)\s*\|")
@@ -88,3 +93,56 @@ def test_regeneration_is_byte_identical(tmp_path):
     fresh = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
     committed = {p.name: p.read_bytes() for p in REQS.iterdir()}
     assert fresh == committed
+
+
+@pytest.fixture
+def gen():
+    spec = importlib.util.spec_from_file_location("item5_gen_requests", GEN)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _run_in_process(gen, monkeypatch, *argv):
+    monkeypatch.setattr(sys, "argv", [str(GEN), *argv])
+    gen.main()
+
+
+def _tree(out: Path) -> dict:
+    return {p.name: p.read_bytes() for p in out.iterdir()}
+
+
+def _iq_limits(out: Path) -> dict:
+    return {f.name: {m["name"]: m.get("limits") for m in json.loads(f.read_text())["measurements"]}["iq_run_ua"]
+            for f in sorted(out.glob("request_*.json"))}
+
+
+def _codes_vdds(codes) -> set:
+    return {f"request_c{c}_v{v}.json" for c in codes for v in ("30", "33", "36")}
+
+
+def test_in_process_override_does_not_leak_into_a_later_default_run(tmp_path, monkeypatch, gen):
+    """A `--dut` / `--cal-code` run followed by a default run in one process (issue #598): the second run copies
+    the default DUT and puts the row 8 limit on the 0xA4 requests, byte-identical to the committed set."""
+    custom, default = tmp_path / "custom", tmp_path / "default"
+    _run_in_process(gen, monkeypatch, "--out", str(custom), "--dut", str(ALT_DUT), "--cal-code", "0xA9")
+    _run_in_process(gen, monkeypatch, "--out", str(default))
+
+    assert (custom / "rcosc_top_p3.spice").read_bytes() == ALT_DUT.read_bytes()
+    assert set(_iq_limits(custom)) == _codes_vdds(("00", "80", "a9", "aa", "ff"))
+    assert {n for n, lim in _iq_limits(custom).items() if lim == IQ_LIMIT} == _codes_vdds(("a9",))
+
+    assert (default / "rcosc_top_p3.spice").read_bytes() == (REQS / "rcosc_top_p3.spice").read_bytes()
+    assert set(_iq_limits(default)) == _codes_vdds(("00", "80", "a4", "a5", "ff"))
+    assert {n for n, lim in _iq_limits(default).items() if lim == IQ_LIMIT} == _codes_vdds(("a4",))
+    assert _tree(default) == _tree(REQS)
+
+
+def test_in_process_override_matches_the_standalone_cli(tmp_path, monkeypatch, gen):
+    in_process, cli = tmp_path / "in_process", tmp_path / "cli"
+    _run_in_process(gen, monkeypatch, "--out", str(in_process), "--dut", str(ALT_DUT), "--cal-code", "0xA9")
+    subprocess.run(
+        [sys.executable, "-I", str(GEN), "--out", str(cli), "--dut", str(ALT_DUT), "--cal-code", "0xA9"],
+        check=True)
+    assert len(_tree(cli)) == 31
+    assert _tree(in_process) == _tree(cli)

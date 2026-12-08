@@ -27,16 +27,17 @@ GRADEID="${1:?usage: grade.sh <new-gradeid> <run dir> [<run dir> ...]}"; shift
 OUT="$HERE/results/$GRADEID"
 [[ -e "$OUT" ]] && { echo "ERROR: $OUT exists" >&2; exit 1; }
 PIN="klayout-tools[yield]==0.8.0"
-find_report() {  # case -> path of report_<case>.json in the first run dir that has it
-  for d in "$@"; do [[ -f "$d/report_${CASE}.json" ]] && { echo "$d/report_${CASE}.json"; return; }; done
+find_report() {  # <case> <run dir>... -> path of report_<case>.json in the first run dir that has it (status 1: absent)
+  local name="$1"; shift
+  for d in "$@"; do [[ -f "$d/report_${name}.json" ]] && { echo "$d/report_${name}.json"; return 0; }; done
+  return 1
 }
 mkdir -p "$OUT"; cp "$LIMITS" "$OUT/"; LIM="$OUT/$(basename "$LIMITS")"
 [[ -n "$ZREF" ]] && echo "$ZREF" > "$OUT/zero_ref.txt"
 : > "$OUT/sources.txt"
 for p in tt ff ss; do
   for kind in main inflated; do
-    CASE="${kind}_${p}"; f="$(find_report "$@")"
-    [[ -n "$f" ]] || { echo "missing report_${CASE}.json" >&2; exit 1; }
+    f="$(find_report "${kind}_${p}" "$@")" || { echo "missing report_${kind}_${p}.json" >&2; exit 1; }
     echo "$(sha256sum "$f" | cut -d' ' -f1)  ${f#"$HERE/../../"}" >> "$OUT/sources.txt"
     eval "R_${kind}_${p}=$f"
   done
@@ -53,7 +54,7 @@ for p in tt ff ss; do
     --measurement s3_margin_pct --format json > "$OUT/yield_${p}_row5.json" || true
   # issue #461: seeded-defect companions, each paired with the same nominal as its own grade
   for kind in ctrlr2 ctrlr4 ctrlr5; do
-    CASE="${kind}_${p}"; f="$(find_report "$@")"; [[ -n "$f" ]] || continue
+    f="$(find_report "${kind}_${p}" "$@")" || continue
     echo "$(sha256sum "$f" | cut -d' ' -f1)  ${f#"$HERE/../../"}" >> "$OUT/sources.txt"
     uvx --from "$PIN" klt yield-samples "${!m}" --negative-control "$f" \
       --description "seeded defect (${kind}), same seed 20261008 and draw identities, same probes and grading expressions (DR-0051)" \
@@ -68,8 +69,8 @@ for p in tt ff ss; do
   done
 done
 for c in zero_tt zero_ff zero_ss sens1_tt sens10_tt senszero_tt sens1fine_tt sens10fine_tt senszerofine_tt; do
-  CASE="$c"; f="$(find_report "$@")"
-  [[ -n "$f" ]] && echo "$(sha256sum "$f" | cut -d' ' -f1)  ${f#"$HERE/../../"}" >> "$OUT/sources.txt"
+  f="$(find_report "$c" "$@")" || continue
+  echo "$(sha256sum "$f" | cut -d' ' -f1)  ${f#"$HERE/../../"}" >> "$OUT/sources.txt"
 done
 python3 -I "$HERE/analyze.py" "$OUT" "$@" > "$OUT/summary.md"
 echo "wrote $OUT"
