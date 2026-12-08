@@ -28,10 +28,11 @@ Usage:
                                          (tt/ff/ss, n = N samples, default 500; N=10 is the fleet pilot).
                                          w2.5r75t<T> (issue #594) = the adopted bank plus the DR-0050 comparator-H tail W
                                          lever: the eight X$39..X$46 fingers at W x<T>/100 (variant.first_stage)
-  gen.py ctl   OUTDIR CANDRUNDIR [N] [COVERED]   control deck list from a finished candidate run dir (reads
-                                          art_<proc>/report.json or report_<proc>.json), first N dice (default all);
-                                          COVERED = a finished control run's codes.json: dice already measured there
-                                          (same sample, seed and code) are left out of the request (issue #594)
+  gen.py ctl   OUTDIR CANDRUNDIR [N|all] [COVERED]   control deck list from a finished candidate run dir (reads
+                                          art_<proc>/report.json or report_<proc>.json), first N dice (default all;
+                                          `all` spells it out when COVERED follows); COVERED = a finished control run's
+                                          codes.json: dice already measured there (same sample, seed and code) are
+                                          left out of the request (issue #594)
 """
 import importlib.util
 import json
@@ -303,7 +304,8 @@ if __name__ == "__main__":
     if len(sys.argv) >= 4 and sys.argv[1] == "cand":
         cand(sys.argv[2], Path(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 500)
     elif len(sys.argv) >= 4 and sys.argv[1] == "ctl":
+        n = None if len(sys.argv) <= 4 or sys.argv[4] in ("all", "-") else int(sys.argv[4])
         cov = Path(sys.argv[5]) if len(sys.argv) > 5 else None
-        ctl(Path(sys.argv[2]), Path(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else None, cov)
+        ctl(Path(sys.argv[2]), Path(sys.argv[3]), n, cov)
     else:
         sys.exit(__doc__)

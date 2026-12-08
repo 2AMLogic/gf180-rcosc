@@ -39,7 +39,7 @@ for V in "$@"; do
   echo "=== $V: submitting tt/ff/ss $(date -u +%FT%TZ)"
   pids=()
   for p in tt ff ss; do submit "$D" "$p" pass1 & pids+=($!); done
-  for pid in "${pids[@]}"; do wait "$pid" || FAIL=1; done
+  for pid in "${pids[@]}"; do wait "$pid" || true; done   # a pass-1 exit 4 (shards lost to capacity) is resumed below
   # one --resume pass for any process whose report is not `pass` (capacity-refused / interrupted shards)
   pids=()
   for p in tt ff ss; do
@@ -48,7 +48,9 @@ for V in "$@"; do
       submit "$D" "$p" resume1 --resume & pids+=($!)
     fi
   done
-  for pid in "${pids[@]}"; do wait "$pid" || FAIL=1; done
+  for pid in "${pids[@]}"; do wait "$pid" || true; done
+  # the leg's verdict is the FINAL report, never the first pass's exit code
+  for p in tt ff ss; do passed "$D" "$p" || { echo "FAIL: $V $p report is not pass after resume1" >&2; FAIL=1; }; done
   echo "=== $V: done $(date -u +%FT%TZ) (exit codes: $(tr '\n' ' ' < "$D/exit-codes.txt"))"
 done
 echo "FAIL=$FAIL"
