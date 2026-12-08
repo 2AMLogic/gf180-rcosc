@@ -24,10 +24,14 @@ parallel device card sequences between the two extractions (same card count and 
 comparator-H mirror-load L text), and the same engine build (checked in tables.py from the reports).
 
 Usage:
-  gen.py cand  VARIANT OUTDIR [N]        VARIANT = w3r65 | w2.5r75 ; Monte Carlo campaign benches+requests
-                                         (tt/ff/ss, n = N samples, default 500; N=10 is the fleet pilot)
-  gen.py ctl   OUTDIR CANDRUNDIR [N]     control deck list from a finished candidate run dir (reads
-                                         art_<proc>/report.json or report_<proc>.json), first N dice (default all)
+  gen.py cand  VARIANT OUTDIR [N]        VARIANT = w3r65 | w2.5r75 | w2.5r75t<T> ; Monte Carlo campaign benches+requests
+                                         (tt/ff/ss, n = N samples, default 500; N=10 is the fleet pilot).
+                                         w2.5r75t<T> (issue #594) = the adopted bank plus the DR-0050 comparator-H tail W
+                                         lever: the eight X$39..X$46 fingers at W x<T>/100 (variant.first_stage)
+  gen.py ctl   OUTDIR CANDRUNDIR [N] [COVERED]   control deck list from a finished candidate run dir (reads
+                                          art_<proc>/report.json or report_<proc>.json), first N dice (default all);
+                                          COVERED = a finished control run's codes.json: dice already measured there
+                                          (same sample, seed and code) are left out of the request (issue #594)
 """
 import importlib.util
 import json
@@ -79,13 +83,15 @@ def dut_body(src: Path, variant: str | None) -> str:
     end = next(i for i, l in enumerate(raw) if l.upper().startswith(".ENDS"))
     body = "\n".join(raw[start:end + 1])
     if variant:
-        m = re.fullmatch(r"w(\d+(?:\.\d+)?)r(\d+)", variant)
+        m = re.fullmatch(r"w(\d+(?:\.\d+)?)r(\d+)(?:t(\d+))?", variant)
         if not m:
             raise SystemExit(f"unknown variant {variant!r}")
         v = _spec("v317", REPO / "sim" / "row45-rerun" / "variant.py")
         body = v.double_bank_switches(body, float(m.group(1)))
         assert body.count("r_length=12.03860U") == 1
         body = body.replace("r_length=12.03860U", f"r_length={12.0386 * int(m.group(2)) / 100:.5f}U")
+        if m.group(3):  # issue #594: the DR-0050 comparator-H tail W lever (X$39..X$46) on top of the bank variant
+            body = v.first_stage(body, tail_k=int(m.group(3)) / 100)
     out, manifest = inject(body)
     return out, manifest
 
@@ -235,19 +241,29 @@ def _read_report(rundir: Path, proc: str) -> dict:
     raise SystemExit(f"no report for {proc} under {rundir} (looked at art_{proc}/report.json, report_{proc}.json)")
 
 
-def ctl(out: Path, canddir: Path, n: int | None) -> None:
-    """control deck list: one deck per (proc, die) with the candidate's seed and calibrated code baked in."""
+def ctl(out: Path, canddir: Path, n: int | None, covered: Path | None = None) -> None:
+    """control deck list: one deck per (proc, die) with the candidate's seed and calibrated code baked in.
+
+    `covered` (issue #594): a finished control run's codes.json.  A control deck is fully determined by
+    (proc, sample, seed, code), so a die whose (sample, seed, code) is already measured there is written
+    (request-side file, byte-identical to the covered run's) but left OUT of the request; its unit is
+    read from the covered run at analysis time.  Every other deck is submitted."""
     out.mkdir(parents=True, exist_ok=True)
     body, manifest = dut_body(CONTROL_L1, None)
     (out / "mismatch-manifest.json").write_text(json.dumps(
         {"source": "sim/cmph-fix/rcosc_top_p3_cmphfix.spice", "variant": None,
          "injector": "sim/mc-groundwork/mismatch_inject.py", "terms": manifest}, indent=2) + "\n")
     (out / "dut_control.spice").write_text(body)
-    codes = {}
+    have = set()
+    if covered is not None:
+        for p_, entries in json.loads(covered.read_text()).items():
+            have |= {(p_, e["sample_index"], e["seed"], e["code"]) for e in entries}
+    codes, reused = {}, {}
     for proc in PROCS:
         rep = _read_report(canddir, proc)
         decks = []
         codes[proc] = []
+        reused[proc] = []
         dd = out  # decks sit NEXT TO dut_control.spice: a deck-list .include resolves against the deck's own directory
         for c in rep["corners"]:
             k = c["monte_carlo"]["sample_index"]
@@ -266,6 +282,9 @@ def ctl(out: Path, canddir: Path, n: int | None) -> None:
                     + INTEG.rstrip() + "\n"
                     + "\n".join(control_fixed(code)) + "\n.end\n")
             (dd / f"{proc}_die{k:03d}.spice").write_text(deck)
+            if (proc, k, seed, code) in have:
+                reused[proc].append(k)
+                continue
             decks.append({"id": f"{proc}_die{k:03d}", "deck": f"{proc}_die{k:03d}.spice",
                           "inputs": ["dut_control.spice"], "timeout_s": 300})
         batch = {"capacity_wait_s": 600}
@@ -275,14 +294,16 @@ def ctl(out: Path, canddir: Path, n: int | None) -> None:
             "models": models,
             "decks": decks,
             "batch": batch}, indent=2) + "\n")
-        print(f"{proc}: {len(decks)} control decks")
+        print(f"{proc}: {len(decks)} control decks to run, {len(reused[proc])} reused from {covered}")
     (out / "codes.json").write_text(json.dumps(codes, indent=2) + "\n")
+    (out / "reused-from.json").write_text(json.dumps({"covered_run": str(covered) if covered else None, "dice": reused}, indent=2) + "\n")
 
 
 if __name__ == "__main__":
     if len(sys.argv) >= 4 and sys.argv[1] == "cand":
         cand(sys.argv[2], Path(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 500)
     elif len(sys.argv) >= 4 and sys.argv[1] == "ctl":
-        ctl(Path(sys.argv[2]), Path(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else None)
+        cov = Path(sys.argv[5]) if len(sys.argv) > 5 else None
+        ctl(Path(sys.argv[2]), Path(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else None, cov)
     else:
         sys.exit(__doc__)
