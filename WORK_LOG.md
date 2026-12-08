@@ -9,6 +9,21 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #606**: chore(loom): resync installed Loom to v0.20.108
+- **PR #605**: fix(sim): make Monte Carlo grader report lookup status explicit
+- **PR #604**: refactor(sim): build the running-Iq requests directly instead of rewriting calibration requests
+- **PR #603**: fix: accept the Guide's first-line snapshot stamp in plan-region guard
+- **PR #602**: refactor(sim): pass the item 5 DUT and calibration code explicitly instead of rewriting module globals
+- **PR #600**: chore(loom): resync installed Loom to v0.20.103
+- **PR #593**: chore(loom): resync installed Loom to v0.20.101
+- **PR #449**: sim: matched-die calibrated-code Iq for w3r65/w2.5r75 - 0 of 1500 dice at 0xFF; graded at calibrated codes, w2.5r75 adopted, ff failure open in #594 (DR-0052)
+- **Issue #599** (closed): Build running-Iq requests directly without rewriting calibration requests
+- **Issue #598** (closed): Pass item 5 campaign inputs explicitly
+- **Issue #597** (closed): Plan-region guard rejects the Guide's generated-at stamp and blocks docs PRs
+- **Issue #595** (closed): Make Monte Carlo grading report lookup explicit
+
 ### 2026-12-05
 
 - **PR #590**: chore(loom): resync installed Loom to v0.20.92
@@ -600,17 +615,3 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **Issue #108** (closed): Define the digital-to-analog phase-control contract with an ordering-checked sequencer model
 - **Issue #105** (closed): CI: run behavioral SPI and refresh Verilog regressions with a pinned simulator
 
-### 2026-10-08
-
-- **PR #76**: feat(design): pin FABulous 2.2.0 and commit LOGIC4 tile description (G1)
-- **PR #80**: feat(sim): startup-time testbench for the 10 us row (partial evidence) (#78)
-- **Issue #78** (closed): Add a startup-time testbench for the ratified 10 us row (currently not evaluated)
-- **PR #75**: Item 7: klt pex inputs + single-corner probe (grid blocked by fleet runner version) (#70)
-- **PR #74**: docs(spec): DR-0019 classify spec rows statistical vs deterministic, MC evidence plan
-- **PR #73**: chore(signoff): move grader pin to klayout-tools 0.7.0 release
-- **PR #67**: signoff: bind T1 items 1, 2, 9, 10 to audited artifacts; move grader pin to klayout-tools 3a75c3ae
-- **Issue #72** (closed): Evaluate moving the signoff grader pin from a klayout-tools git commit to the 0.7.0 release
-- **Issue #71** (closed): Item 6: decision record classifying spec rows as statistical vs deterministic, with the Monte Carlo evidence plan
-- **Issue #64** (closed): T1 items 1, 9, 10 (and item 2's binding): cite artifact-anchored evidence now that klt signoff can bind it (klayout-tools#2843)
-- **PR #57**: feat: cite T1 item 11 (analog) via psub substrate tie; pin klt v0.6.0 (#54)
-- **Issue #54** (closed): T1 item 11 (analog): declare the array's substrate tie, re-run klt erc and LVS, and cite the power-delivery row
