@@ -38,8 +38,8 @@ Run dirs and commands: `sim/row4-calibrated-iq/` (README, "Lever campaign"); tab
 | all | dice at `0xFF` | 0 | 0 | 0 |
 | ff | calibrated-code range (occupancy) | `0x49`-`0x50` | `0x4A`-`0x51` | `0x4B`-`0x52` |
 
-Calibration residual |e| max stays <= 0.61 % in every process (lever vs baseline within 0.004 pt). The lever moves each die's calibrated
-code up by 1-3 steps (ff: x0.80 +1 on 58, +2 on 428, +3 on 14 dice) and the headroom to the code rail stays >= 40 codes.
+Calibration residual |e| max stays <= 0.61 % in every process (lever vs baseline within 0.012 pt). The lever moves most dice's calibrated
+code up by 1-3 steps (1314 of 1500 die-process pairs at x0.85, 1478 of 1500 at x0.80; ff: x0.80 +1 on 58, +2 on 428, +3 on 14 dice) and the headroom to the code rail stays >= 40 codes.
 
 Reading:
 
