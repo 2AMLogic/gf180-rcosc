@@ -16,6 +16,7 @@ Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon 
 - **Issue #64** (closed): T1 items 1, 9, 10 (and item 2's binding): cite artifact-anchored evidence now that klt signoff can bind it (klayout-tools#2843)
 - **PR #57**: feat: cite T1 item 11 (analog) via psub substrate tie; pin klt v0.6.0 (#54)
 - **Issue #54** (closed): T1 item 11 (analog): declare the array's substrate tie, re-run klt erc and LVS, and cite the power-delivery row
+
 ### 2026-10-07
 
 - **PR #50**: Prepare supply and reliability decision record for the sense-path contract (#49)

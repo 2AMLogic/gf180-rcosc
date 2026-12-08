@@ -18,6 +18,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #602**: refactor(sim): pass the item 5 DUT and calibration code explicitly instead of rewriting module globals
 - **PR #600**: chore(loom): resync installed Loom to v0.20.103
 - **PR #593**: chore(loom): resync installed Loom to v0.20.101
+- **PR #449**: sim: matched-die calibrated-code Iq for w3r65/w2.5r75 - 0 of 1500 dice at 0xFF; graded at calibrated codes, w2.5r75 adopted, ff failure open in #594 (DR-0052)
 - **Issue #599** (closed): Build running-Iq requests directly without rewriting calibration requests
 - **Issue #598** (closed): Pass item 5 campaign inputs explicitly
 - **Issue #597** (closed): Plan-region guard rejects the Guide's generated-at stamp and blocks docs PRs
