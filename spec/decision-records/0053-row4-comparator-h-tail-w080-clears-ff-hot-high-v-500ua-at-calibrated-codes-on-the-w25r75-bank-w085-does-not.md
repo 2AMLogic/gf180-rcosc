@@ -20,7 +20,7 @@ Same method, population and fleet invocation as 0052 (DR-0032 draws, 500/process
 27 C / 3.3 V, grid 3.0/3.3/3.6 V x -40/27/85 C, `klt sim --backend batch --wait-for-capacity 600`). The lever is netlist text on top of the
 `w2.5r75` bank on the same extraction: the eight comparator-H tail fingers X$39..X$46 at W x0.85 (`w2.5r75t85`) and x0.80 (`w2.5r75t80`).
 Baseline = the committed `w2.5r75` campaign and L=1 um control; the control is re-run only for dice whose calibrated code moved. Dice at `0xFF`: 0 of 1 500 for both levers.
-Run dirs and commands: `sim/row4-calibrated-iq/` (README, "Lever campaign"); tables `results/20261208T061752Z-analysis-w2.5r75t{85,80}/table_vs_w25r75.md`.
+Run dirs and commands: `sim/row4-calibrated-iq/` (README, "Lever campaign"); tables `results/20261208T061752Z-analysis-w2.5r75t85/table_vs_w25r75.md` and `results/20261208T061752Z-analysis-w2.5r75t80/table_vs_w25r75.md`.
 
 | process | quantity | `w2.5r75` | tail x0.85 | tail x0.80 |
 |---|---|---|---|---|

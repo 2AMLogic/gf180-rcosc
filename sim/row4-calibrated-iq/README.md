@@ -74,8 +74,8 @@ Run dirs (append-only, under `results/`):
   each, `run-lever.sh`; t80 needed one `--resume` per process). `20261208T061752Z-cand-w2.5r75t70` was submitted
   but never completed (its `tt` report is empty after the session was cut off); only its generated requests/benches
   are kept, no table is drawn from it; the benches differ from the committed `w2.5r75` benches in exactly the eight tail lines.
-- `20261208T061752Z-ctl-<variant>` - the control decks for the lever dice whose code moved (others reused).
-- `20261208T061752Z-analysis-<variant>` - `lever_tables.py` output (`table_vs_w25r75.md`, `summary.json`).
+- `20261208T061752Z-ctl-w2.5r75t85`, `20261208T061752Z-ctl-w2.5r75t80` - the control decks for the lever dice whose code moved (others reused).
+- `20261208T061752Z-analysis-w2.5r75t85`, `20261208T061752Z-analysis-w2.5r75t80` - `lever_tables.py` output (`table_vs_w25r75.md`, `summary.json`).
 
 Frequency rows in the lever tables use the DR-0032 grader basis (`sim/mc/gen_campaign.py`: e vs 48 MHz), not the
 nominal-die span of DR-0047 / PR #601. Outcome: `spec/decision-records/0053-*.md`.
