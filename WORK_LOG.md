@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-08
 
+- **PR #610**: sim+spec(row4-iq): tail W x0.80 clears ff hot/high-V 500 uA at calibrated codes on w2.5r75; x0.85 leaves 3 cells (DR-0053)
+- **Issue #594** (closed): ff hot/high-V Iq exceeds 500 uA at baseline (374 of 4500 control cells): design finding
 - **PR #608**: chore(loom): resync installed Loom to v0.20.112
 
 ### 2026-12-07
