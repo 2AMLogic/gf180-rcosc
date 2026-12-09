@@ -45,3 +45,37 @@ Run dirs (append-only, under `results/`):
 - `*-analysis-*` - `tables.py` output (`table_vs_control.md`, `summary.json`).
 
 Outcome: `spec/decision-records/0052-*.md`.
+
+## Lever campaign (issue #594): the DR-0050 comparator-H tail W lever on the adopted bank
+
+Same population, method and fleet invocation, with the lever applied as netlist text **on top of** the adopted
+`w2.5r75` bank (variant `w2.5r75t<T>` = the bank change above plus the eight comparator-H tail fingers X$39..X$46
+at W x<T>/100, `sim/row45-rerun/variant.py` `first_stage`, the DR-0050 lever) on the same extraction. The
+baseline is the committed `w2.5r75` campaign (`20261119T220503Z-cand-w25r75`) and the committed L=1 um control
+(`20261119T220503Z-ctl-w25r75`); no baseline unit is re-run. A control deck is fully determined by (proc, sample,
+seed, code), so a lever die whose (seed, code) the committed control already measured is matched by that unit, and
+only the dice whose calibrated code moved get a new control deck (`gen.py ctl ... <committed codes.json>`).
+
+```
+sim/row4-calibrated-iq/run-lever.sh RUNID VARIANT [VARIANT ...]   # submits gen.py cand dirs results/<RUNID>-cand-<VARIANT>
+                                                                   # (tt/ff/ss together, one --resume pass; batch fleet only)
+python3 -I sim/row4-calibrated-iq/gen.py ctl OUTDIR CANDRUNDIR [COVERED_CODES_JSON]
+                                                                   # control decks for the dice not in COVERED
+klt sim request_decks_<proc>.json --backend batch --max-units-per-job 15 --max-concurrent-jobs 10 \
+  --capacity-retries 2 --wait-for-capacity 600 -o art_decks_<proc>   # per process, as run.sh
+sim/row4-calibrated-iq/strip-ctl-units.sh OUTDIR                   # before committing the control dir
+python3 -I sim/row4-calibrated-iq/lever_tables.py lever CANDDIR OUTDIR [CTLDIR_NEW]   # vs w2.5r75 + control
+python3 -I sim/row4-calibrated-iq/lever_tables.py cross OUTDIR SUMMARY_JSON [...]     # one table across levers
+```
+
+Run dirs (append-only, under `results/`):
+
+- `20261208T061752Z-cand-w2.5r75t85`, `20261208T061752Z-cand-w2.5r75t80` - the n=500 lever campaigns (3 requests
+  each, `run-lever.sh`; t80 needed one `--resume` per process). `20261208T061752Z-cand-w2.5r75t70` was submitted
+  but never completed (its `tt` report is empty after the session was cut off); only its generated requests/benches
+  are kept, no table is drawn from it; the benches differ from the committed `w2.5r75` benches in exactly the eight tail lines.
+- `20261208T061752Z-ctl-w2.5r75t85`, `20261208T061752Z-ctl-w2.5r75t80` - the control decks for the lever dice whose code moved (others reused).
+- `20261208T061752Z-analysis-w2.5r75t85`, `20261208T061752Z-analysis-w2.5r75t80` - `lever_tables.py` output (`table_vs_w25r75.md`, `summary.json`).
+
+Frequency rows in the lever tables use the DR-0032 grader basis (`sim/mc/gen_campaign.py`: e vs 48 MHz), not the
+nominal-die span of DR-0047 / PR #601. Outcome: `spec/decision-records/0053-*.md`.

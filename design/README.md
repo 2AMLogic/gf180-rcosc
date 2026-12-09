@@ -413,7 +413,7 @@ endpoints-preserving width fixes them).
 
 **Re-sized `w2.5r75` bank (issue #337; operator ruling 2026-12-06,
 [DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md),
-landed by [DR-0053](../spec/decision-records/0053-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md)).**
+landed by [DR-0054](../spec/decision-records/0054-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md)).**
 The row 4 `ss` supply span is carried by the bank switches' on-resistance
 ([DR-0037](../spec/decision-records/0037-row4-ss-span-is-the-bank-switches-not-parasitic-c-dr0034-recalibration-confound.md)),
 and the ruling adopts one re-centred switch-sizing change: all sixteen pass

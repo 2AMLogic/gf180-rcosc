@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Nominal-die row 2 / 4 / 5 / 8 requests on the DUT extracted from the REBUILT layout (issue #337; the adopted `w2.5r75` bank, DR-0053).
+"""Nominal-die row 2 / 4 / 5 / 8 requests on the DUT extracted from the REBUILT layout (issue #337; the adopted `w2.5r75` bank, DR-0054).
 
 Same benches as sim/row4-w3r65/gen.py, on `results/20261207T112213Z-extract-w25r75/rcosc_top_p3_cmphfix.spice` (extraction of the rebuilt
 layout/cells/rcosc_top.gds + the DR-0023 P3 transform) instead of netlist text on the old extraction. The new extraction renumbers its nets, so

@@ -1,0 +1,54 @@
+klt sim: batch job klt-sim-94ab3f3711e9: done
+klt sim: batch job klt-sim-6c1c1e138a45: done
+klt sim: batch job klt-sim-ededcbdbaa06: done
+klt sim: batch job klt-sim-b8c447cf7966: done
+klt sim: batch job klt-sim-19be3ee38aad: done
+klt sim: batch job klt-sim-06143653ae3a: done
+klt sim: batch job klt-sim-91362b8bb76b: done
+klt sim: batch job klt-sim-e9575e384a3e: done
+klt sim: batch job klt-sim-2b61afb9f331: done
+klt sim: batch job klt-sim-c5e2df05fdd2: done
+klt sim: batch job klt-sim-67cbaad8ae63: done
+klt sim: batch job klt-sim-42eecd03af3e: done
+klt sim: batch job klt-sim-60592c6b0a6e: done
+klt sim: batch job klt-sim-d1c192ee981e: done
+klt sim: batch job klt-sim-a2d7ac1b3644: done
+klt sim: batch job klt-sim-659d8598a1b9: done
+klt sim: batch job klt-sim-79f3cfd92ffd: done
+klt sim: batch job klt-sim-1659a6abbcaa: done
+klt sim: batch job klt-sim-1612b3968c69: done
+klt sim: batch job klt-sim-30b8aea30886: done
+klt sim: batch job klt-sim-d8ea2f198e77: done
+klt sim: batch job klt-sim-9428c5e93e0e: done
+klt sim: batch job klt-sim-76c12110cbca: done
+klt sim: batch job klt-sim-b188d41cbd6c: done
+klt sim: batch job klt-sim-5ab3829d2869: done
+klt sim: batch job klt-sim-8f0410d42326: done
+klt sim: batch job klt-sim-e90466d93e35: done
+klt sim: batch job klt-sim-6452230d9447: done
+klt sim: batch job klt-sim-848c44278d61: done
+klt sim: batch job klt-sim-8f7738a5903b: done
+klt sim: batch job klt-sim-68c66ad2728e: done
+klt sim: batch job klt-sim-e0eeaf081cf4: done
+klt sim: --resume harvested 471 already-completed unit(s) from 32 shard(s) of /home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-594/sim/row4-calibrated-iq/results/20261208T061752Z-cand-w2.5r75t85/art_ss/batch-shards.json
+klt sim: notice: splitting 29 units into 2 batch jobs of at most 15 units each (request.batch.job_ceiling_check / max_units_per_job)
+klt: batch job klt-sim-5d2eedcddfc7 submitting to s3://<bucket>/jobs/klt-sim-5d2eedcddfc7
+klt: batch job klt-sim-c7288ba48c9d submitting to s3://<bucket>/jobs/klt-sim-c7288ba48c9d
+klt sim: batch job klt-sim-c7288ba48c9d: submitted
+klt sim: shards 0/2 launched, 1 launching, 1 pending, 0 collected; launch rate unknown, ETA unknown
+klt sim: batch job klt-sim-5d2eedcddfc7: submitted
+klt sim: waiting for capacity: 2 of 2 shards pending, 1 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: waiting for capacity: 2 of 2 shards pending, 2 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: batch job klt-sim-5d2eedcddfc7 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-5d2eedcddfc7`
+klt sim: shards 2/2 launched, 0 launching, 0 pending, 0 collected; launch rate 104.6/min, ETA 0m
+klt sim: batch job klt-sim-c7288ba48c9d launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-c7288ba48c9d`
+klt sim: batch job klt-sim-5d2eedcddfc7 state=no status.json yet elapsed=1s
+klt sim: batch job klt-sim-c7288ba48c9d state=no status.json yet elapsed=1s
+klt sim: batch job klt-sim-5d2eedcddfc7: running
+klt sim: batch job klt-sim-5d2eedcddfc7 state=running elapsed=32s
+klt sim: batch job klt-sim-c7288ba48c9d: running
+klt sim: batch job klt-sim-c7288ba48c9d state=running elapsed=32s
+klt sim: batch job klt-sim-5d2eedcddfc7: done
+klt sim: batch job klt-sim-c7288ba48c9d: done
+klt: warning: 2 installs provide PDK variant 'gf180mcuC'; read ~/.ciel (search root: ~/.ciel), skipped ~/.volare (search root: ~/.volare). Resolution is first-match-wins, so a pinned open_pdks build may not be the one this client read -- set $PDK_ROOT to choose which install this client resolves (the only client-side pin backend 'batch' accepts); the runner reads its own install, selected by models.pdk.
+klt sim: warning: request.batch.max_units_per_job 15 leaves jobs of 15 units, over the 3-unit serial upper bound for the fleet's 3600s whole-job ceiling (bound = options.timeout_s x units, not a runtime estimate; lower options.timeout_s to tighten it); a job still running at the ceiling is killed and every unit is reported batch_job_timeout (shown once per run)

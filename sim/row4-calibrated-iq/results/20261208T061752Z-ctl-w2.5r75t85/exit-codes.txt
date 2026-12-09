@@ -1,0 +1,10 @@
+pass1 ff=1
+resume1 ff=1
+attempt1 ff: refused before submission by klt's whole-job ceiling check (batch_job_ceiling_exceeded: 15 decks x 300 s = 4500 s > 3600 s; the committed DR-0052 control ran 15 decks/job before that check existed) - kept as *attempt1* files
+pass2 ff=4
+resume2 ff=0
+pass2/resume2 ff: resubmitted sharded (--max-units-per-job 11 --max-concurrent-jobs 10; the current klt refuses 15 decks x 300 s against the fleet's 3600 s whole-job ceiling) -> pass 500/500 after one --resume of the capacity-refused shards (stderr_ff.resume2.txt); the driver's own exit was 1 because its first version keyed the verdict on the pass-1 exit code (fixed in run-ctl.sh: the verdict is the final report)
+pass1 tt=4
+pass1 ss=4
+resume1 tt=0
+resume1 ss=0
