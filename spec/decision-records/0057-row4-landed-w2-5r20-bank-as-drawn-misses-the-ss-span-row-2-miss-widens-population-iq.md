@@ -39,14 +39,14 @@ Dense 256-code curves on the P3 model at [0049](0049-row2-dense-256-code-trim-an
 |---|---|---|---|
 | f[0x00] / f[0xFF], MHz | 27.734 / 116.959 | 20.823 / 92.208 | 37.479 / 143.918 |
 | arithmetic-mean step, %/code (x nominal 0.3137) | 0.5865 (1.87) [0.3889 (1.24)] | 0.6104 (1.95) [0.4029 (1.28)] | 0.5472 (1.74) [0.3799 (1.21)] |
-| worst positive step | +5.34 % at 0xFE [+1.06] | +5.58 % at 0xFE [+1.09] | +4.91 % at 0xFE [+1.27] |
+| worst positive step | +5.34% at `0xFE → 0xFF` [+1.06% at `0xF9 → 0xFA`] | +5.58% at `0xFE → 0xFF` [+1.09% at `0xF5 → 0xF6`] | +4.91% at `0xFE → 0xFF` [+1.27% at `0x9F → 0xA0`] |
 | non-positive transitions | 9 [5] | 12 [8] | 8 [5] |
 | steps outside nominal +/- half-LSB | 172 [119] | 192 [133] | 153 [95] |
 | carries 0x7F / 0xBF / 0xDF / 0xEF -> next, % | -19.74 / -14.30 / -9.82 / -6.26 [-9.40 / -5.60 / -3.64 / -2.64] | -20.23 / -15.68 / -11.87 / -8.45 | -19.58 / -13.44 / -8.58 / -4.97 |
 
 1. **Step size.** The arithmetic-mean step rises from 1.2 to 1.7-1.95 x nominal and 153 to 192 of 255 steps lie outside half-LSB (95 to 133 on the committed layout). The ratified step is missed by more.
 2. **Monotonicity.** The four carries roughly double in depth on every corner and each curve adds 3 to 4 further non-positive transitions.
-3. The high-code step `0xFE → 0xFF` is +5.34% against +1.06% in the DR-0049 reference at `tt`, 27 °C and 3.3 V. At `ss`, −40 °C and 3.0 V, the same `0xBF → 0xC0` carry drops 15.68% on the `w2.5r20` P3 curve and 7.13% on the DR-0049 `ext` reference. On the P3 curve at that corner, the two-code drop from `0xBE` to `0xC0` is 14.60%. The [DR-0055 calibration scan](0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md) gives a 13.13% drop over those two codes at `ss`, 27 °C and 3.3 V. The cold-corner steps around calibration code `0xBC` measure +0.66% into the code and +1.29% out.
+3. At `tt`, 27 °C and 3.3 V, the `0xFE → 0xFF` step rises by 5.34% on the `w2.5r20` P3 curve and 0.76% on the DR-0049 `ext` reference. At `ss`, −40 °C and 3.0 V, the same `0xBF → 0xC0` carry drops 15.68% on the `w2.5r20` P3 curve and 7.13% on the DR-0049 `ext` reference. On the P3 curve at that corner, the two-code drop from `0xBE` to `0xC0` is 14.60%. The [DR-0055 calibration scan](0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md) gives a 13.13% drop over those two codes at `ss`, 27 °C and 3.3 V. The cold-corner steps around calibration code `0xBC` measure +0.66% into the code and +1.29% out.
 4. **Range ends per curve:** `tt` covers 28.8-67.2 MHz at both ends, `ss` now reaches 67.2 MHz, `ff` still does not reach 28.8 MHz at 0x00, as [0055](0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md) reported from its scans.
 
 The as-drawn model reads worse on the same corners (arithmetic mean 0.629-0.692 %/code, carries -21.29 / -15.74 / -11.11 / -7.23 % at `tt`); its calibration-corner curves are in the same analysis.
