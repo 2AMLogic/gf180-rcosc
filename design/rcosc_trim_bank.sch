@@ -68,11 +68,11 @@ v {xschem version=3.4.7 file_version=1.2
 * campaign DUT by the 2026-12-10 disposition on #317): the sixteen pass
 * devices stay at the 2.5x widths above; only RFIX shortens, from 75 %% to
 * 20 %% of its issue-#16 length (12.8985 -> 3.4396 um = 17.198 x 0.20).
-* R0..R7 untouched. On its own rebuilt layout the ss supply span reads
-* 4.43 pt against the 4.9 pt window (DR-0055); the cost (trim range,
-* block-boundary dips, 0xFF Iq, RFIX mismatch) is recorded in the landing
-* record. The ladder x0.70 transform is a simulation step: 3.4396 x 0.70
-* = 2.40772 um.
+* The schematic keeps R0..R7. The raw extraction gives RFIX = 3.440 um.
+* The P3 simulation scales all nine extracted ladder lengths by 0.70,
+* giving RFIX = 2.408 um. Its ss supply span is 4.43 pt against the
+* 4.9 pt screen. DR-0056 records the signed endpoint margins and the
+* trim range, block-boundary dips, 0xFF Iq and RFIX mismatch costs.
 }
 G {}
 K {}
