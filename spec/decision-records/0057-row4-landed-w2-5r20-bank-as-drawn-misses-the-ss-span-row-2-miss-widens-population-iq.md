@@ -1,4 +1,4 @@
-# 0057: Row 4: the landed `w2.5r20` bank misses the `ss` span as drawn (5.09 pt against 4.9); the 4.43 pt pass belongs to the P3 model; row 2's step and carry miss widens; P3-model population Iq is met at `tt` and `ss`, 488 `ff` dice exceed
+# 0057: The as-drawn `w2.5r20` bank misses the row 4 `ss` span (5.09 pt against 4.9). Row 2 step and carry misses widen. P3-model population Iq reaches 500 µA in 488 `ff` dice
 
 - **Status**: proposed - carries out the [0055](0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md) "Decision requested" follow-ups on the landed bank: the `ss` span at the as-drawn lengths, the row 2 re-analysis and the population Iq run. Changes no ratified row or window, adds no
   per-corner trim, [0004](0004-no-active-tc-compensation-runtime-discipline.md) untouched; [0023](0023-recentre-timing-ladder-for-extracted-parasitics.md), 0055 and [0056](0056-row4-w2-5r20-landing-and-p3-model-supply-span.md) keep their own ratification gate.
@@ -15,6 +15,8 @@ Evidence: [`sim/row4-w25r20/`](../../sim/row4-w25r20/README.md), append-only, ev
 
 The as-drawn model is the committed raw extraction with the PDK timing MiM and none of the DR-0023 ladder scaling; it differs from the P3 model in exactly the nine ladder cards. Each die at its own code nearest 48.000 MHz at 27 C / 3.3 V, held over 3.0 / 3.3 / 3.6 V x -40 / 27 / 85 C ([stage run](../../sim/row4-w25r20/results/20261210T204548Z-asdrawn-stage/table.md)).
 
+The stage run's DUT is stored under the generator's filename `rcosc_top_p3_probed.spice` and is byte-identical to `rcosc_top_asdrawn.spice` from the as-drawn model run.
+
 | | P3 model (0056) | as drawn | limit |
 |---|---|---|---|
 | calibrated code `tt` / `ff` / `ss` | 0xA3 / 0x4D / 0xBC | 0xBF / 0xA5 / 0xDD | |
@@ -23,7 +25,7 @@ The as-drawn model is the committed raw extraction with the PDK timing MiM and n
 | `ss` at 27 C, 3.0 V / 3.6 V against 48 MHz (%) | -2.79 / +1.63 | -2.89 / **+2.20** | -2.9 / +2.0 |
 | row 5: `ff` 85 C / 3.0 V, `ff` -40 C / 3.0 V (pt) | +1.71 / -4.47 | +1.40 / -4.46 | +8.8 / -10.8 |
 
-**On the committed extraction at the drawn lengths row 4 is not met:** `ss` span 5.09 pt, 0.19 pt over the window, with the 3.6 V end 0.20 pt outside +2.0 %. Row 5 holds (grid extrema -4.77 / +2.55 % against 48 MHz). `tt` and `ff` stay inside (3.15 / 2.07 pt).
+The committed extraction misses row 4 at the drawn lengths. The `ss` span is 5.09 pt, 0.19 pt over the window, with the 3.6 V end 0.20 pt outside +2.0 %. The `tt` and `ff` spans stay inside (3.15 / 2.07 pt). The nominal-die stage grid (one die per process) is within the row 5 window, with as-drawn extrema of −4.77% and +2.55% against 48 MHz. Row 5 yield is tracked in [#317](https://github.com/2AMLogic/gf180-rcosc/issues/317).
 
 **Which figure stands.** Both, for two different DUTs. The P3 figure (4.43 pt) is the bank with the [0023](0023-recentre-timing-ladder-for-extracted-parasitics.md) ladder; the as-drawn figure (5.09 pt) is the bank the committed GDS draws. Every row 4 / 5 / 8 record since 0023 and 0049's extracted curves read a P3 model, because 0023 is `proposed` and the schematic keeps the pre-P3 ladder basis until it is ratified ([0054](0054-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md), alternatives). So the 0055 / 0056 pass is conditional: it reaches silicon only if 0023's x0.70 ladder is ratified and drawn. At the drawn lengths the `ss` calibration sits at 0xDD, and the span follows the code position, as [0055](0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md) found: `w2.5r75` reads 5.37 pt there.
 
@@ -42,10 +44,12 @@ Dense 256-code curves on the P3 model at [0049](0049-row2-dense-256-code-trim-an
 
 1. **Step size.** The arithmetic-mean step rises from 1.2 to 1.7-1.95 x nominal and 153 to 192 of 255 steps lie outside half-LSB (95 to 133 on the committed layout). The ratified step is missed by more.
 2. **Monotonicity.** The four carries roughly double in depth on every corner and each curve adds 3 to 4 further non-positive transitions.
-3. **[0055](0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md)'s flags, measured:** the high-code steps are larger (+5.3 % at 0xFE -> 0xFF against +1.06 %), and the `ss` dip is deeper (0xBE 47.287 -> 0xC0 40.384 MHz at -40 C / 3.0 V, -14.60 % over two codes, against -10.5 % on `w2.5r75`). The carry lies three codes above the `ss` calibration code 0xBC, where the step is 0.66 % and 1.29 % (2.1 and 4.1 x nominal).
+3. The high-code step `0xFE → 0xFF` is +5.34% against +1.06% in the DR-0049 reference at `tt`, 27 °C and 3.3 V. At `ss`, −40 °C and 3.0 V, the same `0xBF → 0xC0` carry drops 15.68% on the `w2.5r20` P3 curve and 7.13% on the DR-0049 `ext` reference. On the P3 curve at that corner, the two-code drop from `0xBE` to `0xC0` is 14.60%. The [DR-0055 calibration scan](0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md) gives a 13.13% drop over those two codes at `ss`, 27 °C and 3.3 V. The cold-corner steps around calibration code `0xBC` measure +0.66% into the code and +1.29% out.
 4. **Range ends per curve:** `tt` covers 28.8-67.2 MHz at both ends, `ss` now reaches 67.2 MHz, `ff` still does not reach 28.8 MHz at 0x00, as [0055](0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md) reported from its scans.
 
 The as-drawn model reads worse on the same corners (arithmetic mean 0.629-0.692 %/code, carries -21.29 / -15.74 / -11.11 / -7.23 % at `tt`); its calibration-corner curves are in the same analysis.
+
+The dense runs used `tran 200p`. [DR-0051](0051-item-6-seeded-defect-negative-controls-and-the-fine-timing-sensitivity-pilot.md) found that reducing the step to 50 ps changed adjacent-code sensitivity. This bank has no timestep-convergence check, so the fine-step readings around `0xBC`, half-LSB counts and small non-positive transitions are provisional. The axis parity comparison uses 200 ps for both scans.
 
 ## 3. Population running Iq (P3 model)
 
@@ -61,7 +65,7 @@ The [0052](0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff
 | delta vs the matched `w2.5r75` die, min / p50 / max (%) | -1.08 / +4.32 / +5.61 | +2.25 / +2.97 / +3.78 | -1.44 / -0.06 / +1.81 |
 | cells >= 500 uA (`w2.5r75`) | 0 of 4500 (0) | **488 of 4500**, in 488 dice (384) | 0 of 4500 (0) |
 
-Row 8 (< 500 uA running, absolute figure at calibrated codes) is met over the whole population at `tt` and `ss`. At `ff` 488 dice exceed in one cell each, all 3.6 V / 85 C, worst 550.4 uA: 104 more dice than `w2.5r75` and 12.9 uA higher at the worst cell. That is the [#594](https://github.com/2AMLogic/gf180-rcosc/issues/594) hot / high-V finding, larger.
+On the P3 model, zero of 4,500 sampled die/grid measurements reached the 500 µA row 8 limit in each of `tt` and `ss`. The run lacked a seeded negative control, so a population pass at those processes remains provisional under [DR-0051](0051-item-6-seeded-defect-negative-controls-and-the-fine-timing-sensitivity-pilot.md). At `ff` 488 of 500 dice reached the limit at 3.6 V and 85 °C, with a maximum of 550.375 µA. The `w2.5r75` baseline reached the limit in 384 dice and peaked at 537.5 µA. [#594](https://github.com/2AMLogic/gf180-rcosc/issues/594) tracks the hot, high-supply condition.
 
 ## Alternatives considered
 
@@ -80,4 +84,5 @@ Row 8 (< 500 uA running, absolute figure at calibrated codes) is met over the wh
 ## Verification
 
 - `python3 -I -m pytest -p no:cacheprovider sim/row4-w25r20/`: the as-drawn model replays the committed P3 recipe and keeps the extracted lengths; the dense request differs from `sim/trim-dense/prepare.py`'s only in the code axis; every report gap stops a curve or a die from being read; the driver never falls back to a local solver.
-- `dense_tables.py` refuses the trim axis unless it matches the per-code benches within 0.001 % (observed 0 % on 21 points); `population_tables.py` refuses a leg without 500 distinct dice, fleet provenance, an identified engine, passing measurements, the slot's own process and expected bench hash (landed bench regenerated, baseline benches pinned) and seed parity with the baseline; `dense_tables.py` also requires passing `fosc` measurements and the recorded bench and DUT hashes in `environment.netlist_closure`.
+- `dense_tables.py --require-parity` requires all 21 DR-0055 per-code points to match the nominal P3 curve within 0.001% (observed maximum delta 0%). Partial runs without the nominal P3 curve report parity as unverified. Curve validation requires passing `fosc` measurements and the recorded bench and DUT hashes in `environment.netlist_closure`.
+- `population_tables.py` requires 500 distinct dice, fleet provenance, an identified engine, passing measurements, and the expected process and bench hash for each input. Matched-die deltas require all three per-die seeds to be valid and equal on the candidate and baseline.

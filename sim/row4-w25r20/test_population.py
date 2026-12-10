@@ -257,3 +257,39 @@ def test_population_requires_passing_reports_from_the_mismatch_campaign(tmp_path
     assert processes["ff"]["seed_parity_with_baseline"] is None
     assert "cells_ge_limit" not in processes["ff"]
     assert processes["tt"]["problems"] == processes["ss"]["problems"] == []
+
+
+@pytest.mark.parametrize("banks, field, value", [
+    (("cand", "base"), "seed", None),
+    (("cand", "base"), "process_seed", None),
+    (("cand", "base"), "mismatch_seed", None),
+    (("base",), "seed", "1000"),
+    (("cand",), "seed", 1000.0),
+    (("cand", "base"), "process_seed", True),
+    (("cand", "base"), "mismatch_seed", -1),
+    (("cand", "base"), "mismatch_seed", T.SEED_MODULUS),
+])
+def test_population_requires_valid_per_die_seeds_on_both_sides(tmp_path, banks, field, value):
+    cand = _run(tmp_path, "cand")
+    base = _run(tmp_path, "base", flat=True)
+    reports = {"cand": cand / "ff" / "report.json", "base": base / "report_ff.json"}
+    for bank in banks:
+        path = reports[bank]
+        report = json.loads(path.read_text())
+        mc = report["corners"][0]["monte_carlo"]
+        if value is None:
+            del mc[field]
+        else:
+            mc[field] = value
+        path.write_text(json.dumps(report))
+
+    out = tmp_path / "out"
+    processes = tbl(cand, out, base)["procs"]
+    ff = processes["ff"]
+    assert ff["seed_parity_with_baseline"] is None and "delta_pct" not in ff
+    for bank in banks:
+        prefix = "baseline " if bank == "base" else ""
+        assert any(problem.startswith(f"{prefix}die 0: monte_carlo.{field}") for problem in ff["problems"])
+    fast_table = (out / "table_vs_w25r75.md").read_text().split("## ff\n", 1)[1].split("## ss\n", 1)[0]
+    assert "delta vs the matched" not in fast_table
+    assert processes["tt"]["seed_parity_with_baseline"] == processes["ss"]["seed_parity_with_baseline"] == N

@@ -225,7 +225,7 @@ def test_dense_analysis_refuses_incomplete_or_unusable_reference(tmp_path, monke
         path.write_text(json.dumps(report))
 
     out = tmp_path / "analysis"
-    assert T.main([str(run), str(out)]) == 1
+    assert T.main([str(run), str(out), "--require-parity"]) == 1
     data = json.loads((out / "results.json").read_text())
     assert data["all_curves_valid"] is False
     assert data["parity"]["within_tolerance"] is False
@@ -233,6 +233,27 @@ def test_dense_analysis_refuses_incomplete_or_unusable_reference(tmp_path, monke
     assert any("0x00" in err for err in data["parity"]["problems"])
     assert any("0x00" in err for err in data["run_errors"])
     assert "0x00" in (out / "summary.md").read_text()
+
+
+def test_asdrawn_only_run_reports_unverified_axis_parity(tmp_path, capsys):
+    committed = HERE / "results" / "20261210T202949Z-row2-dense"
+    tag = "asd_tt_27C_3p3V"
+    run = tmp_path / "asdrawn"
+    (run / tag).mkdir(parents=True)
+    prov = json.loads((committed / "provenance.json").read_text())
+    prov["curves"] = [curve for curve in prov["curves"] if curve["tag"] == tag]
+    (run / "provenance.json").write_text(json.dumps(prov))
+    shutil.copyfile(committed / tag / "report.json", run / tag / "report.json")
+
+    out = tmp_path / "analysis"
+    assert T.main([str(run), str(out)]) == 0
+    data = json.loads((out / "results.json").read_text())
+    assert data["all_curves_valid"] is True and data["run_errors"] == []
+    assert data["parity"]["within_tolerance"] is False and data["parity"]["n_points"] == 0
+    assert "nominal P3 curve" in data["parity"]["skipped"]
+    assert "Parity unverified" in (out / "summary.md").read_text()
+    assert "Trim-axis parity: unverified" in capsys.readouterr().out
+    assert T.main([str(run), str(tmp_path / "verified"), "--require-parity"]) == 1
 
 
 def test_analyse_and_write_on_a_synthetic_run(tmp_path):

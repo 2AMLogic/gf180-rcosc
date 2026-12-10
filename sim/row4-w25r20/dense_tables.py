@@ -13,7 +13,9 @@ corner `pass` and exactly one passing `fosc`.
                                    layout on the three shared corners; `parity` (the `tcode` axis against the per-code
                                    benches it replaces, on the committed `p3` points at tt / 27 C / 3.3 V); the as-drawn
                                    calibration table (code nearest 48 MHz per die at 27 C / 3.3 V)
+  --require-parity                 require a successful comparison of all 21 reference points
 """
+import argparse
 import csv
 import json
 import math
@@ -39,6 +41,7 @@ PARITY_SCANS = (
     ("20261210T024746Z-calib-w2.5r20-fine", (0xA1, 0xA2, 0xA3, 0xA5)),
 )
 PARITY_SOURCES = tuple(REPO / "sim" / "row4-layout-gap" / "results" / name for name, _ in PARITY_SCANS)
+PARITY_POINT_COUNT = sum(len(codes) for _, codes in PARITY_SCANS)
 #: The two benches are the same circuit, sources and `.meas` cards, so the axis is accepted only when they agree to
 #: 10 ppm of frequency: 0.3 % of the half-LSB (0.156863 %), far under the engine A/B DR-0049 accepted (0.1328 %).
 PARITY_TOL_PCT = 1.0e-3
@@ -185,7 +188,8 @@ def parity(curve: dict) -> dict:
     max_delta = None if worst is None else abs(worst["delta_pct"])
     result = {"reference": [str(d.relative_to(REPO) if d.is_relative_to(REPO) else d) for d in PARITY_SOURCES],
               "tolerance_pct": PARITY_TOL_PCT, "n_points": len(pairs), "max_abs_delta_pct": max_delta,
-              "within_tolerance": not problems and max_delta is not None and max_delta <= PARITY_TOL_PCT, "pairs": pairs}
+              "within_tolerance": not problems and len(pairs) == PARITY_POINT_COUNT and max_delta is not None
+              and max_delta <= PARITY_TOL_PCT, "pairs": pairs}
     if problems:
         result["problems"] = problems
     return result
@@ -213,14 +217,19 @@ def analyse(run: Path) -> dict:
             c["vs_dr0049"] = compare(c, base[c["corner"]])
         if c["variant"] == "asd" and c["temperature_c"] == 27.0 and c["vdd_v"] == 3.3 and c["process"] in PROCS:
             calib[c["process"]] = calibration(c)
-    ok = [c for c in curves if c["status"] == "OK" and c["variant"] == "p3" and c["process"] == "tt"
-          and c["temperature_c"] == 27.0 and c["vdd_v"] == 3.3]
-    par = parity(ok[0]) if ok else None
-    if par is not None:
+    nominal = [c for c in curves if c["variant"] == "p3" and c["process"] == "tt"
+               and c["temperature_c"] == 27.0 and c["vdd_v"] == 3.3]
+    if len(nominal) == 1 and nominal[0]["status"] == "OK":
+        par = parity(nominal[0])
         errors.extend(par.get("problems", []))
         if par["max_abs_delta_pct"] is not None and par["max_abs_delta_pct"] > PARITY_TOL_PCT:
             errors.append(f"tcode axis and the per-code benches disagree by more than {PARITY_TOL_PCT} % "
                           f"(max {par['max_abs_delta_pct']} %)")
+    else:
+        par = {"n_points": 0, "within_tolerance": False,
+               "skipped": "requires one valid nominal P3 curve at tt / 27 C / 3.3 V"}
+        if len(nominal) > 1:
+            errors.append("multiple nominal P3 curves at tt / 27 C / 3.3 V")
     valid = bool(curves) and all(c["status"] == "OK" for c in curves) and not errors
     return {"banner": evidence_common.banner(False) if valid else A.NOPROV_BANNER, "synthetic": False,
             "all_curves_valid": valid, "run_errors": errors, "engine_versions_in_reports": engines,
@@ -250,10 +259,12 @@ def write(out: Path, res: dict) -> None:
     for e in res["run_errors"]:
         L.append(f"- RUN ERROR: {e}")
     p = res["parity"]
-    if p:
+    L += ["## `tcode` axis against the per-code benches (DR-0055, tt / 27 C / 3.3 V)", ""]
+    if "skipped" in p:
+        L += [f"Parity unverified. Comparison skipped because it {p['skipped']}.", ""]
+    else:
         parity_status = "INCOMPLETE" if p.get("problems") else ("within" if p["within_tolerance"] else "OUTSIDE")
-        L += ["## `tcode` axis against the per-code benches (DR-0055, tt / 27 C / 3.3 V)", "",
-              f"{p['n_points']} committed points re-read from the dense curve; max |delta| "
+        L += [f"{p['n_points']} committed points re-read from the dense curve; max |delta| "
               f"{'n/a' if p['max_abs_delta_pct'] is None else format(p['max_abs_delta_pct'], '.3g')} % against a "
               f"{p['tolerance_pct']} % tolerance: {parity_status}.", ""]
     for c in res["curves"]:
@@ -302,12 +313,19 @@ def write(out: Path, res: dict) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        sys.exit(__doc__)
-    res = analyse(Path(argv[0]).resolve())
-    write(Path(argv[1]).resolve(), res)
-    print(f"{res['banner']}: {len(res['curves'])} curve(s), all valid: {res['all_curves_valid']}")
-    return 0 if res["all_curves_valid"] else 1
+    parser = argparse.ArgumentParser(description="Analyse dense trim reports and write tables to a new directory.")
+    parser.add_argument("rundir", type=Path)
+    parser.add_argument("outdir", type=Path)
+    parser.add_argument("--require-parity", action="store_true",
+                        help=f"require axis parity on all {PARITY_POINT_COUNT} DR-0055 reference points")
+    args = parser.parse_args(argv)
+    res = analyse(args.rundir.resolve())
+    write(args.outdir.resolve(), res)
+    p = res["parity"]
+    parity_status = f"verified on {p['n_points']} points" if p["within_tolerance"] else "unverified"
+    print(f"{res['banner']}: {len(res['curves'])} curve(s), all valid: {res['all_curves_valid']}. "
+          f"Trim-axis parity: {parity_status}.")
+    return 0 if res["all_curves_valid"] and (p["within_tolerance"] or not args.require_parity) else 1
 
 
 if __name__ == "__main__":

@@ -35,6 +35,8 @@ BASE_BENCH_SHA = {"tt": "f90d93ad8ca852a276dfcee40c52ceb86eae04e36e6c9128d4f5af9
                   "ff": "d108a95633e1e41a45a31850319d163239f3dbb168d5f65294c04f73e94fb180",
                   "ss": "dedb9b1284a01c12b13fca7343c55dacdc2dc980d02917e4de12cfb50e268566"}
 SEED_KEYS = ("seed", "process_seed", "mismatch_seed")
+# klt's default hash-based Monte Carlo seed derivation reduces modulo this value.
+SEED_MODULUS = 2_147_483_647
 
 
 def landed_bench_sha() -> dict[str, str]:
@@ -79,32 +81,42 @@ def read_process(rundir: Path, proc: str, bench_sha: str | None = None) -> tuple
     if problems:
         return [], problems
     corners = d.get("corners") or []
-    ids = sorted(c.get("monte_carlo", {}).get("sample_index") for c in corners)
-    if ids != list(range(N_DICE)):
-        problems.append(f"{len(corners)} dice with sample indices {ids[:3]}..{ids[-3:]}: expected 0..{N_DICE - 1}")
-    out = []
+    ids, out = [], []
     for c in corners:
-        mc = c.get("monte_carlo") or {}
+        mc = c.get("monte_carlo")
+        k = mc.get("sample_index") if isinstance(mc, dict) else None
+        if type(k) is not int or not 0 <= k < N_DICE:
+            problems.append(f"invalid die sample index {k!r}, expected an integer in 0..{N_DICE - 1}")
+            continue
+        ids.append(k)
         try:
             if c.get("status") != "pass":
                 raise ValueError(f"klt corner status {c.get('status')!r}")
             if c.get("process") != proc:
                 raise ValueError(f"corner process {c.get('process')!r} is not {proc!r}")
+            seeds = {key: mc.get(key) for key in SEED_KEYS}
+            for key, seed in seeds.items():
+                if type(seed) is not int or not 0 <= seed < SEED_MODULUS:
+                    raise ValueError(f"monte_carlo.{key} is {seed!r}, expected an integer in 0..{SEED_MODULUS - 1}")
             bad = [x.get("name") for x in c["measurements"] if x.get("status") != "pass"]
             if bad:
                 raise ValueError(f"measurement(s) not passing: {', '.join(map(str, bad))}")
             m = {x["name"]: x["value"] for x in c["measurements"]}
-            out.append({"k": mc["sample_index"], "seeds": {key: mc.get(key) for key in SEED_KEYS},
+            out.append({"k": k, "seeds": seeds,
                         "code": int(m["code_clamped"]), "fcal": m["f_cal_hz"],
                         "f": {lab: m[f"f_{lab}_hz"] for lab in LABS}, "iq": {lab: m[f"iq_{lab}_a"] * 1e6 for lab in LABS}})
         except (KeyError, TypeError, ValueError) as e:
-            problems.append(f"die {mc.get('sample_index')}: {e}")
+            problems.append(f"die {k}: {e}")
+    ids.sort()
+    if ids != list(range(N_DICE)):
+        problems.append(f"{len(corners)} dice with sample indices {ids[:3]}..{ids[-3:]}: expected 0..{N_DICE - 1}")
     return out, problems
 
 
 def seed_parity(cand: list[dict], base: list[dict]) -> int:
-    b = {d["k"]: d for d in base if "k" in d}
-    return sum(1 for d in cand if "k" in d and d["k"] in b and all(d["seeds"][key] == b[d["k"]]["seeds"][key] for key in SEED_KEYS))
+    """Count matched seed triplets after both process reports pass read_process."""
+    base_seeds = {d["k"]: d["seeds"] for d in base}
+    return sum(d["seeds"] == base_seeds.get(d["k"]) for d in cand)
 
 
 def tables(canddir: Path, outdir: Path, base: Path = BASE, cand_sha: dict | None = None, base_sha: dict | None = None) -> dict:
