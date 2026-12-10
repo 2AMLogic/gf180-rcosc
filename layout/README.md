@@ -406,6 +406,11 @@ included for completeness — one worked as documented, needing no new issue):
   grid tie) reproduces it on the rebuilt trim bank (one `contact.width.1`
   finding on the `rfix` block), so it gets the same nudge
   (`_RFIX_LENGTH_NUDGE_UM`, `12.8986 um`, <0.001 %).
+  Issue #614 (the `w2.5r20` bank, DR-0055) shortens `RFIX` to `3.4396 um`; the
+  nudge constant follows it (`3.4397 um`, 0.1 nm, <0.003 %). The rebuilt trim
+  bank and top cell are DRC clean, LVS match (7 tolerated resistor deltas,
+  `rcosc_top` also flattened) and supply-ERC clean (62 disclosed floating-gate
+  findings, unchanged); the other three cells' GDS are byte-identical.
 - **(no issue filed, workaround only)** `klt lvs`'s `reference.form:
   "subckt-call"` normalizer (`klayout_tools.netlist_normalize`) only
   converts MOS device calls (anything carrying an `l`/`w` parameter) —

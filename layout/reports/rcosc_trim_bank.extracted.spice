@@ -14,88 +14,88 @@
 * pin vdd
 * pin vss
 .SUBCKT rcosc_trim_bank m p t0 t1 t2 t3 t4 t5 t6 t7 vdd vss
-* device instance $1 r0 *1 29.117,1 nfet
-M$1 \$8 t0 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
-* device instance $2 r0 *1 45.914,1 nfet
-M$2 \$10 t1 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
-* device instance $3 r0 *1 64.207,1 nfet
-M$3 \$12 t2 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
-* device instance $4 r0 *1 85.493,1 nfet
-M$4 \$14 t3 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
-* device instance $5 r0 *1 112.765,1 nfet
-M$5 \$16 t4 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
-* device instance $6 r0 *1 152.009,1 nfet
-M$6 \$18 t5 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
-* device instance $7 r0 *1 215.197,1 nfet
-M$7 \$20 t6 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
-* device instance $8 r0 *1 326.272,1 nfet
-M$8 \$22 t7 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
-* device instance $9 r0 *1 321.042,3.75 nfet
-M$9 \$19 t7 m vsubs nfet L=0.28U W=7.5U AS=3.15P AD=3.15P PS=15.84U PD=15.84U
-* device instance $10 r0 *1 209.967,5 nfet
-M$10 \$17 t6 \$19 vsubs nfet L=0.28U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
-* device instance $11 r0 *1 146.779,6.25 nfet
-M$11 \$15 t5 \$17 vsubs nfet L=0.28U W=12.5U AS=5.25P AD=5.25P PS=25.84U
+* device instance $1 r0 *1 19.658,1 nfet
+M$1 \$5 t0 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $2 r0 *1 36.455,1 nfet
+M$2 \$7 t1 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $3 r0 *1 54.748,1 nfet
+M$3 \$9 t2 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $4 r0 *1 76.034,1 nfet
+M$4 \$11 t3 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $5 r0 *1 103.306,1 nfet
+M$5 \$13 t4 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $6 r0 *1 142.55,1 nfet
+M$6 \$15 t5 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $7 r0 *1 205.738,1 nfet
+M$7 \$17 t6 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $8 r0 *1 316.813,1 nfet
+M$8 \$19 t7 vss vsubs nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $9 r0 *1 311.583,3.75 nfet
+M$9 \$16 t7 m vsubs nfet L=0.28U W=7.5U AS=3.15P AD=3.15P PS=15.84U PD=15.84U
+* device instance $10 r0 *1 200.508,5 nfet
+M$10 \$14 t6 \$16 vsubs nfet L=0.28U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $11 r0 *1 137.32,6.25 nfet
+M$11 \$12 t5 \$14 vsubs nfet L=0.28U W=12.5U AS=5.25P AD=5.25P PS=25.84U
 + PD=25.84U
-* device instance $12 r0 *1 107.535,7.5 nfet
-M$12 \$13 t4 \$15 vsubs nfet L=0.28U W=15U AS=6.3P AD=6.3P PS=30.84U PD=30.84U
-* device instance $13 r0 *1 80.263,10 nfet
-M$13 \$11 t3 \$13 vsubs nfet L=0.28U W=20U AS=8.4P AD=8.4P PS=40.84U PD=40.84U
-* device instance $14 r0 *1 58.977,15 nfet
-M$14 \$9 t2 \$11 vsubs nfet L=0.28U W=30U AS=12.6P AD=12.6P PS=60.84U PD=60.84U
-* device instance $15 r0 *1 40.684,20 nfet
-M$15 \$6 t1 \$9 vsubs nfet L=0.28U W=40U AS=16.8P AD=16.8P PS=80.84U PD=80.84U
-* device instance $16 r0 *1 23.887,30 nfet
-M$16 \$5 t0 \$6 vsubs nfet L=0.28U W=60U AS=25.2P AD=25.2P PS=120.84U PD=120.84U
-* device instance $17 r0 *1 375.122,2 pfet
-M$17 \$8 t0 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
-* device instance $18 r0 *1 380.762,2 pfet
-M$18 \$10 t1 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
-* device instance $19 r0 *1 386.402,2 pfet
-M$19 \$12 t2 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
-* device instance $20 r0 *1 392.042,2 pfet
-M$20 \$14 t3 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
-* device instance $21 r0 *1 397.682,2 pfet
-M$21 \$16 t4 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
-* device instance $22 r0 *1 403.322,2 pfet
-M$22 \$18 t5 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
-* device instance $23 r0 *1 408.962,2 pfet
-M$23 \$20 t6 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
-* device instance $24 r0 *1 414.602,2 pfet
-M$24 \$22 t7 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
-* device instance $25 r0 *1 369.592,3.75 pfet
-M$25 m \$22 \$19 vdd pfet L=0.28U W=7.5U AS=3.15P AD=3.15P PS=15.84U PD=15.84U
-* device instance $26 r0 *1 364.172,5 pfet
-M$26 \$19 \$20 \$17 vdd pfet L=0.28U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
-* device instance $27 r0 *1 358.752,6.25 pfet
-M$27 \$17 \$18 \$15 vdd pfet L=0.28U W=12.5U AS=5.25P AD=5.25P PS=25.84U
+* device instance $12 r0 *1 98.076,7.5 nfet
+M$12 \$10 t4 \$12 vsubs nfet L=0.28U W=15U AS=6.3P AD=6.3P PS=30.84U PD=30.84U
+* device instance $13 r0 *1 70.804,10 nfet
+M$13 \$8 t3 \$10 vsubs nfet L=0.28U W=20U AS=8.4P AD=8.4P PS=40.84U PD=40.84U
+* device instance $14 r0 *1 49.518,15 nfet
+M$14 \$6 t2 \$8 vsubs nfet L=0.28U W=30U AS=12.6P AD=12.6P PS=60.84U PD=60.84U
+* device instance $15 r0 *1 31.225,20 nfet
+M$15 \$3 t1 \$6 vsubs nfet L=0.28U W=40U AS=16.8P AD=16.8P PS=80.84U PD=80.84U
+* device instance $16 r0 *1 14.428,30 nfet
+M$16 \$2 t0 \$3 vsubs nfet L=0.28U W=60U AS=25.2P AD=25.2P PS=120.84U PD=120.84U
+* device instance $17 r0 *1 365.663,2 pfet
+M$17 \$5 t0 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
+* device instance $18 r0 *1 371.303,2 pfet
+M$18 \$7 t1 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
+* device instance $19 r0 *1 376.943,2 pfet
+M$19 \$9 t2 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
+* device instance $20 r0 *1 382.583,2 pfet
+M$20 \$11 t3 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
+* device instance $21 r0 *1 388.223,2 pfet
+M$21 \$13 t4 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
+* device instance $22 r0 *1 393.863,2 pfet
+M$22 \$15 t5 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
+* device instance $23 r0 *1 399.503,2 pfet
+M$23 \$17 t6 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
+* device instance $24 r0 *1 405.143,2 pfet
+M$24 \$19 t7 vdd vdd pfet L=0.5U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
+* device instance $25 r0 *1 360.133,3.75 pfet
+M$25 m \$19 \$16 vdd pfet L=0.28U W=7.5U AS=3.15P AD=3.15P PS=15.84U PD=15.84U
+* device instance $26 r0 *1 354.713,5 pfet
+M$26 \$16 \$17 \$14 vdd pfet L=0.28U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $27 r0 *1 349.293,6.25 pfet
+M$27 \$14 \$15 \$12 vdd pfet L=0.28U W=12.5U AS=5.25P AD=5.25P PS=25.84U
 + PD=25.84U
-* device instance $28 r0 *1 353.332,7.5 pfet
-M$28 \$15 \$16 \$13 vdd pfet L=0.28U W=15U AS=6.3P AD=6.3P PS=30.84U PD=30.84U
-* device instance $29 r0 *1 347.912,10 pfet
-M$29 \$13 \$14 \$11 vdd pfet L=0.28U W=20U AS=8.4P AD=8.4P PS=40.84U PD=40.84U
-* device instance $30 r0 *1 342.492,15 pfet
-M$30 \$11 \$12 \$9 vdd pfet L=0.28U W=30U AS=12.6P AD=12.6P PS=60.84U PD=60.84U
-* device instance $31 r0 *1 337.072,20 pfet
-M$31 \$9 \$10 \$6 vdd pfet L=0.28U W=40U AS=16.8P AD=16.8P PS=80.84U PD=80.84U
-* device instance $32 r0 *1 331.652,30 pfet
-M$32 \$6 \$8 \$5 vdd pfet L=0.28U W=60U AS=25.2P AD=25.2P PS=120.84U PD=120.84U
-* device instance $33 r0 *1 6.869,1 ppolyf_u_1k
-R$33 p \$5 vsubs 6449.5 ppolyf_u_1k
-* device instance $34 r0 *1 18.533,1 ppolyf_u_1k
-R$34 \$5 \$6 vsubs 374 ppolyf_u_1k
-* device instance $35 r0 *1 34.955,1 ppolyf_u_1k
-R$35 \$6 \$9 vsubs 748.5 ppolyf_u_1k
-* device instance $36 r0 *1 52.5,1 ppolyf_u_1k
-R$36 \$9 \$11 vsubs 1496.5 ppolyf_u_1k
-* device instance $37 r0 *1 72.29,1 ppolyf_u_1k
-R$37 \$11 \$13 vsubs 2993 ppolyf_u_1k
-* device instance $38 r0 *1 96.569,1 ppolyf_u_1k
-R$38 \$13 \$15 vsubs 5986 ppolyf_u_1k
-* device instance $39 r0 *1 129.827,1 ppolyf_u_1k
-R$39 \$15 \$17 vsubs 11972 ppolyf_u_1k
-* device instance $40 r0 *1 181.043,1 ppolyf_u_1k
-R$40 \$17 \$19 vsubs 23944 ppolyf_u_1k
-* device instance $41 r0 *1 268.174,1 ppolyf_u_1k
-R$41 \$19 m vsubs 47887.5 ppolyf_u_1k
+* device instance $28 r0 *1 343.873,7.5 pfet
+M$28 \$12 \$13 \$10 vdd pfet L=0.28U W=15U AS=6.3P AD=6.3P PS=30.84U PD=30.84U
+* device instance $29 r0 *1 338.453,10 pfet
+M$29 \$10 \$11 \$8 vdd pfet L=0.28U W=20U AS=8.4P AD=8.4P PS=40.84U PD=40.84U
+* device instance $30 r0 *1 333.033,15 pfet
+M$30 \$8 \$9 \$6 vdd pfet L=0.28U W=30U AS=12.6P AD=12.6P PS=60.84U PD=60.84U
+* device instance $31 r0 *1 327.613,20 pfet
+M$31 \$6 \$7 \$3 vdd pfet L=0.28U W=40U AS=16.8P AD=16.8P PS=80.84U PD=80.84U
+* device instance $32 r0 *1 322.193,30 pfet
+M$32 \$3 \$5 \$2 vdd pfet L=0.28U W=60U AS=25.2P AD=25.2P PS=120.84U PD=120.84U
+* device instance $33 r0 *1 2.14,1 ppolyf_u_1k
+R$33 p \$2 vsubs 1720 ppolyf_u_1k
+* device instance $34 r0 *1 9.074,1 ppolyf_u_1k
+R$34 \$2 \$3 vsubs 374 ppolyf_u_1k
+* device instance $35 r0 *1 25.496,1 ppolyf_u_1k
+R$35 \$3 \$6 vsubs 748.5 ppolyf_u_1k
+* device instance $36 r0 *1 43.041,1 ppolyf_u_1k
+R$36 \$6 \$8 vsubs 1496.5 ppolyf_u_1k
+* device instance $37 r0 *1 62.831,1 ppolyf_u_1k
+R$37 \$8 \$10 vsubs 2993 ppolyf_u_1k
+* device instance $38 r0 *1 87.11,1 ppolyf_u_1k
+R$38 \$10 \$12 vsubs 5986 ppolyf_u_1k
+* device instance $39 r0 *1 120.368,1 ppolyf_u_1k
+R$39 \$12 \$14 vsubs 11972 ppolyf_u_1k
+* device instance $40 r0 *1 171.584,1 ppolyf_u_1k
+R$40 \$14 \$16 vsubs 23944 ppolyf_u_1k
+* device instance $41 r0 *1 258.715,1 ppolyf_u_1k
+R$41 \$16 m vsubs 47887.5 ppolyf_u_1k
 .ENDS rcosc_trim_bank
