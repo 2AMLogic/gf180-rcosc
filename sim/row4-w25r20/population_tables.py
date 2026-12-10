@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Population running-Iq tables for the landed `w2.5r20` bank (issue #614). Offline: reads run dirs, writes markdown + JSON
+into a NEW directory; launches nothing.
+
+  population_tables.py CANDDIR OUTDIR      per-process tables for a gen_population.py run, against DR-0052's `w2.5r75` campaign
+
+Every die of the DR-0032 population (500 per process, seed 20261008) calibrates at 27 C / 3.3 V on its own DUT and holds that
+code across the 9-point grid 3.0/3.3/3.6 V x -40/27/85 C. Iq in uA. The baseline (`sim/row4-calibrated-iq/results/
+20261119T220503Z-cand-w25r75`, the adopted `w2.5r75` bank as netlist text on the old extraction) is matched draw for draw: per
+sample index the derived seeds must agree on both DUTs, so each delta `w2.5r20 - w2.5r75` is taken on (die, grid point) with each
+DUT at its own calibrated code. The limit is DR-0003 Row 4's < 500 uA running, read on the absolute figure (DR-0052). Rows 4 and 5
+yields are NOT graded here: the Monte Carlo rows belong to #317.
+"""
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+sys.path.insert(0, str(REPO / "sim"))
+import evidence_common  # noqa: E402
+from _module_loader import load_module  # noqa: E402
+
+T = load_module("row4_w25r20_calibrated_iq_tables", REPO / "sim" / "row4-calibrated-iq" / "tables.py", reuse=False)
+A = load_module("row4_w25r20_trim_dense_analyze2", REPO / "sim" / "trim-dense" / "analyze.py", reuse=False)
+BASE = REPO / "sim" / "row4-calibrated-iq" / "results" / "20261119T220503Z-cand-w25r75"
+N_DICE = 500
+PROCS, LABS, LIMIT_UA = T.PROCS, T.LABS, T.LIMIT_UA
+TGT = 48.0e6
+SEED_KEYS = ("seed", "process_seed", "mismatch_seed")
+
+
+def read_process(rundir: Path, proc: str) -> tuple[list[dict], list[str]]:
+    """The dice of one process from a gen.py cand / gen_population.py report, and the problems that stop it being read as evidence."""
+    problems = []
+    # this directory's layout (one request per process directory) or DR-0052's flat `report_<proc>.json`
+    report = next((p for p in (rundir / proc / "report.json", rundir / f"report_{proc}.json") if p.is_file()), None)
+    d, err = evidence_common.load_klt_report(report) if report else (None, f"no report for {proc} under {rundir}")
+    if d is None:
+        return [], [err]
+    env = d.get("environment") or {}
+    if str(d.get("status")).lower() in A.BAD_REPORT_STATUS or d.get("refused"):
+        problems.append(f"report status {d.get('status')!r}")
+    if not env.get("remote"):
+        problems.append("report was not executed on the batch fleet (environment.remote missing)")
+    if A.engine_version_or_none(env.get("engine_version")) is None:
+        problems.append(f"environment.engine_version {env.get('engine_version')!r} does not identify the engine")
+    corners = d.get("corners") or []
+    ids = sorted(c.get("monte_carlo", {}).get("sample_index") for c in corners)
+    if ids != list(range(N_DICE)):
+        problems.append(f"{len(corners)} dice with sample indices {ids[:3]}..{ids[-3:]}: expected 0..{N_DICE - 1}")
+    out = []
+    for c in corners:
+        mc = c.get("monte_carlo") or {}
+        try:
+            if c.get("status") != "pass":
+                raise ValueError(f"klt corner status {c.get('status')!r}")
+            m = {x["name"]: x["value"] for x in c["measurements"]}
+            out.append({"k": mc["sample_index"], "seeds": {key: mc.get(key) for key in SEED_KEYS},
+                        "code": int(m["code_clamped"]), "fcal": m["f_cal_hz"],
+                        "f": {lab: m[f"f_{lab}_hz"] for lab in LABS}, "iq": {lab: m[f"iq_{lab}_a"] * 1e6 for lab in LABS}})
+        except (KeyError, TypeError, ValueError) as e:
+            problems.append(f"die {mc.get('sample_index')}: {e}")
+    return out, problems
+
+
+def seed_parity(cand: list[dict], base: list[dict]) -> int:
+    b = {d["k"]: d for d in base if "k" in d}
+    return sum(1 for d in cand if "k" in d and d["k"] in b and all(d["seeds"][key] == b[d["k"]]["seeds"][key] for key in SEED_KEYS))
+
+
+def tables(canddir: Path, outdir: Path, base: Path = BASE) -> dict:
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=False)
+    summary = {"candidate_run": Path(canddir).name, "baseline_run": Path(base).name, "limit_ua": LIMIT_UA, "n_dice": N_DICE,
+               "procs": {}}
+    L = ["# Population running Iq at per-die calibrated codes: landed `w2.5r20` vs `w2.5r75` (issue #614)", "",
+         f"Candidate run `{Path(canddir).name}` (the landed `w2.5r20` bank on its own rebuilt layout, DR-0022 mismatch injected), "
+         f"baseline `{Path(base).name}` (DR-0052 `w2.5r75`). Same population on both: DR-0032 draws, {N_DICE} per process, seed "
+         "20261008; each die calibrated at 27 C / 3.3 V on its own DUT and held across 3.0/3.3/3.6 V x -40/27/85 C. Iq in uA. "
+         "Delta = (w2.5r20 - w2.5r75) / w2.5r75 * 100 on (die, grid point). Ratified row (DR-0003 Row 4): < 500 uA running, "
+         "graded on the absolute figure (DR-0052). Rows 4 and 5 yields are not graded here (#317).", ""]
+    for proc in PROCS:
+        cand, problems = read_process(canddir, proc)
+        base_dies, base_problems = read_process(base, proc)
+        problems = problems + [f"baseline {x}" for x in base_problems]
+        b = {d["k"]: d for d in base_dies}
+        par = seed_parity(cand, base_dies)
+        if par != N_DICE:
+            problems.append(f"seed parity with the baseline: {par} of {N_DICE} dice")
+        p = {"dice": len(cand), "seed_parity_with_baseline": par, "problems": problems}
+        summary["procs"][proc] = p
+        L += [f"## {proc}", ""]
+        if problems:
+            L += [f"- PROBLEM: {x}" for x in problems] + [""]
+            continue
+        rows = [(d["iq"][lab], pct(d["iq"][lab], b[d["k"]]["iq"][lab]), d, lab) for d in cand for lab in LABS]
+        over = [r for r in rows if r[0] >= LIMIT_UA]
+        over_b = [r for r in rows if b[r[2]["k"]]["iq"][r[3]] >= LIMIT_UA]
+        worst = max(rows, key=lambda r: r[0])
+        codes = {}
+        for d in cand:
+            codes[d["code"]] = codes.get(d["code"], 0) + 1
+        dc, db, dd = T.dist([r[0] for r in rows]), T.dist([b[r[2]["k"]]["iq"][r[3]] for r in rows]), T.dist([r[1] for r in rows])
+        cal = T.dist([d["iq"]["27_33"] for d in cand])
+        res = sorted(100.0 * (d["fcal"] / TGT - 1.0) for d in cand)
+        p |= {
+            "code_occupancy": {f"0x{k:02X}": v for k, v in sorted(codes.items())}, "dice_at_0xFF": codes.get(255, 0),
+            "dice_at_0x00": codes.get(0, 0), "cal_residual_pct": {"max_abs": max(abs(x) for x in res), "p95_abs": T.dist([abs(x) for x in res])["p95"]},
+            "iq_ua": dc, "iq_at_27C_3p3V_ua": cal, "baseline_iq_ua": db, "delta_pct": dd,
+            "cells_ge_limit": len(over), "dice_with_a_cell_ge_limit": len({r[2]["k"] for r in over}),
+            "baseline_cells_ge_limit": len(over_b), "baseline_dice_with_a_cell_ge_limit": len({r[2]["k"] for r in over_b}),
+            "worst_cell": {"iq_ua": worst[0], "die": worst[2]["k"], "code": worst[2]["code"], "vdd": T.TEMPV[worst[3]][1],
+                           "temp_c": T.TEMPV[worst[3]][0], "baseline_iq_ua": b[worst[2]["k"]]["iq"][worst[3]], "delta_pct": worst[1]},
+        }
+        w = p["worst_cell"]
+        over_cells = sorted({(r[3]) for r in over}, key=T.TEMPV.get)
+        L += [
+            f"- dice: {p['dice']} (seed parity with the baseline {par}/{N_DICE}); calibrated-code occupancy: "
+            + ", ".join(f"0x{k:02X} x{v}" for k, v in sorted(codes.items()))
+            + f"; dice at 0xFF: {p['dice_at_0xFF']}, at 0x00: {p['dice_at_0x00']}",
+            f"- calibration residual at 27 C / 3.3 V: max |e| {p['cal_residual_pct']['max_abs']:.3f} %, p95 {p['cal_residual_pct']['p95_abs']:.3f} %",
+            f"- Iq over the 9-point grid, uA: min {dc['min']:.1f} / p50 {dc['p50']:.1f} / p95 {dc['p95']:.1f} / max {dc['max']:.1f} "
+            f"(baseline {db['min']:.1f} / {db['p50']:.1f} / {db['p95']:.1f} / {db['max']:.1f}); at 27 C / 3.3 V: "
+            f"min {cal['min']:.1f} / p50 {cal['p50']:.1f} / max {cal['max']:.1f}",
+            f"- delta vs the matched `w2.5r75` die, %: min {dd['min']:+.2f} / p50 {dd['p50']:+.2f} / p95 {dd['p95']:+.2f} / max {dd['max']:+.2f}",
+            f"- cells >= {LIMIT_UA:.0f} uA: {len(over)} of {len(rows)}, in {p['dice_with_a_cell_ge_limit']} dice"
+            + (f" ({', '.join(f'{T.TEMPV[c][1]:g} V {T.TEMPV[c][0]:g} C' for c in over_cells)})" if over_cells else "")
+            + f"; baseline {len(over_b)} in {p['baseline_dice_with_a_cell_ge_limit']} dice",
+            f"- worst cell: {w['iq_ua']:.1f} uA (die {w['die']}, code 0x{w['code']:02X}, {w['vdd']:.1f} V, {w['temp_c']:.0f} C; "
+            f"`w2.5r75` die {w['baseline_iq_ua']:.1f} uA at its own code 0x{b[w['die']]['code']:02X}, {w['delta_pct']:+.2f} %)", ""]
+    (outdir / "table_vs_w25r75.md").write_text("\n".join(L) + "\n")
+    (outdir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(f"wrote {outdir}/table_vs_w25r75.md and summary.json")
+    return summary
+
+
+def pct(a: float, b: float) -> float:
+    return (a - b) / b * 100.0 if b else float("nan")
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2:
+        sys.exit(__doc__)
+    s = tables(Path(argv[0]).resolve(), Path(argv[1]).resolve())
+    bad = [(proc, p["problems"]) for proc, p in s["procs"].items() if p["problems"]]
+    for proc, problems in bad:
+        print(f"{proc}: " + "; ".join(problems))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

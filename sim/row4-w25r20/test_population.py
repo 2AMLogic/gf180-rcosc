@@ -1,0 +1,155 @@
+"""Offline tests for the population running-Iq campaign of the landed `w2.5r20` bank (issue #614):
+sim/row4-w25r20/gen_population.py and population_tables.py.
+
+Every die and report in here is a labeled SYNTHETIC FIXTURE built in memory or in tmp_path, never written under
+sim/*/results/. Committed runs are replayed read-only: the landed extraction (the DUT) and DR-0052's `w2.5r75` campaign
+(the baseline and its mismatch manifest). No simulator, PDK, klt or network is used; nothing here is measured evidence.
+
+Run:  python3 -I -m pytest -p no:cacheprovider sim/row4-w25r20/test_population.py
+"""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import gen_population as G  # noqa: E402
+import population_tables as T  # noqa: E402
+
+PROCS, LABS, N = T.PROCS, T.LABS, T.N_DICE
+
+
+# -------------------------------------------------------------- gen_population --
+
+def test_bench_is_gen_py_s_own_on_the_landed_dut(tmp_path):
+    """The bench text is sim/row4-calibrated-iq/gen.py's, with the landed extraction as the DUT and no text variant."""
+    terms = G.generate(tmp_path / "run", 500)
+    body, manifest = G.G.dut_body(G.DUT, None)
+    for proc in PROCS:
+        assert terms["benches"][proc] == G.G.tb_skeleton(proc, body, G.G.control_calib())
+        assert (tmp_path / "run" / proc / f"tb_{proc}.spice").read_text() == terms["benches"][proc]
+        assert sorted(x.name for x in (tmp_path / "run" / proc).iterdir()) == [f"request_{proc}.json", f"tb_{proc}.spice"]
+    assert manifest == terms["terms"] and len(terms["terms"]) == 14  # DR-0022: the timing MiM + 13 poly resistors
+    assert terms["variant"] is None and terms["source"] == "sim/row4-w25r20/results/20261210T080251Z-extract-w25r20/rcosc_top_p3_cmphfix.spice"
+    with pytest.raises(FileExistsError):
+        G.generate(tmp_path / "run", 500)
+
+
+def test_rfix_mismatch_sigma_follows_the_shorter_resistor():
+    """DR-0022's area-scaled sigma: RFIX is 2.408 um on the landed bank against 9.029 um on DR-0052's `w2.5r75`."""
+    def rfix(path):
+        return next(t for t in json.loads(Path(path).read_text())["terms"] if t["instance"] == "X$91")
+    new = rfix(T.BASE / "mismatch-manifest.json")
+    landed = next(t for t in G.G.dut_body(G.DUT, None)[1] if t["instance"] == "X$91")
+    assert round(new["l_um"], 3) == 9.029 and round(landed["l_um"], 3) == 2.408
+    assert landed["sigma_rel_at_unit_scale"] == pytest.approx(new["sigma_rel_at_unit_scale"] * (9.02895 / 2.408) ** 0.5, rel=1e-3)
+
+
+@pytest.mark.parametrize("proc", PROCS)
+def test_request(proc):
+    r = G.request(proc, 500)
+    assert r["monte_carlo"] == {"n": 500, "seed": 20261008, "vary": "mismatch"}  # DR-0032's population, never re-drawn
+    assert r["backend"] == "batch" and r["netlist"] == f"tb_{proc}.spice" and r["netlist_source"] == "extracted"
+    assert r["corners"]["process"][0]["name"] == proc and len(r["corners"]["process"][0]["sections"]) == 4
+    assert r["corners"]["temperature_c"] == [27] and r["analysis"] == {"kind": "op", "args": ""}
+    assert r["batch"] == {"capacity_wait_s": 600, "max_units_per_job": 40, "max_concurrent_jobs": 5}
+    assert r["options"] == {"timeout_s": 85, "keep_artifacts": False}
+    assert 40 * 85 + 120 <= 3600  # the fleet's whole-job ceiling for a full shard
+    names = [m["name"] for m in r["measurements"]]
+    assert names[:3] == ["code_sel", "code_clamped", "f_cal_hz"] and len(names) == 3 + 2 * len(LABS)
+    assert G.request(proc, 2)["monte_carlo"]["n"] == 2
+
+
+# ---------------------------------------------------------- population_tables --
+
+def _corner(k, code, iq0, seeds, status="pass"):
+    m = [{"name": "code_sel", "value": float(code)}, {"name": "code_clamped", "value": float(code)},
+         {"name": "f_cal_hz", "value": 47.9e6 + 1e5 * (k % 7)}]
+    for i, lab in enumerate(LABS):
+        m += [{"name": f"f_{lab}_hz", "value": 48e6}, {"name": f"iq_{lab}_a", "value": (iq0 + 10.0 * i) * 1e-6}]
+    return {"status": status, "monte_carlo": {"sample_index": k} | seeds, "measurements": m}
+
+
+def _iq(scale, k, i):
+    """A SYNTHETIC FIXTURE die's Iq in uA on grid point `i`."""
+    return scale * (300.0 + 0.2 * k) + 10.0 * i
+
+
+def _delta(scale, k, i):
+    return 100.0 * (_iq(scale, k, i) / _iq(1.0, k, i) - 1.0)
+
+
+def _over(scale):
+    """(cells >= 500 uA, dice with at least one such cell) of the fixture at `scale`."""
+    per_die = [sum(1 for i in range(9) if _iq(scale, k, i) >= 500.0) for k in range(N)]
+    return sum(per_die), sum(1 for x in per_die if x)
+
+
+def _run(root, path, scale=1.0, seeds=None, n=N, status="pass", remote=True, fail_die=None, engine="47", flat=False):
+    """A SYNTHETIC FIXTURE campaign: `n` dice per process, Iq = (scale * (300 uA + 0.2 uA * k)) + 10 uA per grid point.
+    `flat` writes DR-0052's layout (`report_<proc>.json` in the run root), else this directory's (`<proc>/report.json`)."""
+    d = root / path
+    d.mkdir(parents=True)
+    seeds = seeds or (lambda k: {"seed": 1000 + k, "process_seed": 7, "mismatch_seed": 9})
+    for proc in PROCS:
+        corners = [_corner(k, 0x80 + (k % 3), scale * (300.0 + 0.2 * k), seeds(k),
+                           status="fail" if k == fail_die else status) for k in range(n)]
+        ((d / f"report_{proc}.json") if flat else (d / proc / "report.json")).parent.mkdir(parents=True, exist_ok=True)
+        ((d / f"report_{proc}.json") if flat else (d / proc / "report.json")).write_text(json.dumps({
+            "status": "pass" if status == "pass" and fail_die is None else "fail", "corners": corners,
+            "environment": {"engine_version": engine, "remote": {"provider": "aws-batch-fleet"} if remote else None}}))
+    return d
+
+
+def test_tables_on_a_matched_synthetic_pair(tmp_path):
+    base = _run(tmp_path, "base", flat=True)  # DR-0052's layout for the baseline, this directory's for the candidate
+    cand = _run(tmp_path, "cand", scale=1.5)
+    s = T.tables(cand, tmp_path / "out", base)
+    for proc in PROCS:
+        p = s["procs"][proc]
+        assert p["problems"] == [] and p["dice"] == N and p["seed_parity_with_baseline"] == N
+        assert p["dice_at_0xFF"] == 0 and p["dice_at_0x00"] == 0
+        assert set(p["code_occupancy"]) == {"0x80", "0x81", "0x82"}
+        assert p["delta_pct"]["max"] == pytest.approx(50.0)
+        assert p["delta_pct"]["min"] == pytest.approx(min(_delta(1.5, k, i) for k in range(N) for i in range(9)))
+        assert p["iq_ua"]["min"] == pytest.approx(_iq(1.5, 0, 0)) and p["iq_ua"]["max"] == pytest.approx(_iq(1.5, N - 1, 8))
+        assert p["baseline_iq_ua"]["min"] == pytest.approx(_iq(1.0, 0, 0))
+        assert (p["cells_ge_limit"], p["dice_with_a_cell_ge_limit"]) == _over(1.5)
+        assert (p["baseline_cells_ge_limit"], p["baseline_dice_with_a_cell_ge_limit"]) == _over(1.0)
+        w = p["worst_cell"]
+        assert (w["die"], w["code"], w["iq_ua"]) == (N - 1, 0x81, pytest.approx(_iq(1.5, N - 1, 8)))
+        assert w["baseline_iq_ua"] == pytest.approx(_iq(1.0, N - 1, 8)) and w["delta_pct"] == pytest.approx(_delta(1.5, N - 1, 8))
+    assert "## ff" in (tmp_path / "out" / "table_vs_w25r75.md").read_text()
+    with pytest.raises(FileExistsError):
+        T.tables(cand, tmp_path / "out", base)
+
+
+def test_reads_dr0052s_committed_campaign():
+    """Read-only replay: DR-0052's `w2.5r75` campaign is the baseline, in its own flat layout."""
+    for proc in PROCS:
+        dice, problems = T.read_process(T.BASE, proc)
+        assert problems == [] and [d["k"] for d in dice] == list(range(N))
+        assert all(set(d["iq"]) == set(LABS) and len(d["seeds"]) == 3 for d in dice)
+
+
+def test_tables_name_every_gap_that_stops_a_reading(tmp_path):
+    base = _run(tmp_path, "base")
+    ok = T.tables(_run(tmp_path, "cand"), tmp_path / "out0", base)
+    assert T.main([str(tmp_path / "cand"), str(tmp_path / "out1")]) == 1  # the real baseline: no such reports in the fixture
+    off = T.tables(_run(tmp_path / "b", "base", seeds=lambda k: {"seed": 2000 + k, "process_seed": 7, "mismatch_seed": 9}),
+                   tmp_path / "out2", base)
+    assert [x for p in off["procs"].values() for x in p["problems"] if "seed parity" in x] == [
+        "seed parity with the baseline: 0 of 500 dice"] * 3
+    short = T.tables(_run(tmp_path / "c", "cand", n=499), tmp_path / "out3", base)
+    assert all(any("499 dice" in x for x in p["problems"]) for p in short["procs"].values())
+    dead = T.tables(_run(tmp_path / "d", "cand", fail_die=3), tmp_path / "out4", base)
+    assert all(any("die 3: klt corner status" in x for x in p["problems"]) for p in dead["procs"].values())
+    local = T.tables(_run(tmp_path / "e", "cand", remote=False), tmp_path / "out5", base)
+    assert all(any("batch fleet" in x for x in p["problems"]) for p in local["procs"].values())
+    old = T.tables(_run(tmp_path / "f", "cand", engine="46"), tmp_path / "out6", base)
+    assert all(p["problems"] == [] for p in old["procs"].values())  # another identified engine is recorded, not refused
+    missing = T.tables(tmp_path / "nowhere", tmp_path / "out7", base)
+    assert all(any("no report" in x for x in p["problems"]) for p in missing["procs"].values())
+    assert ok["procs"]["tt"]["problems"] == [] and missing["procs"]["tt"]["dice"] == 0
