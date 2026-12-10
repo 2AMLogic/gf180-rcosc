@@ -15,6 +15,22 @@ re-run against the bias re-spin as part of issue #44, and re-run against
 the trim re-spin as part of issue #50; the post-#57 pass against the new
 comparator cell is the pending follow-up in that series.
 
+**Current with the issue #337 `w2.5r75` trim bank (adopted by the operator
+ruling of 2026-12-06, [DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md);
+landed in the schematic, netlist and layout by [DR-0054](../spec/decision-records/0054-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md)):**
+`rcosc_trim_bank.gds` is re-drawn against the re-sized
+`design/rcosc_trim_bank.sch` -- the sixteen transmission-gate pass devices
+at 2.5x the issue-#50 width (60/40/30/20/15/12.5/10/7.5 µm at `L=0.28u`) and
+`RFIX` at 75 % of its length -- and `rcosc_top.gds` is recomposed around the
+wider cell; `rcosc_bias`, `rcosc_comparator` and `rcosc_comparator_p` GDS
+are byte-for-byte unchanged. Same construction as issue #50's re-spin (one
+row plus `Channel`, sixteen PMOS in one drawn n-well): the builder reads
+every dimension from the regenerated netlist, so only the blocks grew.
+DRC clean on all five cells, LVS match, supply ERC one island per supply
+(62 `erc.floating_gate`, the disclosed Contact-omission artifact below), and
+`build_cells.py --check` reproduces the committed cells under the pinned
+toolchain. The extraction of this GDS is the DUT of `sim/row4-w25r75/`.
+
 **Current with the post-#57 schematic (issue #57's re-spin):** `rcosc_bias`
 was re-spun minimally (one new `pb` pad above P1's gate column, its GDS
 otherwise byte-for-byte the #44 geometry) to export the beta-multiplier's
@@ -377,15 +393,19 @@ included for completeness — one worked as documented, needing no new issue):
 - **[klayout-tools#1551](https://github.com/2AMLogic/klayout-tools/issues/1551)**:
   `klt gen res_array --deck gf180mcu` draws a 219 nm (not the required
   220 nm minimum) end contact at `length_um=1.4965` exactly — reproduced in
-  isolation, and *only* at that one value (every neighboring length and
-  every other resistor length this design uses is clean); looks like a
-  half-nanometre grid-tie rounding bug in the generator's own contact-size
-  math (`1.4965 um = 1496.5 nm` sits exactly on a 1 nm grid boundary).
+  isolation at that one value among the lengths this design used at the
+  time (every neighboring length is clean); looks like a half-nanometre
+  grid-tie rounding bug in the generator's own contact-size math
+  (`1.4965 um = 1496.5 nm` sits exactly on a 1 nm grid boundary).
   `R1`'s schematic value is exactly `1.4965 um`
   (`design/rcosc_trim_bank.sch`) — worked around in `build_cells.py`
   (`_R1_LENGTH_NUDGE_UM`) by drawing it at `1.4966 um` instead (a 0.1 nm /
   <0.007% resistance nudge, disclosed at the call site and in the LVS
   reference's tolerated-parameter delta below), not a schematic change.
+  Issue #337's `RFIX` length `12.8985 um` (= 12898.5 nm, the same kind of
+  grid tie) reproduces it on the rebuilt trim bank (one `contact.width.1`
+  finding on the `rfix` block), so it gets the same nudge
+  (`_RFIX_LENGTH_NUDGE_UM`, `12.8986 um`, <0.001 %).
 - **(no issue filed, workaround only)** `klt lvs`'s `reference.form:
   "subckt-call"` normalizer (`klayout_tools.netlist_normalize`) only
   converts MOS device calls (anything carrying an `l`/`w` parameter) —
@@ -509,7 +529,8 @@ cell was already verified against on its own.
 tolerance, `klayout_tools/lvs.py` issue #589) to absorb the sub-0.1% grid-
 rounding deltas the `--check`-verified GDS's 1 nm database unit introduces
 against the reference's directly-computed `sheet_rho * r_length/r_width`
-values (plus `R1`'s deliberate 0.1 nm nudge above) — every tolerated
+values, plus the deliberate 0.1 nm nudges on `R1` and, since issue #337,
+`RFIX` above) — every tolerated
 parameter difference is disclosed in each cell's `reports/*.lvs.json`
 `device.parameter_tolerated` entries (both original values), not silently
 absorbed. `rcosc_bias` and `rcosc_comparator` need no tolerance (`status:

@@ -30,6 +30,10 @@ name: Offline suites
 #     running-Iq request generator builds through the shared request builder
 #     instead of a rewritten calibration request, reproducing the committed
 #     request and bench files byte for byte (issue #599).
+#   - recentre-pexlib-offline: the DR-0023 P3 ladder transform in sim/recentre/pexlib.py
+#     scales every trim-ladder resistor and fails loudly on a partial transform (issue #337).
+#   - row4-w25r75-dut-offline: the DUT extracted from the rebuilt layout is the
+#     simulated w2.5r75 variant at the device level (issue #337).
 # PDK-free, simulator-free,
 # cloud-free: python3 + pytest only. Fixtures are synthetic (built in memory /
 # temporary directories) or committed sim/ runs replayed read-only; this job
@@ -102,6 +106,10 @@ jobs:
             tests: sim/pvt-postlayout/test_pex_pvt_sweep.py
           - name: row2-trimsize-offline
             tests: sim/row2-trimsize/test_toolchain.py
+          - name: recentre-pexlib-offline
+            tests: sim/recentre/test_pexlib.py
+          - name: row4-w25r75-dut-offline
+            tests: sim/row4-w25r75/test_compare_dut.py
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

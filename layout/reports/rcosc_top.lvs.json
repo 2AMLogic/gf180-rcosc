@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "engine": "klayout",
-  "layout": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-321/layout/reports/rcosc_top.extracted.spice",
-  "reference": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-321/layout/lvs_ref/rcosc_top.spice",
+  "layout": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-337/layout/reports/rcosc_top.extracted.spice",
+  "reference": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-337/layout/lvs_ref/rcosc_top.spice",
   "top": "RCOSC_TOP",
   "reference_top": "RCOSC_TOP",
   "parameter_tolerance": 0.001,
@@ -17,10 +17,10 @@
     "parameter_tolerance": 0.001
   },
   "status": "match",
-  "mismatch_count": 7,
+  "mismatch_count": 8,
   "error_count": 0,
   "category_counts": {
-    "device.parameter_tolerated": 6,
+    "device.parameter_tolerated": 7,
     "topology.flattened": 1
   },
   "category_error_counts": {},
@@ -45,8 +45,8 @@
   "environment": {
     "engine": "klayout",
     "engine_version": "0.30.12",
-    "layout_sha256": "bfde03e1f0b2648460a18fd659aba1e359a35727e9dcff91b6222f394ee2c1ef",
-    "reference_sha256": "28c1d17207e3bfdbbfa35c62dd8102f5d09e295a86a739fd88dcb7eff976b8f0",
+    "layout_sha256": "acc3eb777ec88a938bf50676888e3075c5b01e40df7a5fdad2f78e7d89dfc1a8",
+    "reference_sha256": "ce0579655f7423e0efc29da266963ee6eec1494db55541f675255576c0cac976",
     "extracted_netlist": null
   },
   "provenance": {
@@ -57,6 +57,30 @@
     "input": null
   },
   "mismatches": [
+    {
+      "category": "device.parameter_tolerated",
+      "severity": "warning",
+      "description": "matched device parameter 'r' differs by 0.003876%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": "\\$91",
+        "reference": "XTRIM.$RFIX",
+        "class": "PPOLYF_U_1K"
+      },
+      "property": {
+        "name": "r",
+        "layout": 6449.5,
+        "reference": 6449.25
+      },
+      "details": {
+        "relative_delta": 3.876269478254128e-05,
+        "tolerance": 0.001
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
     {
       "category": "device.parameter_tolerated",
       "severity": "warning",
@@ -222,37 +246,37 @@
       "pin": true
     },
     {
-      "layout": "\\$32",
+      "layout": "\\$29",
       "reference": "CMPH_OUT",
       "pin": false
     },
     {
-      "layout": "\\$34",
+      "layout": "\\$31",
       "reference": "CMPL_OUT",
       "pin": false
     },
     {
-      "layout": "\\$37",
+      "layout": "\\$35",
       "reference": "IBIAS",
       "pin": false
     },
     {
-      "layout": "\\$45",
+      "layout": "\\$33",
       "reference": "MID1",
       "pin": false
     },
     {
-      "layout": "\\$36",
+      "layout": "\\$34",
       "reference": "MID2",
       "pin": false
     },
     {
-      "layout": "\\$9",
+      "layout": "\\$8",
       "reference": "PB",
       "pin": false
     },
     {
-      "layout": "\\$35",
+      "layout": "\\$32",
       "reference": "QBAR",
       "pin": false
     },
@@ -297,7 +321,7 @@
       "pin": true
     },
     {
-      "layout": "\\$26",
+      "layout": "\\$25",
       "reference": "VC",
       "pin": false
     },
@@ -307,12 +331,12 @@
       "pin": true
     },
     {
-      "layout": "\\$7",
+      "layout": "\\$6",
       "reference": "VH",
       "pin": false
     },
     {
-      "layout": "\\$8",
+      "layout": "\\$7",
       "reference": "VL",
       "pin": false
     },
@@ -332,117 +356,117 @@
       "pin": false
     },
     {
-      "layout": "\\$31",
+      "layout": "\\$42",
       "reference": "XCMPH.DN",
       "pin": false
     },
     {
-      "layout": "\\$30",
+      "layout": "\\$41",
       "reference": "XCMPH.DP",
       "pin": false
     },
     {
-      "layout": "\\$29",
+      "layout": "\\$28",
       "reference": "XCMPH.TAIL",
       "pin": false
     },
     {
-      "layout": "\\$42",
+      "layout": "\\$43",
       "reference": "XCMPL.DN",
       "pin": false
     },
     {
-      "layout": "\\$43",
+      "layout": "\\$44",
       "reference": "XCMPL.DP",
       "pin": false
     },
     {
-      "layout": "\\$33",
+      "layout": "\\$30",
       "reference": "XCMPL.OUTB",
       "pin": false
     },
     {
-      "layout": "\\$6",
+      "layout": "\\$5",
       "reference": "XCMPL.TAILP",
       "pin": false
     },
     {
-      "layout": "\\$10",
+      "layout": "\\$9",
       "reference": "XTRIM.C1",
       "pin": false
     },
     {
-      "layout": "\\$11",
+      "layout": "\\$10",
       "reference": "XTRIM.C2",
       "pin": false
     },
     {
-      "layout": "\\$14",
+      "layout": "\\$13",
       "reference": "XTRIM.C3",
       "pin": false
     },
     {
-      "layout": "\\$16",
+      "layout": "\\$15",
       "reference": "XTRIM.C4",
       "pin": false
     },
     {
-      "layout": "\\$18",
+      "layout": "\\$17",
       "reference": "XTRIM.C5",
       "pin": false
     },
     {
-      "layout": "\\$20",
+      "layout": "\\$19",
       "reference": "XTRIM.C6",
       "pin": false
     },
     {
-      "layout": "\\$22",
+      "layout": "\\$21",
       "reference": "XTRIM.C7",
       "pin": false
     },
     {
-      "layout": "\\$24",
+      "layout": "\\$23",
       "reference": "XTRIM.C8",
       "pin": false
     },
     {
-      "layout": "\\$13",
+      "layout": "\\$12",
       "reference": "XTRIM.TB0",
       "pin": false
     },
     {
-      "layout": "\\$15",
+      "layout": "\\$14",
       "reference": "XTRIM.TB1",
       "pin": false
     },
     {
-      "layout": "\\$17",
+      "layout": "\\$16",
       "reference": "XTRIM.TB2",
       "pin": false
     },
     {
-      "layout": "\\$19",
+      "layout": "\\$18",
       "reference": "XTRIM.TB3",
       "pin": false
     },
     {
-      "layout": "\\$21",
+      "layout": "\\$20",
       "reference": "XTRIM.TB4",
       "pin": false
     },
     {
-      "layout": "\\$23",
+      "layout": "\\$22",
       "reference": "XTRIM.TB5",
       "pin": false
     },
     {
-      "layout": "\\$25",
+      "layout": "\\$24",
       "reference": "XTRIM.TB6",
       "pin": false
     },
     {
-      "layout": "\\$27",
+      "layout": "\\$26",
       "reference": "XTRIM.TB7",
       "pin": false
     }

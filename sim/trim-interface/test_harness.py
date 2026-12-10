@@ -341,7 +341,7 @@ def test_extraction_is_verbatim_and_strict():
     assert block.rstrip().endswith(".ends")
     for line in block.splitlines():  # every extracted line exists verbatim in the source
         assert line in src.splitlines()
-    assert "W=24uu" in block and "r_length=17.198u" in block  # device parameters preserved as committed
+    assert "W=60uu" in block and "r_length=12.8985u" in block  # device parameters preserved as committed (w2.5r75, issue #337)
     with pytest.raises(prepare.PrepareError, match="found 0"):
         prepare.extract_bank(src.replace(".subckt rcosc_trim_bank", ".subckt other_bank"))
     with pytest.raises(prepare.PrepareError, match="found 2"):

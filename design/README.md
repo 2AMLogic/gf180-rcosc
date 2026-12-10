@@ -411,6 +411,25 @@ percent locally with real switches (measured and reported by the campaign
 driver; see DR-0014 for the numbers and the sizing-space argument that no
 endpoints-preserving width fixes them).
 
+**Re-sized `w2.5r75` bank (issue #337; operator ruling 2026-12-06,
+[DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md),
+landed by [DR-0054](../spec/decision-records/0054-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md)).**
+The row 4 `ss` supply span is carried by the bank switches' on-resistance
+([DR-0037](../spec/decision-records/0037-row4-ss-span-is-the-bank-switches-not-parasitic-c-dr0034-recalibration-confound.md)),
+and the ruling adopts one re-centred switch-sizing change: all sixteen pass
+devices at 2.5x the issue-#43 width (60/40/30/20/15/12.5/10/7.5 µm at
+`L=0.28u`) and `RFIX` at 75 % of its issue-#16 length (17.198 → 12.8985 µm).
+`R0..R7`, the per-bit inverters and the cell interface are untouched. The
+lengths stay in the committed ladder basis: the
+[DR-0023](../spec/decision-records/0023-recentre-timing-ladder-for-extracted-parasitics.md)
+x0.70 ladder transform remains a simulation step applied to the extracted
+lengths (12.8985 x 0.70 = 9.02895 µm, the base resistor of the simulated
+variant). Every `w2.5r75` figure on record (DR-0047, DR-0052) was measured
+as netlist text on the old layout's extraction; the schematic, the
+regenerated netlist and the rebuilt layout now carry the bank, and the spec
+rows are re-measured on the rebuilt layout's own extraction under
+`sim/row4-w25r75/`.
+
 ### Root cause of the pre-#16 frequency/trim-range shortfall (issue #16)
 
 Issue #12's PVT campaign ([DR-0005](../spec/decision-records/0005-pvt-campaign-frequency-shortfall-spec-unchanged.md))
