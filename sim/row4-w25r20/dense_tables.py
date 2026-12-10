@@ -43,8 +43,9 @@ STATIC_RE = re.compile(r"request_(tt|ff|ss)_c([0-9A-F]{2})$")
 
 
 def _fosc(corner: dict):
+    """The corner's one `fosc` value, only when that measurement passed."""
     ms = [m for m in corner.get("measurements") or [] if isinstance(m, dict) and m.get("name") == "fosc"]
-    return ms[0].get("value") if len(ms) == 1 else None
+    return ms[0].get("value") if len(ms) == 1 and ms[0].get("status") == "pass" else None
 
 
 def read_curve(run: Path, e: dict) -> dict:
@@ -68,8 +69,11 @@ def read_curve(run: Path, e: dict) -> dict:
         bad("failed", "report was not executed on the batch fleet (environment.remote missing)")
     if "engine_version" in rec and rec["engine_version"] is None:
         bad("failed", f"environment.engine_version {env.get('engine_version')!r} does not identify the engine")
-    if rec["netlist_sha256"] is not None and rec["netlist_sha256"] != e["sha256"]["netlist"]:
-        bad("failed", "report netlist_sha256 does not match the generated testbench")
+    closure = [x.get("sha256") for x in env.get("netlist_closure") or [] if isinstance(x, dict)]
+    if rec["netlist_sha256"] is None or rec["netlist_sha256"] != e["sha256"]["netlist"] or e["sha256"]["netlist"] not in closure:
+        bad("failed", "report bench hash is missing or does not match the generated testbench")
+    if e["dut_sha256"] not in closure:
+        bad("failed", "report netlist_closure does not include the recorded DUT hash")
     for c in d.get("corners") or []:
         code = (c.get("params") or {}).get(PARAM)
         if isinstance(code, bool) or not isinstance(code, int) or not 0 <= code < N:

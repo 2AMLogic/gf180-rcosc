@@ -92,6 +92,7 @@ def _fixture_report(freqs: dict, *, status="pass", remote=True, engine="47", sha
     return {
         "status": status,
         "environment": {"engine_version": engine, "netlist_sha256": sha,
+                        "netlist_closure": [{"sha256": sha}, {"sha256": "d" * 64}],
                         "remote": {"provider": "aws-batch-fleet", "job_ids": ["klt-sim-0"]} if remote else None},
         "corners": [{"params": {"tcode": c}, "process": proc, "temperature_c": temp, "status": "pass",
                      "measurements": [{"name": "fosc", "value": f, "status": "pass"}]} for c, f in freqs.items()],
@@ -134,6 +135,9 @@ def test_read_curve_ok_and_the_dr0049_statistics(tmp_path):
     (lambda r: r["environment"].update(remote=None), ["failed"]),
     (lambda r: r["environment"].update(engine_version="ngspice-47.x"), ["failed"]),
     (lambda r: r["environment"].update(netlist_sha256="zzz"), ["failed"]),
+    (lambda r: r["environment"].update(netlist_sha256=None), ["failed"]),
+    (lambda r: r["environment"].update(netlist_closure=[{"sha256": "abc"}, {"sha256": "e" * 64}]), ["failed"]),  # another DUT
+    (lambda r: r["corners"][5]["measurements"][0].update(status="fail"), ["failed"]),  # numeric value kept, status failed
     (lambda r: r.update(synthetic=True), ["synthetic"]),
     (lambda r: r["corners"].pop(5), ["missing"]),
     (lambda r: r["corners"][5]["params"].update(tcode=6), ["duplicate"]),

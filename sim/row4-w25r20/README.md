@@ -75,9 +75,11 @@ Against DR-0049's `ext` curves of the committed layout on the same corners: endp
 
 The as-drawn model on the same three corners reads worse still: endpoint-span step 5.13 / 5.49 / 4.57 x nominal, arithmetic mean 0.6668 / 0.6922 / 0.6287 %/code, worst positive step +6.47 / +6.78 / +6.23 %, 9 / 11 / 7 non-positive transitions, 185 / 192 / 175 steps outside half-LSB, carries -21.29 / -15.74 / -11.11 / -7.23 % at `tt`. Its three calibration-corner curves (27 °C / 3.3 V) give the codes in the row 4 table and these ends: `tt` 20.502 / 104.686 MHz, `ff` 26.878 / 129.618, `ss` 16.225 / 84.886 (so at these lengths `ff` reaches 28.8 MHz at 0x00). On the as-drawn model `tt` calibrates on the high side of the 0xBF -> 0xC0 carry (-15.74 %) and `ss` two codes below the 0xDF -> 0xE0 carry (-11.02 %).
 
-### Population running Iq (`20261210T204503Z-population-iq-w25r20`, analysis `20261210T210844Z-population-iq-analysis`)
+### Population running Iq, P3 model (`20261210T204503Z-population-iq-w25r20`, analysis `20261210T214500Z-population-iq-analysis`)
 
-The DR-0052 method on the landed bank: 500 DR-0032 draws per process (seed 20261008), each die calibrated inside one ngspice session at 27 °C / 3.3 V, then held across 3.0 / 3.3 / 3.6 V x -40 / 27 / 85 °C. 1500 of 1500 dice `pass`; every die's derived seeds equal DR-0052's `w2.5r75` campaign's (500 / 500 per process), so the deltas are matched on (die, grid point) with each DUT at its own calibrated code. The reader reproduces DR-0052's baseline figures: 384 of 4500 `ff` cells at or above 500 uA, worst 537.5 uA.
+**These are P3-model results** (`rcosc_top_p3_cmphfix.spice`, `RFIX` 2.408 µm; the as-drawn bank is 3.440 µm, DR-0057). `20261210T210844Z-population-iq-analysis` has the same statistics under an unqualified heading; it is superseded by the `214500Z` directory (append-only, kept).
+
+The DR-0052 method on the P3 model of the landed bank: 500 DR-0032 draws per process (seed 20261008), each die calibrated inside one ngspice session at 27 °C / 3.3 V, then held across 3.0 / 3.3 / 3.6 V x -40 / 27 / 85 °C. 1500 of 1500 dice `pass`; every die's derived seeds equal DR-0052's `w2.5r75` campaign's (500 / 500 per process), so the deltas are matched on (die, grid point) with each DUT at its own calibrated code. The reader reproduces DR-0052's baseline figures: 384 of 4500 `ff` cells at or above 500 uA, worst 537.5 uA.
 
 | | `tt` | `ff` | `ss` |
 |---|---|---|---|

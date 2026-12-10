@@ -64,12 +64,14 @@ def test_request(proc):
 
 # ---------------------------------------------------------- population_tables --
 
-def _corner(k, code, iq0, seeds, status="pass"):
+def _corner(k, code, iq0, seeds, status="pass", proc="tt"):
     m = [{"name": "code_sel", "value": float(code)}, {"name": "code_clamped", "value": float(code)},
          {"name": "f_cal_hz", "value": 47.9e6 + 1e5 * (k % 7)}]
     for i, lab in enumerate(LABS):
         m += [{"name": f"f_{lab}_hz", "value": 48e6}, {"name": f"iq_{lab}_a", "value": (iq0 + 10.0 * i) * 1e-6}]
-    return {"status": status, "monte_carlo": {"sample_index": k} | seeds, "measurements": m}
+    for x in m:
+        x["status"] = "pass"
+    return {"status": status, "process": proc, "monte_carlo": {"sample_index": k} | seeds, "measurements": m}
 
 
 def _iq(scale, k, i):
@@ -87,7 +89,13 @@ def _over(scale):
     return sum(per_die), sum(1 for x in per_die if x)
 
 
-def _run(root, path, scale=1.0, seeds=None, n=N, status="pass", remote=True, fail_die=None, engine="47", flat=False):
+#: SYNTHETIC FIXTURE bench hashes: one per (bench name, process).
+SHA = {(b, p): f"{i:02x}{j:02x}" * 16 for i, b in enumerate(("base", "cand", "other")) for j, p in enumerate(PROCS)}
+EXPECT = {b: {p: SHA[(b, p)] for p in PROCS} for b in ("base", "cand", "other")}
+
+
+def _run(root, path, scale=1.0, seeds=None, n=N, status="pass", remote=True, fail_die=None, engine="47", flat=False,
+         bench=None):
     """A SYNTHETIC FIXTURE campaign: `n` dice per process, Iq = (scale * (300 uA + 0.2 uA * k)) + 10 uA per grid point.
     `flat` writes DR-0052's layout (`report_<proc>.json` in the run root), else this directory's (`<proc>/report.json`)."""
     d = root / path
@@ -95,18 +103,23 @@ def _run(root, path, scale=1.0, seeds=None, n=N, status="pass", remote=True, fai
     seeds = seeds or (lambda k: {"seed": 1000 + k, "process_seed": 7, "mismatch_seed": 9})
     for proc in PROCS:
         corners = [_corner(k, 0x80 + (k % 3), scale * (300.0 + 0.2 * k), seeds(k),
-                           status="fail" if k == fail_die else status) for k in range(n)]
+                           status="fail" if k == fail_die else status, proc=proc) for k in range(n)]
         ((d / f"report_{proc}.json") if flat else (d / proc / "report.json")).parent.mkdir(parents=True, exist_ok=True)
         ((d / f"report_{proc}.json") if flat else (d / proc / "report.json")).write_text(json.dumps({
             "status": "pass" if status == "pass" and fail_die is None else "fail", "corners": corners,
-            "environment": {"engine_version": engine, "remote": {"provider": "aws-batch-fleet"} if remote else None}}))
+            "environment": {"engine_version": engine, "netlist_sha256": SHA[(bench or path, proc)],
+                            "netlist_closure": [{"sha256": SHA[(bench or path, proc)]}], "remote": {"provider": "aws-batch-fleet"} if remote else None}}))
     return d
+
+
+def tbl(cand, out, base, cand_sha=None, base_sha=None):
+    return T.tables(cand, out, base, cand_sha=cand_sha or EXPECT["cand"], base_sha=base_sha or EXPECT["base"])
 
 
 def test_tables_on_a_matched_synthetic_pair(tmp_path):
     base = _run(tmp_path, "base", flat=True)  # DR-0052's layout for the baseline, this directory's for the candidate
     cand = _run(tmp_path, "cand", scale=1.5)
-    s = T.tables(cand, tmp_path / "out", base)
+    s = tbl(cand, tmp_path / "out", base)
     for proc in PROCS:
         p = s["procs"][proc]
         assert p["problems"] == [] and p["dice"] == N and p["seed_parity_with_baseline"] == N
@@ -123,7 +136,7 @@ def test_tables_on_a_matched_synthetic_pair(tmp_path):
         assert w["baseline_iq_ua"] == pytest.approx(_iq(1.0, N - 1, 8)) and w["delta_pct"] == pytest.approx(_delta(1.5, N - 1, 8))
     assert "## ff" in (tmp_path / "out" / "table_vs_w25r75.md").read_text()
     with pytest.raises(FileExistsError):
-        T.tables(cand, tmp_path / "out", base)
+        tbl(cand, tmp_path / "out", base)
 
 
 def test_reads_dr0052s_committed_campaign():
@@ -136,20 +149,77 @@ def test_reads_dr0052s_committed_campaign():
 
 def test_tables_name_every_gap_that_stops_a_reading(tmp_path):
     base = _run(tmp_path, "base")
-    ok = T.tables(_run(tmp_path, "cand"), tmp_path / "out0", base)
+    ok = tbl(_run(tmp_path, "cand"), tmp_path / "out0", base)
     assert T.main([str(tmp_path / "cand"), str(tmp_path / "out1")]) == 1  # the real baseline: no such reports in the fixture
-    off = T.tables(_run(tmp_path / "b", "base", seeds=lambda k: {"seed": 2000 + k, "process_seed": 7, "mismatch_seed": 9}),
+    off = tbl(_run(tmp_path / "b", "base", seeds=lambda k: {"seed": 2000 + k, "process_seed": 7, "mismatch_seed": 9}, bench="cand"),
                    tmp_path / "out2", base)
     assert [x for p in off["procs"].values() for x in p["problems"] if "seed parity" in x] == [
         "seed parity with the baseline: 0 of 500 dice"] * 3
-    short = T.tables(_run(tmp_path / "c", "cand", n=499), tmp_path / "out3", base)
+    short = tbl(_run(tmp_path / "c", "cand", n=499), tmp_path / "out3", base)
     assert all(any("499 dice" in x for x in p["problems"]) for p in short["procs"].values())
-    dead = T.tables(_run(tmp_path / "d", "cand", fail_die=3), tmp_path / "out4", base)
+    dead = tbl(_run(tmp_path / "d", "cand", fail_die=3), tmp_path / "out4", base)
     assert all(any("die 3: klt corner status" in x for x in p["problems"]) for p in dead["procs"].values())
-    local = T.tables(_run(tmp_path / "e", "cand", remote=False), tmp_path / "out5", base)
+    local = tbl(_run(tmp_path / "e", "cand", remote=False), tmp_path / "out5", base)
     assert all(any("batch fleet" in x for x in p["problems"]) for p in local["procs"].values())
-    old = T.tables(_run(tmp_path / "f", "cand", engine="46"), tmp_path / "out6", base)
+    old = tbl(_run(tmp_path / "f", "cand", engine="46"), tmp_path / "out6", base)
     assert all(p["problems"] == [] for p in old["procs"].values())  # another identified engine is recorded, not refused
-    missing = T.tables(tmp_path / "nowhere", tmp_path / "out7", base)
+    missing = tbl(tmp_path / "nowhere", tmp_path / "out7", base)
     assert all(any("no report" in x for x in p["problems"]) for p in missing["procs"].values())
     assert ok["procs"]["tt"]["problems"] == [] and missing["procs"]["tt"]["dice"] == 0
+
+
+def _problems(s):
+    return {proc: " | ".join(p["problems"]) for proc, p in s["procs"].items()}
+
+
+def test_reports_are_bound_to_the_expected_bank_and_process(tmp_path):
+    """Regression: the old bank fed as the candidate, or tt/ff reports in each other's slots, is refused, not published."""
+    base = _run(tmp_path, "base")
+    # the baseline's own run offered as the candidate: right layout, wrong bench for the landed bank
+    old = tbl(_run(tmp_path / "a", "base"), tmp_path / "o1", base)
+    assert all("expected" in x and "bench hash" in x for x in _problems(old).values())
+    assert all(p["dice"] == 0 or p["problems"] for p in old["procs"].values())
+    # tt and ff reports swapped between slots: the bench hash and every corner's process disagree
+    cand = _run(tmp_path / "b", "cand")
+    (cand / "tt" / "report.json").rename(cand / "tmp.json")
+    (cand / "ff" / "report.json").rename(cand / "tt" / "report.json")
+    (cand / "tmp.json").rename(cand / "ff" / "report.json")
+    sw = tbl(cand, tmp_path / "o2", base)
+    assert sw["procs"]["ss"]["problems"] == []
+    for proc in ("tt", "ff"):
+        assert any("bench hash" in x for x in sw["procs"][proc]["problems"])
+
+
+def test_failed_measurement_and_synthetic_reports_are_refused(tmp_path):
+    base = _run(tmp_path, "base")
+    cand = _run(tmp_path / "a", "cand")
+    f = cand / "tt" / "report.json"
+    r = json.loads(f.read_text())
+    r["corners"][7]["measurements"][4]["status"] = "fail"  # value kept, measurement failed
+    f.write_text(json.dumps(r))
+    s = tbl(cand, tmp_path / "o1", base)
+    assert any("die 7" in x and "not passing" in x for x in s["procs"]["tt"]["problems"])
+    cand2 = _run(tmp_path / "b", "cand")
+    g = cand2 / "ff" / "report.json"
+    r = json.loads(g.read_text())
+    r["synthetic"] = True
+    g.write_text(json.dumps(r))
+    s = tbl(cand2, tmp_path / "o2", base)
+    assert any("synthetic" in x for x in s["procs"]["ff"]["problems"]) and s["procs"]["tt"]["problems"] == []
+    # the corner's process must be the slot's
+    cand3 = _run(tmp_path / "c", "cand")
+    h = cand3 / "ss" / "report.json"
+    r = json.loads(h.read_text())
+    r["corners"][0]["process"] = "tt"
+    h.write_text(json.dumps(r))
+    assert any("corner process" in x for x in tbl(cand3, tmp_path / "o3", base)["procs"]["ss"]["problems"])
+
+
+def test_committed_population_run_is_bound_to_the_landed_bench():
+    """Read-only replay of the committed runs against the real expected benches."""
+    run = HERE / "results" / "20261210T204503Z-population-iq-w25r20"
+    want = T.landed_bench_sha()
+    for proc in PROCS:
+        assert T.read_process(run, proc, want[proc])[1] == []
+        assert T.read_process(T.BASE, proc, T.BASE_BENCH_SHA[proc])[1] == []
+        assert T.read_process(T.BASE, proc, want[proc])[1]  # the old bank is not the landed one

@@ -18,8 +18,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
+sys.path.insert(0, str(HERE))
 import evidence_common  # noqa: E402
 from _module_loader import load_module  # noqa: E402
+import gen_population as G  # noqa: E402
 
 T = load_module("row4_w25r20_calibrated_iq_tables", REPO / "sim" / "row4-calibrated-iq" / "tables.py", reuse=False)
 A = load_module("row4_w25r20_trim_dense_analyze2", REPO / "sim" / "trim-dense" / "analyze.py", reuse=False)
@@ -27,11 +29,25 @@ BASE = REPO / "sim" / "row4-calibrated-iq" / "results" / "20261119T220503Z-cand-
 N_DICE = 500
 PROCS, LABS, LIMIT_UA = T.PROCS, T.LABS, T.LIMIT_UA
 TGT = 48.0e6
+#: sha256 of DR-0052's committed `w2.5r75` benches (`tb_<proc>.spice` in BASE): the input each baseline report must have run.
+BASE_BENCH_SHA = {"tt": "f90d93ad8ca852a276dfcee40c52ceb86eae04e36e6c9128d4f5af91f106ffc1",
+                  "ff": "d108a95633e1e41a45a31850319d163239f3dbb168d5f65294c04f73e94fb180",
+                  "ss": "dedb9b1284a01c12b13fca7343c55dacdc2dc980d02917e4de12cfb50e268566"}
 SEED_KEYS = ("seed", "process_seed", "mismatch_seed")
 
 
-def read_process(rundir: Path, proc: str) -> tuple[list[dict], list[str]]:
-    """The dice of one process from a gen.py cand / gen_population.py report, and the problems that stop it being read as evidence."""
+def landed_bench_sha() -> dict[str, str]:
+    """sha256 of the bench each landed-bank report must have run: gen_population.py's own bench text on the landed extraction."""
+    import hashlib
+    body, _ = G.G.dut_body(G.DUT, None)
+    return {proc: hashlib.sha256(G.G.tb_skeleton(proc, body, G.G.control_calib()).encode()).hexdigest() for proc in PROCS}
+
+
+def read_process(rundir: Path, proc: str, bench_sha: str | None = None) -> tuple[list[dict], list[str]]:
+    """The dice of one process from a gen.py cand / gen_population.py report, and the problems that stop it being read as evidence.
+
+    `bench_sha` is the sha256 of the bench this bank and process must have run; the report is refused unless its reported bench
+    hash (environment.netlist_sha256 and every environment.netlist_closure entry's bench) matches it, and every die's corner is `proc`."""
     problems = []
     # this directory's layout (one request per process directory) or DR-0052's flat `report_<proc>.json`
     report = next((p for p in (rundir / proc / "report.json", rundir / f"report_{proc}.json") if p.is_file()), None)
@@ -43,6 +59,12 @@ def read_process(rundir: Path, proc: str) -> tuple[list[dict], list[str]]:
         problems.append(f"report status {d.get('status')!r}")
     if not env.get("remote"):
         problems.append("report was not executed on the batch fleet (environment.remote missing)")
+    if d.get("synthetic") or env.get("synthetic"):
+        problems.append("report is marked synthetic")
+    if bench_sha is not None:
+        closure = [x.get("sha256") for x in env.get("netlist_closure") or [] if isinstance(x, dict)]
+        if env.get("netlist_sha256") != bench_sha or bench_sha not in closure:
+            problems.append(f"report bench hash {env.get('netlist_sha256')!r} is not the expected {proc} bench {bench_sha[:12]}")
     if A.engine_version_or_none(env.get("engine_version")) is None:
         problems.append(f"environment.engine_version {env.get('engine_version')!r} does not identify the engine")
     corners = d.get("corners") or []
@@ -55,6 +77,11 @@ def read_process(rundir: Path, proc: str) -> tuple[list[dict], list[str]]:
         try:
             if c.get("status") != "pass":
                 raise ValueError(f"klt corner status {c.get('status')!r}")
+            if c.get("process") != proc:
+                raise ValueError(f"corner process {c.get('process')!r} is not {proc!r}")
+            bad = [x.get("name") for x in c["measurements"] if x.get("status") != "pass"]
+            if bad:
+                raise ValueError(f"measurement(s) not passing: {', '.join(map(str, bad))}")
             m = {x["name"]: x["value"] for x in c["measurements"]}
             out.append({"k": mc["sample_index"], "seeds": {key: mc.get(key) for key in SEED_KEYS},
                         "code": int(m["code_clamped"]), "fcal": m["f_cal_hz"],
@@ -69,20 +96,23 @@ def seed_parity(cand: list[dict], base: list[dict]) -> int:
     return sum(1 for d in cand if "k" in d and d["k"] in b and all(d["seeds"][key] == b[d["k"]]["seeds"][key] for key in SEED_KEYS))
 
 
-def tables(canddir: Path, outdir: Path, base: Path = BASE) -> dict:
+def tables(canddir: Path, outdir: Path, base: Path = BASE, cand_sha: dict | None = None, base_sha: dict | None = None) -> dict:
     outdir = Path(outdir)
+    cand_sha = landed_bench_sha() if cand_sha is None else cand_sha
+    base_sha = BASE_BENCH_SHA if base_sha is None else base_sha
     outdir.mkdir(parents=True, exist_ok=False)
     summary = {"candidate_run": Path(canddir).name, "baseline_run": Path(base).name, "limit_ua": LIMIT_UA, "n_dice": N_DICE,
                "procs": {}}
-    L = ["# Population running Iq at per-die calibrated codes: landed `w2.5r20` vs `w2.5r75` (issue #614)", "",
-         f"Candidate run `{Path(canddir).name}` (the landed `w2.5r20` bank on its own rebuilt layout, DR-0022 mismatch injected), "
+    L = ["# P3-model population running Iq at per-die calibrated codes: `w2.5r20` (P3 ladder, 2.408 um fixed resistor) vs `w2.5r75` (issue #614)", "",
+         "**Scope: P3-model result.** The candidate run simulates `rcosc_top_p3_cmphfix.spice` (fixed resistor 2.408 um), not the as-drawn bank (3.440 um, DR-0057); its figures establish P3 only.", "",
+         f"Candidate run `{Path(canddir).name}` (the `w2.5r20` P3 model on its rebuilt layout, DR-0022 mismatch injected), "
          f"baseline `{Path(base).name}` (DR-0052 `w2.5r75`). Same population on both: DR-0032 draws, {N_DICE} per process, seed "
          "20261008; each die calibrated at 27 C / 3.3 V on its own DUT and held across 3.0/3.3/3.6 V x -40/27/85 C. Iq in uA. "
          "Delta = (w2.5r20 - w2.5r75) / w2.5r75 * 100 on (die, grid point). Ratified row (DR-0003 Row 4): < 500 uA running, "
          "graded on the absolute figure (DR-0052). Rows 4 and 5 yields are not graded here (#317).", ""]
     for proc in PROCS:
-        cand, problems = read_process(canddir, proc)
-        base_dies, base_problems = read_process(base, proc)
+        cand, problems = read_process(canddir, proc, cand_sha.get(proc))
+        base_dies, base_problems = read_process(base, proc, base_sha.get(proc))
         problems = problems + [f"baseline {x}" for x in base_problems]
         b = {d["k"]: d for d in base_dies}
         par = seed_parity(cand, base_dies)

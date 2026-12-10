@@ -1,4 +1,4 @@
-# 0057: Row 4: the landed `w2.5r20` bank misses the `ss` span as drawn (5.09 pt against 4.9); the 4.43 pt pass belongs to the P3 model; row 2's step and carry miss widens; population Iq is met at `tt` and `ss`, 488 `ff` dice exceed
+# 0057: Row 4: the landed `w2.5r20` bank misses the `ss` span as drawn (5.09 pt against 4.9); the 4.43 pt pass belongs to the P3 model; row 2's step and carry miss widens; P3-model population Iq is met at `tt` and `ss`, 488 `ff` dice exceed
 
 - **Status**: proposed - carries out the [0055](0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md) "Decision requested" follow-ups on the landed bank: the `ss` span at the as-drawn lengths, the row 2 re-analysis and the population Iq run. Changes no ratified row or window, adds no
   per-corner trim, [0004](0004-no-active-tc-compensation-runtime-discipline.md) untouched; [0023](0023-recentre-timing-ladder-for-extracted-parasitics.md), 0055 and [0056](0056-row4-w2-5r20-landing-and-p3-model-supply-span.md) keep their own ratification gate.
@@ -47,9 +47,11 @@ Dense 256-code curves on the P3 model at [0049](0049-row2-dense-256-code-trim-an
 
 The as-drawn model reads worse on the same corners (arithmetic mean 0.629-0.692 %/code, carries -21.29 / -15.74 / -11.11 / -7.23 % at `tt`); its calibration-corner curves are in the same analysis.
 
-## 3. Population running Iq
+## 3. Population running Iq (P3 model)
 
-The [0052](0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md) method on the landed bank's own layout: 500 DR-0032 draws per process, each die calibrated at 27 C / 3.3 V and held across the 9-point grid ([analysis](../../sim/row4-w25r20/results/20261210T210844Z-population-iq-analysis/table_vs_w25r75.md)). Every die's seeds equal the `w2.5r75` campaign's, so each delta is matched on die and grid point.
+**Scope: these are P3-model results.** The population run simulates `rcosc_top_p3_cmphfix.spice` (fixed resistor 2.408 µm); the as-drawn bank has 3.440 µm. The 488/500 `ff` exceedance and the `tt` / `ss` current conclusions below are established for P3 and are not measured on the as-drawn bank.
+
+The [0052](0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md) method on the landed bank's own layout, P3 model: 500 DR-0032 draws per process, each die calibrated at 27 C / 3.3 V and held across the 9-point grid ([analysis](../../sim/row4-w25r20/results/20261210T214500Z-population-iq-analysis/table_vs_w25r75.md)). Every die's seeds equal the `w2.5r75` campaign's, so each delta is matched on die and grid point.
 
 | | `tt` | `ff` | `ss` |
 |---|---|---|---|
@@ -78,4 +80,4 @@ Row 8 (< 500 uA running, absolute figure at calibrated codes) is met over the wh
 ## Verification
 
 - `python3 -I -m pytest -p no:cacheprovider sim/row4-w25r20/`: the as-drawn model replays the committed P3 recipe and keeps the extracted lengths; the dense request differs from `sim/trim-dense/prepare.py`'s only in the code axis; every report gap stops a curve or a die from being read; the driver never falls back to a local solver.
-- `dense_tables.py` refuses the trim axis unless it matches the per-code benches within 0.001 % (observed 0 % on 21 points); `population_tables.py` refuses a leg without 500 distinct dice, fleet provenance, an identified engine and seed parity with the baseline.
+- `dense_tables.py` refuses the trim axis unless it matches the per-code benches within 0.001 % (observed 0 % on 21 points); `population_tables.py` refuses a leg without 500 distinct dice, fleet provenance, an identified engine, passing measurements, the slot's own process and expected bench hash (landed bench regenerated, baseline benches pinned) and seed parity with the baseline; `dense_tables.py` also requires passing `fosc` measurements and the recorded bench and DUT hashes in `environment.netlist_closure`.
