@@ -282,7 +282,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #332**: sim: row-5 L 0.7 um trim range and running Iq unchanged on schematic netlist (DR-0041)
 - **PR #331**: sim: re-confirm comparator-H mirror-load L 0.7 um on the real schematic netlist
 - **PR #330**: feat(design): comparator-H mirror-load L 0.7 um in schematic and netlists (DR-0039)
-- **PR #328**: sim: row-5 comparator-H mirror-load L 0.7 um stage re-run clears ff hot/low-V (+6.93 -> +1.65 pt); DR-0038
+- **PR #328**: sim: row-5 comparator-H mirror-load L 0.7 um stage re-run clears ff hot/low-V; DR-0038
 - **PR #326**: sim,spec: record comparator-H mirror-load L and tail current as the row-5 ff hot/low-V lever
 - **PR #325**: sim(row4-nonron): ss supply span is the bank pass gates, not parasitic C; re-centred 3x-W candidate (DR-0037)
 - **Issue #320** (closed): Row 4: isolate non-Ron ss supply dependence in trim-bank RC term and cut span >= 1.2 pt
@@ -298,6 +298,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #309**: sim(trim-dense): campaign slice 40, 42 more sch jobs on batch fleet (906/1536)
 - **PR #308**: docs(signoff): cite DR-0020 fixed-trim ruling in row 10
 - **Issue #287** (closed): signoff: drop stale 'awaits an operator ruling' on DR-0020 trim-code clause
+- **Issue #82** (closed): Run startup-time PVT factorial on batch fleet and close row 10 (follow-up to #78/PR #80)
 - **PR #307**: sim(trim-dense): run campaign slice 39 on batch fleet (jobs 823-864 of 1536)
 - **PR #225**: feat(sim): simulated 63-point startup factorial (61/63 pass, pre-re-centre design) and DR-0020 ratified
 - **PR #305**: refactor(layout): remove unused wire_l and wire_z helpers
@@ -309,6 +310,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #300**: sim(trim-dense): run campaign slice 37 on batch fleet (jobs 757-792 of 1536)
 - **PR #298**: sim(trim-dense): run campaign slice 36 on batch fleet (jobs 721-756 of 1536)
+- **PR #237**: sim(mc): item-6 Monte Carlo campaign on the P3 netlist, graded with klt yield (rows 4 and 5 fail, controls incomplete)
 - **PR #296**: sim(trim-dense): run campaign slice 35 on batch fleet (jobs 685-720 of 1536)
 - **PR #295**: refactor(design): use klt netlist in regen-netlist.sh
 - **PR #294**: sim(trim-dense): run campaign slice 34 on batch fleet (jobs 649-684 of 1536)
@@ -357,11 +359,13 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #253**: sim(trim-dense): run campaign slice 6 on batch fleet (jobs 118-163 of 1536)
 - **PR #252**: sim(trim-dense): run campaign slice 5 on batch fleet (jobs 77-116 of 1536)
 - **PR #250**: sim(trim-dense): run campaign slice 4 on batch fleet (jobs 62-76 of 1536)
+- **Issue #149** (closed): Guard refinement: worktree-write-confinement blocks sweep checkpoint bookkeeping
 - **PR #249**: docs: guard write-confinement investigation report and repro harness
 - **PR #248**: sim(trim-dense): run campaign slice 3 on batch fleet (jobs 42-61 of 1536)
 - **PR #245**: sim(trim-dense): campaign slice 2, 40 more batch jobs (42/1536)
 - **PR #242**: sim(trim-dense): freeze campaign manifest, validate batch driver on live fleet slice
 - **PR #241**: sim(trim-dense): resumable batch driver for the dense trim campaign
+- **PR #233**: sim(trim-dense): follow DUT pin order in prepare.py and record Step 0 batch gate
 - **PR #240**: docs(item5): cite the 0xA4 -> 0xA5 step in ROWS row 2
 - **PR #238**: sim(item5): re-centre calibration code to 0xA4 after the comparator-H fix (DR-0029)
 - **PR #234**: fix(comparator): narrow the comparator-H output pull-down so a logic high is produced at fs / -40 C
@@ -372,6 +376,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **Issue #103** (closed): Live trim-code transition bench: runt pulses and period excursions when code changes on a running oscillator
 - **PR #230**: sim(startup): fs/-40 C no-oscillation is a real settled-netlist failure; settled startup bench run
 - **PR #228**: sim(item5): run the 15-envelope corner campaign on the settled netlist; item 5 graded, still unmet
+- **PR #226**: sim(trim-transition): record partial nine-corner batch run and DR-0025
 - **PR #224**: feat(sim): measured 27-point clk waveform campaign, convergence check and DR-0025
 - **PR #223**: sim(recentre): P3 27-point batch confirmation and range/accuracy grader
 - **Issue #227** (closed): Investigate fs / -40 C / VDD >= 3.3 V no-oscillation on the settled netlist; run startup bench (row 9) on it
@@ -389,81 +394,50 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #217**: refactor: share git HEAD/dirty capture across sim drivers
 - **Issue #216** (closed): Consolidate duplicated git-revision helpers across sim drivers (inconsistent provenance on failure)
+- **PR #214**: docs: record failed batch preflight for waveform campaign
+- **Issue #91** (closed): Characterize clk output pulse width and period jitter (unspecified quantities the discipline model assumes)
+
+### 2026-10-29
+
+- **Issue #59** (closed): README: embed the fleet burndown chart (one line)
 
 ### 2026-10-28
 
-- **PR #237**: build: attest T1 items 1, 9 and 10 with klt --attest inventories and CI drift checks
 - **PR #208**: docs: state graded T1 verdict and missed ratified rows in README status
 - **Issue #207** (closed): T1 status: correct README status and maturity-ladder claim — graded 8/11, items 5/6/7 unmet, two ratified rows missed
 
 ### 2026-10-27
 
-- **PR #235**: refactor: share stream-generator scaffolding in flow/_stream_gen.py
-- **PR #233**: build: re-stamp LVS/STA evidence under klt 0.8.0, cite functional-verification for T1 item 5
-- **PR #229**: build: pin signoff grader to klayout-tools 0.8.0 and regenerate tier report
-- **PR #226**: refactor: share one load_module helper across flow scripts and tests
-- **PR #222**: docs(sim): document generated inputs and cold-clone runnability of benches
 - **PR #205**: chore: move signoff and ERC klt pins to 0.8.0
 - **Issue #203** (closed): Bump klayout-tools pin 0.4.0, 0.7.0, 2b1e55e51bb8 → 0.8.0
 
 ### 2026-10-23
 
-- **PR #197**: feat(sim): store new campaign evidence via klt artifact, commit only manifests
+- **PR #197**: feat(sim): store new campaign evidence via klt artifact manifests
 - **Issue #196** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-- **PR #214**: feat(sim): device-inclusive C_SN of the compact v2 array
 
 ### 2026-10-21
 
 - **PR #183**: ci: fold five offline-suite workflows into offline-suites matrix
 - **Issue #182** (closed): Consolidate five remaining offline-suite workflows into offline-suites.yml matrix
 
-### 2026-10-20
-
-- **PR #209**: feat: re-characterise C_SN, parasitics and leakage for the compact bitcell layouts
-- **Issue #100** (closed): Decision: 2T bitcell is 2.4x larger than public sky130 6T SRAM cell; README density requirement unmet
-
 ### 2026-10-17
 
-- **PR #215**: feat: add paired netlist/SDF identifier sanitizer and item 7 retry record
 - **PR #191**: sim(mc-groundwork): record retried batch smoke as a second diagnostic
 - **PR #189**: docs(signoff): record item-6 Monte Carlo groundwork status and open gaps
 - **Issue #186** (closed): T1 item 6: wire the DR-0022 mismatch injector into the MC bench, prove a klt yield envelope end to end, and declare the statistical row set
 - **PR #188**: feat(mc-groundwork): add --inject-mismatch flag to gen_bench
 - **PR #187**: feat(sim): add item-5 corner request set, row map and offline check
 - **Issue #185** (closed): T1 item 5: express the ratified spec rows as klt sim corner requests and declare the item-5 row set in the manifest
-- **PR #199**: refactor: share anchor-mutant helpers across integration mutation scripts
-- **PR #198**: refactor: share klt sim request skeleton across sim generators
-- **PR #193**: refactor: share mutation-check harness across digital run_mutation.sh scripts
-- **PR #186**: refactor(sim): share sha256 and decided() helpers via _evidence_common
-- **Issue #197** (closed): Consolidate anchor-style mutant helpers left over after #191 (3 run_mutation scripts)
-- **Issue #191** (closed): Consolidate duplicated mutation-harness loop across digital/*/run_mutation.sh
-- **Issue #187** (closed): Consolidate 6 copies of the gzip-aware JSON report loader into _evidence_common
-
-### 2026-10-16
-
-- **PR #181**: sim: re-qualify sense-stage under open_pdks f6eeac7
-- **PR #178**: docs(layout): re-qualify G5 layout and sign-off records under open_pdks f6eeac7
-- **Issue #172** (closed): Re-verify G5 layout and sign-off evidence under open_pdks f6eeac7
-- **Issue #170** (closed): Re-qualify G3 sense-path records under open_pdks f6eeac7
 
 ### 2026-10-15
 
 - **PR #176**: docs(spec): DR-0024 free-running rcosc_top, no enable pin
 - **Issue #131** (closed): Decision record: enable/standby interface for rcosc_top and the start event behind the Startup and Iq rows
-- **PR #173**: docs(pdk): inventory reference records to re-qualify under open_pdks f6eeac7
-- **Issue #175** (closed): docs(pdk): reconcile stamped-file counts in pdk-requalification-inventory.md
-- **Issue #117** (closed): Isolation-gate sizing and offset study: stored-'1' sense input erodes at fs/27 C with the #114 column slice
-- **Issue #114** (closed): Design the column periphery (precharge, write driver, column select) to replace ideal sources in the read/write studies
 
 ### 2026-10-14
 
 - **PR #172**: Item 7: batch klt pex campaign attempt (blocked on fleet PDK variant)
-
-### 2026-10-13
-
-- **PR #132**: ci: reproduce routability-corpus fixtures with flow/corpus.sh (#129)
-- **PR #155**: feat(leakage): geometry-matched access-device leakage at extracted AD/AS/PD/PS (#149)
-- **Issue #149** (closed): Geometry-matched access-device leakage: re-measure with extracted AD/AS/PD/PS (testbench passes none)
 
 ### 2026-10-12
 
@@ -487,11 +461,3 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #158**: design: re-centre the timing ladder for extracted parasitics, DR-0023 proposed (Part of #66)
 - **PR #157**: refactor(sim): consolidate remaining importlib loaders onto _module_loader
 - **Issue #155** (closed): Consolidate remaining importlib loaders in sim analyzers and tests onto _module_loader
-- **PR #153**: feat(layout): pin the array generation toolchain and compare --check output with the committed 4x4
-- **PR #151**: feat(digital): SPI-configured scheduler driving the phase sequencer (#146)
-- **PR #150**: Array-context C_SN comparison and proposed retention-input decision (#89)
-- **Issue #91** (closed): Committed 4x4 array GDS no longer reproduces from generate_array.sh with current klt (0.6.0 vs 0.7.0 geometry drift)
-- **Issue #89** (closed): Array-context storage-node capacitance is 17-22% below the single-cell C_SN used by retention
-- **Issue #157** (closed): Define the physical SPI crossing and reset architecture before controller synthesis
-- **Issue #156** (closed): Guard telemetry: retain confinement for unresolved scratch writes
-
