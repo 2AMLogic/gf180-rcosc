@@ -27,6 +27,8 @@ The stage run's DUT is stored under the generator's filename `rcosc_top_p3_probe
 
 The committed extraction misses row 4 at the drawn lengths. The `ss` span is 5.09 pt, 0.19 pt over the window, with the 3.6 V end 0.20 pt outside +2.0 %. The `tt` and `ff` spans stay inside (3.15 / 2.07 pt). The nominal-die stage grid (one die per process) is within the row 5 window, with as-drawn extrema of −4.77% and +2.55% against 48 MHz. Row 5 yield is tracked in [#317](https://github.com/2AMLogic/gf180-rcosc/issues/317).
 
+The 5.09 pt as-drawn and 4.43 pt P3 figures measure supply-induced drift at 27 °C on the nominal slow-process die. Population row 4 evidence, including mismatch and offset, remains open under #317.
+
 **Which figure stands.** Both, for two different DUTs. The P3 figure (4.43 pt) is the bank with the [0023](0023-recentre-timing-ladder-for-extracted-parasitics.md) ladder; the as-drawn figure (5.09 pt) is the bank the committed GDS draws. Every row 4 / 5 / 8 record since 0023 and 0049's extracted curves read a P3 model, because 0023 is `proposed` and the schematic keeps the pre-P3 ladder basis until it is ratified ([0054](0054-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md), alternatives). So the 0055 / 0056 pass is conditional: it reaches silicon only if 0023's x0.70 ladder is ratified and drawn. At the drawn lengths the `ss` calibration sits at 0xDD, and the span follows the code position, as [0055](0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md) found: `w2.5r75` reads 5.37 pt there.
 
 ## 2. Row 2: the step and carry miss widens
@@ -78,6 +80,7 @@ On the P3 model, zero of 4,500 sampled die/grid measurements reached the 500 µA
 
 - **Row 4 is open on the committed GDS as drawn** (`ss` 5.09 pt). The 4.43 pt of 0055 / 0056 is the P3 model's and depends on [0023](0023-recentre-timing-ladder-for-extracted-parasitics.md) being ratified and drawn. Until then a part made from `layout/cells/rcosc_top.gds` carries the longer ladder.
 - Row 2's step and monotonicity misses are larger than on the committed layout: this is the measured size of the cost [0055](0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md) named, for the operator's decision on the bank.
+- The bank remains unqualified for the row 6 USB full-speed timing target of ±0.25%. On the earlier trim curves, fractional-code dithering met the target on a windowed average only. Its performance on the landed bank remains unmeasured. [DR-0021](0021-runtime-discipline-trim-resolution-sof-loop-model.md)
 - Row 8's `ff` population exceedance grows with the bank (488 against 384 dice).
 - **Not done:** the #317 Monte Carlo rows on this bank, the five-temperature axis, the #202 signoff re-grade, and the landing of the x0.70 ladder in the schematic. Ratifying or superseding 0023, 0055 and 0056 is the operator's gate, not this record's.
 
