@@ -63,13 +63,23 @@ v {xschem version=3.4.7 file_version=1.2
 * ladder transform stays a simulation step applied to the extracted
 * lengths (12.8985 x 0.70 = 9.02895 um, the simulated variant's base
 * resistor).
+*
+* Re-sized again issue #614 (DR-0055 candidate `w2.5r20`, selected as the
+* campaign DUT by the 2026-12-10 disposition on #317): the sixteen pass
+* devices stay at the 2.5x widths above; only RFIX shortens, from 75 %% to
+* 20 %% of its issue-#16 length (12.8985 -> 3.4396 um = 17.198 x 0.20).
+* R0..R7 untouched. On its own rebuilt layout the ss supply span reads
+* 4.43 pt against the 4.9 pt window (DR-0055); the cost (trim range,
+* block-boundary dips, 0xFF Iq, RFIX mismatch) is recorded in the landing
+* record. The ladder x0.70 transform is a simulation step: 3.4396 x 0.70
+* = 2.40772 um.
 }
 G {}
 K {}
 V {}
 S {}
 E {}
-C {symbols/ppolyf_u_1k.sym} 0 0 0 0 {name=RFIX model=ppolyf_u_1k W=2u L=12.8985u m=1}
+C {symbols/ppolyf_u_1k.sym} 0 0 0 0 {name=RFIX model=ppolyf_u_1k W=2u L=3.4396u m=1}
 N 0 30 0 50 {}
 C {lab_pin.sym} 0 50 0 0 {name=l1 lab=p}
 N 0 -30 0 -50 {}

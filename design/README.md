@@ -430,6 +430,14 @@ regenerated netlist and the rebuilt layout now carry the bank, and the spec
 rows are re-measured on the rebuilt layout's own extraction under
 `sim/row4-w25r75/`.
 
+**Issue #614 (DR-0055 candidate `w2.5r20`).** The campaign DUT selected on
+#317 keeps the sixteen pass devices at the 2.5x widths above and shortens
+only `RFIX`, 12.8985 → 3.4396 µm (20 % of its issue-#16 length; ladder x0.70
+→ 2.40772 µm in simulation). The schematic, regenerated netlists and the
+tracked bench copies carry it; `design/check-netlist-consistency.py` and
+`design/regen-netlist.sh --check` pass. The row 4 span on its own extraction
+and the cost record are in the landing decision record.
+
 ### Root cause of the pre-#16 frequency/trim-range shortfall (issue #16)
 
 Issue #12's PVT campaign ([DR-0005](../spec/decision-records/0005-pvt-campaign-frequency-shortfall-spec-unchanged.md))

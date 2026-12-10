@@ -163,9 +163,9 @@ def test_real_netlist_full_coverage_and_dr0022_instances():
     sig = {m["instance"]: m["sigma_rel_at_unit_scale"] * 100 for m in man}
     assert sig["XR0"] == pytest.approx(0.82, abs=0.01)
     assert sig["XR7"] == pytest.approx(0.07, abs=0.01)
-    # DR-0022 lists RFIX at 0.17 % for its 17.198 um length; at the 12.8985 um of the adopted w2.5r75 bank (issue #337)
-    # the same area law gives 0.17 / sqrt(0.75) = 0.196 %
-    assert sig["XRFIX"] == pytest.approx(0.196, abs=0.005)
+    # DR-0022 lists RFIX at 0.17 % for its 17.198 um length; at the 3.4396 um of the w2.5r20 bank (issue #614)
+    # the same area law gives 0.17 / sqrt(0.20) = 0.38 %
+    assert sig["XRFIX"] == pytest.approx(0.381, abs=0.005)
     assert sig["XCTIMING"] == pytest.approx(0.07, abs=0.01)
 
 

@@ -101,7 +101,7 @@ SHEET_RHO_OHM_SQ = 1000.0  # ppolyf_u_1k, DR-0003 sec 5.1/6.1
 
 # klayout-tools#1551 workaround -- see module docstring.
 _R1_LENGTH_NUDGE_UM = 1.4966
-_RFIX_LENGTH_NUDGE_UM = 12.8986
+_RFIX_LENGTH_NUDGE_UM = 3.4397
 
 # -- issue #27 channel-routed cells (rcosc_comparator, rcosc_top) ------------
 #
