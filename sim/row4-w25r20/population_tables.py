@@ -27,6 +27,7 @@ T = load_module("row4_w25r20_calibrated_iq_tables", REPO / "sim" / "row4-calibra
 A = load_module("row4_w25r20_trim_dense_analyze2", REPO / "sim" / "trim-dense" / "analyze.py", reuse=False)
 BASE = REPO / "sim" / "row4-calibrated-iq" / "results" / "20261119T220503Z-cand-w25r75"
 N_DICE = 500
+MONTE_CARLO = {"n": N_DICE, "seed": G.G.SEED, "vary": "mismatch"}
 PROCS, LABS, LIMIT_UA = T.PROCS, T.LABS, T.LIMIT_UA
 TGT = 48.0e6
 #: sha256 of DR-0052's committed `w2.5r75` benches (`tb_<proc>.spice` in BASE): the input each baseline report must have run.
@@ -55,8 +56,16 @@ def read_process(rundir: Path, proc: str, bench_sha: str | None = None) -> tuple
     if d is None:
         return [], [err]
     env = d.get("environment") or {}
-    if str(d.get("status")).lower() in A.BAD_REPORT_STATUS or d.get("refused"):
-        problems.append(f"report status {d.get('status')!r}")
+    if d.get("status") != "pass" or d.get("refused"):
+        problems.append(f"report status {d.get('status')!r}, expected 'pass'")
+    settings = env.get("monte_carlo")
+    if not isinstance(settings, dict):
+        problems.append("environment.monte_carlo is missing or not an object")
+    else:
+        for field, expected in MONTE_CARLO.items():
+            actual = settings.get(field)
+            if type(actual) is not type(expected) or actual != expected:
+                problems.append(f"environment.monte_carlo.{field} is {actual!r}, expected {expected!r}")
     if not env.get("remote"):
         problems.append("report was not executed on the batch fleet (environment.remote missing)")
     if d.get("synthetic") or env.get("synthetic"):
@@ -67,6 +76,8 @@ def read_process(rundir: Path, proc: str, bench_sha: str | None = None) -> tuple
             problems.append(f"report bench hash {env.get('netlist_sha256')!r} is not the expected {proc} bench {bench_sha[:12]}")
     if A.engine_version_or_none(env.get("engine_version")) is None:
         problems.append(f"environment.engine_version {env.get('engine_version')!r} does not identify the engine")
+    if problems:
+        return [], problems
     corners = d.get("corners") or []
     ids = sorted(c.get("monte_carlo", {}).get("sample_index") for c in corners)
     if ids != list(range(N_DICE)):
@@ -114,9 +125,8 @@ def tables(canddir: Path, outdir: Path, base: Path = BASE, cand_sha: dict | None
         cand, problems = read_process(canddir, proc, cand_sha.get(proc))
         base_dies, base_problems = read_process(base, proc, base_sha.get(proc))
         problems = problems + [f"baseline {x}" for x in base_problems]
-        b = {d["k"]: d for d in base_dies}
-        par = seed_parity(cand, base_dies)
-        if par != N_DICE:
+        par = None if problems else seed_parity(cand, base_dies)
+        if par is not None and par != N_DICE:
             problems.append(f"seed parity with the baseline: {par} of {N_DICE} dice")
         p = {"dice": len(cand), "seed_parity_with_baseline": par, "problems": problems}
         summary["procs"][proc] = p
@@ -124,6 +134,7 @@ def tables(canddir: Path, outdir: Path, base: Path = BASE, cand_sha: dict | None
         if problems:
             L += [f"- PROBLEM: {x}" for x in problems] + [""]
             continue
+        b = {d["k"]: d for d in base_dies}
         rows = [(d["iq"][lab], pct(d["iq"][lab], b[d["k"]]["iq"][lab]), d, lab) for d in cand for lab in LABS]
         over = [r for r in rows if r[0] >= LIMIT_UA]
         over_b = [r for r in rows if b[r[2]["k"]]["iq"][r[3]] >= LIMIT_UA]

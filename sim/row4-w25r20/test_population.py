@@ -106,8 +106,9 @@ def _run(root, path, scale=1.0, seeds=None, n=N, status="pass", remote=True, fai
                            status="fail" if k == fail_die else status, proc=proc) for k in range(n)]
         ((d / f"report_{proc}.json") if flat else (d / proc / "report.json")).parent.mkdir(parents=True, exist_ok=True)
         ((d / f"report_{proc}.json") if flat else (d / proc / "report.json")).write_text(json.dumps({
-            "status": "pass" if status == "pass" and fail_die is None else "fail", "corners": corners,
+            "status": status, "corners": corners,
             "environment": {"engine_version": engine, "netlist_sha256": SHA[(bench or path, proc)],
+                            "monte_carlo": {"n": N, "seed": 20261008, "vary": "mismatch"},
                             "netlist_closure": [{"sha256": SHA[(bench or path, proc)]}], "remote": {"provider": "aws-batch-fleet"} if remote else None}}))
     return d
 
@@ -223,3 +224,36 @@ def test_committed_population_run_is_bound_to_the_landed_bench():
         assert T.read_process(run, proc, want[proc])[1] == []
         assert T.read_process(T.BASE, proc, T.BASE_BENCH_SHA[proc])[1] == []
         assert T.read_process(T.BASE, proc, want[proc])[1]  # the old bank is not the landed one
+
+
+@pytest.mark.parametrize("bank", ["cand", "base"])
+@pytest.mark.parametrize("field, value, expected", [
+    ("status", None, "report status"),
+    ("status", "inconclusive", "report status"),
+    ("monte_carlo", None, "monte_carlo"),
+    ("vary", "process", "monte_carlo.vary"),
+    ("n", 499, "monte_carlo.n"),
+    ("seed", 20261009, "monte_carlo.seed"),
+])
+def test_population_requires_passing_reports_from_the_mismatch_campaign(tmp_path, bank, field, value, expected):
+    cand = _run(tmp_path, "cand")
+    base = _run(tmp_path, "base", flat=True)
+    path = cand / "ff" / "report.json" if bank == "cand" else base / "report_ff.json"
+    report = json.loads(path.read_text())
+    if field == "status":
+        settings = report
+    elif field == "monte_carlo":
+        settings = report["environment"]
+    else:
+        settings = report["environment"]["monte_carlo"]
+    if value is None:
+        del settings[field]
+    else:
+        settings[field] = value
+    path.write_text(json.dumps(report))
+
+    processes = tbl(cand, tmp_path / "out", base)["procs"]
+    assert any(expected in problem for problem in processes["ff"]["problems"])
+    assert processes["ff"]["seed_parity_with_baseline"] is None
+    assert "cells_ge_limit" not in processes["ff"]
+    assert processes["tt"]["problems"] == processes["ss"]["problems"] == []

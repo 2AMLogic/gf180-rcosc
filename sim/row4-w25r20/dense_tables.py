@@ -16,7 +16,7 @@ corner `pass` and exactly one passing `fosc`.
 """
 import csv
 import json
-import re
+import math
 import sys
 from pathlib import Path
 
@@ -34,17 +34,22 @@ PROCS = ("tt", "ff", "ss")
 #: DR-0049's verdict: the committed layout's `ext` (P3) curves this campaign's `p3` model is read against.
 DR0049 = REPO / "sim" / "trim-dense" / "results" / "20261120T2330Z-verdict" / "results.json"
 #: DR-0055's per-code static-source benches of the same `p3` model at tt / 27 C / 3.3 V (the parity reference).
-PARITY_SOURCES = (REPO / "sim" / "row4-layout-gap" / "results" / "20261210T022643Z-calib-w2.5r20-coarse",
-                  REPO / "sim" / "row4-layout-gap" / "results" / "20261210T024746Z-calib-w2.5r20-fine")
+PARITY_SCANS = (
+    ("20261210T022643Z-calib-w2.5r20-coarse", (0x00, *range(0x88, 0xC1, 4), 0xFF)),
+    ("20261210T024746Z-calib-w2.5r20-fine", (0xA1, 0xA2, 0xA3, 0xA5)),
+)
+PARITY_SOURCES = tuple(REPO / "sim" / "row4-layout-gap" / "results" / name for name, _ in PARITY_SCANS)
 #: The two benches are the same circuit, sources and `.meas` cards, so the axis is accepted only when they agree to
 #: 10 ppm of frequency: 0.3 % of the half-LSB (0.156863 %), far under the engine A/B DR-0049 accepted (0.1328 %).
 PARITY_TOL_PCT = 1.0e-3
-STATIC_RE = re.compile(r"request_(tt|ff|ss)_c([0-9A-F]{2})$")
 
 
 def _fosc(corner: dict):
     """The corner's one `fosc` value, only when that measurement passed."""
-    ms = [m for m in corner.get("measurements") or [] if isinstance(m, dict) and m.get("name") == "fosc"]
+    measurements = corner.get("measurements")
+    if not isinstance(measurements, list):
+        return None
+    ms = [m for m in measurements if isinstance(m, dict) and m.get("name") == "fosc"]
     return ms[0].get("value") if len(ms) == 1 and ms[0].get("status") == "pass" else None
 
 
@@ -63,7 +68,7 @@ def read_curve(run: Path, e: dict) -> dict:
     bad = lambda kind, detail: problems.append({"kind": kind, "code": None, "detail": detail})  # noqa: E731
     if rec["synthetic"]:
         bad("synthetic", "synthetic report inside a measured run")
-    if str(d.get("status")).lower() in A.BAD_REPORT_STATUS or d.get("refused"):
+    if d.get("status") != "pass" or d.get("refused"):
         bad("failed", f"report status {d.get('status')!r} {d.get('error') or ''}".rstrip())
     if not env.get("remote"):
         bad("failed", "report was not executed on the batch fleet (environment.remote missing)")
@@ -74,6 +79,8 @@ def read_curve(run: Path, e: dict) -> dict:
         bad("failed", "report bench hash is missing or does not match the generated testbench")
     if e["dut_sha256"] not in closure:
         bad("failed", "report netlist_closure does not include the recorded DUT hash")
+    if problems:
+        return rec | {"status": "INVALID", "problems": problems}
     for c in d.get("corners") or []:
         code = (c.get("params") or {}).get(PARAM)
         if isinstance(code, bool) or not isinstance(code, int) or not 0 <= code < N:
@@ -124,30 +131,64 @@ def compare(curve: dict, base: dict) -> dict:
                              "committed_layout_ext": [A._fmt_tr(t) for t in base["summary"]["non_positive_transitions"]]}}
 
 
-def static_points() -> dict[int, float]:
-    """code -> fosc of DR-0055's per-code static-source benches at tt / 27 C / 3.3 V on the same `p3` model."""
-    out = {}
-    for d in PARITY_SOURCES:
-        for p in sorted(list(d.glob("art/*/report.json")) + list(d.glob("*/report.json"))):
-            m = STATIC_RE.fullmatch(p.parent.name)
-            if m and m.group(1) == "tt":
-                rep = json.loads(p.read_text())
-                if rep.get("status") == "pass" and rep.get("corners"):
-                    out[int(m.group(2), 16)] = _fosc(rep["corners"][0])
-    return out
+def _read_static_point(scan: Path | None, code: int) -> tuple[float | None, str | None]:
+    if scan is None:
+        return None, "missing reference scan"
+    request = f"request_tt_c{code:02X}/report.json"
+    path = next((p for p in (scan / request, scan / "art" / request) if p.is_file()), None)
+    if path is None:
+        return None, "missing reference report"
+    report, error = evidence_common.load_klt_report(path)
+    if report is None:
+        return None, error
+    if report.get("status") != "pass" or report.get("refused"):
+        return None, f"reference report status {report.get('status')!r}, expected 'pass'"
+    if report.get("synthetic"):
+        return None, "reference report is marked synthetic"
+    corners = report.get("corners")
+    if not isinstance(corners, list) or len(corners) != 1 or not isinstance(corners[0], dict):
+        return None, "expected one reference corner"
+    corner = corners[0]
+    if corner.get("status") != "pass":
+        return None, f"reference corner status {corner.get('status')!r}, expected 'pass'"
+    if corner.get("process") != "tt" or corner.get("temperature_c") != 27.0:
+        return None, "expected the tt reference corner at 27 C"
+    frequency = _fosc(corner)
+    if type(frequency) not in (int, float) or not math.isfinite(frequency) or frequency <= 0:
+        return None, "expected exactly one passing fosc with a positive, finite frequency"
+    return frequency, None
+
+
+def static_points() -> tuple[dict[int, float], list[str]]:
+    """Read all 21 expected DR-0055 points and identify reports that cannot be used for parity."""
+    sources = {path.name: path for path in PARITY_SOURCES}
+    points, problems = {}, []
+    for name, codes in PARITY_SCANS:
+        for code in codes:
+            frequency, error = _read_static_point(sources.get(name), code)
+            if error is not None:
+                problems.append(f"DR-0055 {name} code 0x{code:02X}: {error}")
+            else:
+                points[code] = frequency
+    return points, problems
 
 
 def parity(curve: dict) -> dict:
     """The `tcode` axis against the per-code benches: every committed `tt` point re-read from the dense curve."""
+    points, problems = static_points()
     pairs = []
-    for code, fs in sorted(static_points().items()):
+    for code, fs in sorted(points.items()):
         fd = curve["freqs_hz"][code]
         pairs.append({"code": code, "code_hex": f"0x{code:02X}", "static_hz": fs, "axis_hz": fd,
                       "delta_pct": 100.0 * (fd / fs - 1.0)})
     worst = max(pairs, key=lambda p: abs(p["delta_pct"])) if pairs else None
-    return {"reference": [str(d.relative_to(REPO)) for d in PARITY_SOURCES], "tolerance_pct": PARITY_TOL_PCT,
-            "n_points": len(pairs), "max_abs_delta_pct": None if worst is None else abs(worst["delta_pct"]),
-            "within_tolerance": bool(pairs) and abs(worst["delta_pct"]) <= PARITY_TOL_PCT, "pairs": pairs}
+    max_delta = None if worst is None else abs(worst["delta_pct"])
+    result = {"reference": [str(d.relative_to(REPO) if d.is_relative_to(REPO) else d) for d in PARITY_SOURCES],
+              "tolerance_pct": PARITY_TOL_PCT, "n_points": len(pairs), "max_abs_delta_pct": max_delta,
+              "within_tolerance": not problems and max_delta is not None and max_delta <= PARITY_TOL_PCT, "pairs": pairs}
+    if problems:
+        result["problems"] = problems
+    return result
 
 
 def calibration(curve: dict) -> dict:
@@ -175,9 +216,11 @@ def analyse(run: Path) -> dict:
     ok = [c for c in curves if c["status"] == "OK" and c["variant"] == "p3" and c["process"] == "tt"
           and c["temperature_c"] == 27.0 and c["vdd_v"] == 3.3]
     par = parity(ok[0]) if ok else None
-    if par is not None and not par["within_tolerance"]:
-        errors.append(f"tcode axis and the per-code benches disagree by more than {PARITY_TOL_PCT} % "
-                      f"(max {par['max_abs_delta_pct']} %)")
+    if par is not None:
+        errors.extend(par.get("problems", []))
+        if par["max_abs_delta_pct"] is not None and par["max_abs_delta_pct"] > PARITY_TOL_PCT:
+            errors.append(f"tcode axis and the per-code benches disagree by more than {PARITY_TOL_PCT} % "
+                          f"(max {par['max_abs_delta_pct']} %)")
     valid = bool(curves) and all(c["status"] == "OK" for c in curves) and not errors
     return {"banner": evidence_common.banner(False) if valid else A.NOPROV_BANNER, "synthetic": False,
             "all_curves_valid": valid, "run_errors": errors, "engine_versions_in_reports": engines,
@@ -208,10 +251,11 @@ def write(out: Path, res: dict) -> None:
         L.append(f"- RUN ERROR: {e}")
     p = res["parity"]
     if p:
+        parity_status = "INCOMPLETE" if p.get("problems") else ("within" if p["within_tolerance"] else "OUTSIDE")
         L += ["## `tcode` axis against the per-code benches (DR-0055, tt / 27 C / 3.3 V)", "",
               f"{p['n_points']} committed points re-read from the dense curve; max |delta| "
               f"{'n/a' if p['max_abs_delta_pct'] is None else format(p['max_abs_delta_pct'], '.3g')} % against a "
-              f"{p['tolerance_pct']} % tolerance: {'within' if p['within_tolerance'] else 'OUTSIDE'}.", ""]
+              f"{p['tolerance_pct']} % tolerance: {parity_status}.", ""]
     for c in res["curves"]:
         L += [f"## {c['tag']}: {c['status']}", ""]
         for pr in c.get("problems", [])[:50]:

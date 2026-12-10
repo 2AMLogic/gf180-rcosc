@@ -9,6 +9,7 @@ Run:  python3 -I -m pytest -p no:cacheprovider sim/row4-w25r20/test_dense.py
 """
 import json
 import math
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -132,6 +133,8 @@ def test_read_curve_ok_and_the_dr0049_statistics(tmp_path):
 
 @pytest.mark.parametrize("mutate, kinds", [
     (lambda r: r.update(status="error"), ["failed"]),
+    (lambda r: r.update(status="inconclusive"), ["failed"]),
+    (lambda r: r.pop("status"), ["failed"]),
     (lambda r: r["environment"].update(remote=None), ["failed"]),
     (lambda r: r["environment"].update(engine_version="ngspice-47.x"), ["failed"]),
     (lambda r: r["environment"].update(netlist_sha256="zzz"), ["failed"]),
@@ -168,10 +171,12 @@ def test_parity_calibration_and_comparison():
     f = _ramp(base=47.9e6, step=1e3)
     curve = {"freqs_hz": [f[k] for k in range(256)], "summary": A.summarize([f[k] for k in range(256)]),
              "mean_step_pct": 0.1}
+    pts, problems = T.static_points()
+    assert problems == []
     p = T.parity(curve)
-    assert p["n_points"] == len(T.static_points()) == 21 and p["within_tolerance"] is False
+    assert p["n_points"] == len(pts) == 21 and p["within_tolerance"] is False
     assert p["max_abs_delta_pct"] > T.PARITY_TOL_PCT
-    exact = {"freqs_hz": [T.static_points().get(k, 1.0) for k in range(256)], "summary": None, "mean_step_pct": 0.0}
+    exact = {"freqs_hz": [pts.get(k, 1.0) for k in range(256)], "summary": None, "mean_step_pct": 0.0}
     assert T.parity(exact)["within_tolerance"] is True and T.parity(exact)["max_abs_delta_pct"] == 0.0
     k = T.calibration(curve)
     assert k == {"code": 100, "code_hex": "0x64", "f_hz": 48.0e6, "error_pct": 0.0, "f_00_hz": 47.9e6,
@@ -187,10 +192,47 @@ def test_committed_references_replay():
     base = T.dr0049_ext()
     assert sorted(base) == ["ff_85C_3p6V", "ss_m40C_3p0V", "tt_27C_3p3V"]
     assert round(base["tt_27C_3p3V"]["summary"]["f_first_hz"] / 1e6, 3) == 28.652
-    pts = T.static_points()
+    pts, problems = T.static_points()
+    assert problems == []
     assert sorted(pts) == [0x00, 0x88, 0x8C, 0x90, 0x94, 0x98, 0x9C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA8, 0xAC,
                            0xB0, 0xB4, 0xB8, 0xBC, 0xC0, 0xFF]
     assert round(pts[0xA3] / 1e6, 3) == 47.881 and round(pts[0xFF] / 1e6, 3) == 116.959
+
+
+@pytest.mark.parametrize("problem", ["missing coarse scan", "report failed", "corner failed",
+                                     "measurement failed", "zero frequency", "non-finite frequency"])
+def test_dense_analysis_refuses_incomplete_or_unusable_reference(tmp_path, monkeypatch, problem):
+    run = HERE / "results" / "20261210T202949Z-row2-dense"
+    coarse, fine = T.PARITY_SOURCES
+    copied_scan = tmp_path / coarse.name
+    monkeypatch.setattr(T, "PARITY_SOURCES", (copied_scan, fine))
+    if problem != "missing coarse scan":
+        shutil.copytree(coarse, copied_scan)
+        path = copied_scan / "art" / "request_tt_c00" / "report.json"
+        report = json.loads(path.read_text())
+        corner = report["corners"][0]
+        result = next(m for m in corner["measurements"] if m["name"] == "fosc")
+        if problem == "report failed":
+            report["status"] = "fail"
+        elif problem == "corner failed":
+            corner["status"] = "fail"
+        elif problem == "measurement failed":
+            result["status"] = "fail"
+        elif problem == "zero frequency":
+            result["value"] = 0
+        else:
+            result["value"] = float("nan")
+        path.write_text(json.dumps(report))
+
+    out = tmp_path / "analysis"
+    assert T.main([str(run), str(out)]) == 1
+    data = json.loads((out / "results.json").read_text())
+    assert data["all_curves_valid"] is False
+    assert data["parity"]["within_tolerance"] is False
+    assert data["parity"]["n_points"] == (4 if problem == "missing coarse scan" else 20)
+    assert any("0x00" in err for err in data["parity"]["problems"])
+    assert any("0x00" in err for err in data["run_errors"])
+    assert "0x00" in (out / "summary.md").read_text()
 
 
 def test_analyse_and_write_on_a_synthetic_run(tmp_path):
