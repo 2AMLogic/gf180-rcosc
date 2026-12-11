@@ -17,6 +17,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #601**: feat: land the adopted w2.5r75 trim bank in schematic, netlist and layout; on the rebuilt extraction the ss span is 5.37 pt (row 4 open)
 - **Issue #616** (closed): WORK_LOG.md's older history records another repository's PRs and issues
 - **Issue #612** (closed): Row 4: search bank candidates measured on their own rebuilt layout (ss span <= 4.9 pt)
+- **Issue #337** (closed): Measure running Iq at per-die calibrated codes for w3r65 and w2.5r75 before row 4 adoption
 
 ### 2026-12-08
 
