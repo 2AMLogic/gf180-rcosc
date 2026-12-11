@@ -9,6 +9,16 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-10
+
+- **PR #618**: docs: remove foreign records from the oscillator work log
+- **PR #617**: feat(row4): land the w2.5r20 trim bank and document the P3 model's 4.43 pt ss span (DR-0056)
+- **PR #613**: feat(row4): own-layout bank candidate search; w2.5r20 clears ss span (4.43 pt), gap attributed (DR-0055)
+- **PR #601**: feat: land the adopted w2.5r75 trim bank in schematic, netlist and layout; on the rebuilt extraction the ss span is 5.37 pt (row 4 open)
+- **Issue #616** (closed): WORK_LOG.md's older history records another repository's PRs and issues
+- **Issue #612** (closed): Row 4: search bank candidates measured on their own rebuilt layout (ss span <= 4.9 pt)
+- **Issue #337** (closed): Measure running Iq at per-die calibrated codes for w3r65 and w2.5r75 before row 4 adoption
+
 ### 2026-12-08
 
 - **PR #610**: sim+spec(row4-iq): tail W x0.80 clears ff hot/high-V 500 uA at calibrated codes on w2.5r75; x0.85 leaves 3 cells (DR-0053)
