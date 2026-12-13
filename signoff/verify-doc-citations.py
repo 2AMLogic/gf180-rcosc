@@ -48,7 +48,7 @@ BENCH_MENTION_RE = re.compile(r"(?:sim/)?([A-Za-z0-9_-]+)/(?:results|corners)\b|
 MARKER_RE = re.compile(r"superseded|historical|\(was\b", re.I)
 HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.*)$")
 
-EXCLUDED_PREFIXES = (".loom/", ".claude/", ".git/")
+EXCLUDED_PREFIXES = (".loom/", ".claude/", ".agents/", ".git/")
 
 
 def tracked_markdown() -> list[str]:
