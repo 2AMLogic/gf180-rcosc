@@ -2,6 +2,37 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-15
+
+- **PR #176**: docs(spec): DR-0024 free-running rcosc_top, no enable pin
+- **Issue #131** (closed): Decision record: enable/standby interface for rcosc_top and the start event behind the Startup and Iq rows
+
+### 2026-10-14
+
+- **PR #172**: Item 7: batch klt pex campaign attempt (blocked on fleet PDK variant)
+
+### 2026-10-12
+
+- **Issue #148** (closed): Auditor Capability Request: Python runtime for offline signoff validation
+
+### 2026-10-11
+
+- **PR #168**: test: offline negative fixtures for signoff artifact provenance and binding guards
+- **Issue #165** (closed): Signoff: add offline negative fixtures for artifact provenance and binding guards
+- **Issue #68** (closed): signoff docs: correct post-layout open_pdks revision disclosure and stale 'pinned grader' wording (follow-up to #67)
+- **Issue #98** (closed): Prepare offline trim-code batch requests and step-analysis harness
+- **Issue #150** (closed): Tests: cover unresolved recursive deletion and shared-stash guard denials
+- **Issue #153** (closed): CI: preserve all started signoff checks while superseding pending runs
+- **Issue #161** (closed): Guard decision: preserve installed-file write protection for unresolved scratch fixture copies
+- **Issue #163** (closed): Signoff: reject duplicate item keys before comparing fresh and committed grades
+- **PR #160**: test: add offline regression suite for guard scratch-protection denials
+- **PR #162**: CI: preserve all started signoff checks while superseding pending runs
+- **PR #164**: docs: correct per-run open_pdks record and ERC/grader wording (#68)
+- **PR #166**: signoff: reject duplicate item keys before comparing grades
+- **PR #167**: Offline dense trim-code batch request generator and step analyzer (#98)
+- **PR #158**: design: re-centre the timing ladder for extracted parasitics, DR-0023 proposed (Part of #66)
+- **PR #157**: refactor(sim): consolidate remaining importlib loaders onto _module_loader
+- **Issue #155** (closed): Consolidate remaining importlib loaders in sim analyzers and tests onto _module_loader
 ### 2026-10-10
 
 - **PR #154**: fix(sim): default legacy sweep drivers to --jobs 2 (#139)
