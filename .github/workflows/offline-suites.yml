@@ -30,6 +30,9 @@ name: Offline suites
 #     running-Iq request generator builds through the shared request builder
 #     instead of a rewritten calibration request, reproducing the committed
 #     request and bench files byte for byte (issue #599).
+#   - row4-calibrated-iq-offline: the calibrated-Iq control deck generator
+#     renders its deck-mode `.lib` directives from the shared PDK settings
+#     (issue #626), so control and candidate stay on one model configuration.
 #   - recentre-pexlib-offline: the DR-0023 P3 ladder transform in sim/recentre/pexlib.py
 #     scales every trim-ladder resistor and fails loudly on a partial transform (issue #337).
 #   - row4-w25r75-dut-offline: the DUT extracted from the rebuilt layout is the
@@ -100,6 +103,8 @@ jobs:
             tests: sim/row45-rerun/test_row8_table.py
           - name: row45-request-generators-offline
             tests: sim/row4-w3r65/test_gen.py sim/row45-rerun/test_gen_screen.py sim/row45-rerun/test_gen_row5_iq.py
+          - name: row4-calibrated-iq-offline
+            tests: sim/row4-calibrated-iq/test_gen.py
           - name: iq-attribution-offline
             tests: sim/iq-attribution/test_iq_report.py sim/iq-attribution/test_stage_map.py
           - name: pvt-postlayout-offline
