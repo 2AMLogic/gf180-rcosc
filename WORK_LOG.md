@@ -9,6 +9,12 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-17
+
+- **PR #627**: Bump Repo Skills 0.27.8 -> 0.29.20
+- **PR #628**: refactor(sim): derive control deck .lib lines from shared settings
+- **Issue #626** (closed): Derive calibrated-Iq control deck model directives from shared PDK settings
+
 ### 2026-12-16
 
 - **PR #624**: chore(loom): resync installed Loom to v0.20.144
