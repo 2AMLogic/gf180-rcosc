@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-19
+
+- **PR #630**: feat(signoff): cite a klt pex post-layout report for T1 item 7
+- **Issue #70** (closed): Item 7: produce a grader-readable klt pex report for the current rcosc_top layout
+
 ### 2026-12-17
 
 - **PR #627**: Bump Repo Skills 0.27.8 -> 0.29.20
@@ -445,13 +450,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #183**: ci: fold five offline-suite workflows into offline-suites matrix
 - **Issue #182** (closed): Consolidate five remaining offline-suite workflows into offline-suites.yml matrix
-
-### 2026-10-17
-
-- **PR #191**: sim(mc-groundwork): record retried batch smoke as a second diagnostic
-- **PR #189**: docs(signoff): record item-6 Monte Carlo groundwork status and open gaps
-- **Issue #186** (closed): T1 item 6: wire the DR-0022 mismatch injector into the MC bench, prove a klt yield envelope end to end, and declare the statistical row set
-- **PR #188**: feat(mc-groundwork): add --inject-mismatch flag to gen_bench
-- **PR #187**: feat(sim): add item-5 corner request set, row map and offline check
-- **Issue #185** (closed): T1 item 5: express the ratified spec rows as klt sim corner requests and declare the item-5 row set in the manifest
 
