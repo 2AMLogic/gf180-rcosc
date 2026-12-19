@@ -9,11 +9,11 @@ open-source xschem + ngspice flow.
 **Status: spec ratified; T1 not awarded.**
 <!-- current-t1-status:begin -->
 The graded T1 verdict in
-[`signoff/signoff-report.json`](signoff/signoff-report.json) is **8 of 11
-items met, tier not yet awarded** — items 5 (corner verification), 6
-(Monte Carlo) and 7 (post-layout) are unmet, with reasons `check_failed`,
-`negative_control_not_detected` and `no_evidence`. The grade rests on the
-2026-11-06 campaigns. Item 5, on
+[`signoff/signoff-report.json`](signoff/signoff-report.json) is **9 of 11
+items met, tier not yet awarded** — items 5 (corner verification) and 6
+(Monte Carlo) are unmet, with reasons `check_failed` and
+`negative_control_not_detected`. The grade rests on the 2026-11-06
+campaigns and the 2026-12-19 post-layout run. Item 5, on
 [`sim/item5/results/20261106T051832Z/`](sim/item5/results/20261106T051832Z/summary.md)
 (trim code `0xA9` held across corners): **post-trim accuracy** — rows 4
 and 5 — fails with one code held across process corners (7/21 and 22/63
@@ -23,8 +23,16 @@ ratified 0.314 %/code, with both range ends passing (28.202 / 73.502 MHz
 against 28.8 / 67.2 MHz); row 8 draws 576.2 uA at `ff`/85 °C/3.6 V at the
 `tt` calibration code against the < 500 uA limit. Item 6's Monte Carlo
 campaign (`sim/mc/results/20261106T072000Z/`) reports
-`negative_control_not_detected`. Item 7 has no `klt pex` report and is
-owned by [issue #70](https://github.com/2AMLogic/gf180-rcosc/issues/70).
+`negative_control_not_detected`. Item 7 (post-layout) is met since
+2026-12-19 on the `klt pex` report
+[`sim/pvt-postlayout/results/20261219T162816Z-klt-pex/`](sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.klt-pex.json)
+([issue #70](https://github.com/2AMLogic/gf180-rcosc/issues/70)): 27
+corner-endpoint points, schematic against parasitic-extracted netlist, both
+legs on the batch fleet — and the extracted oscillator is **27.21–32.34 %
+slower at every point** at trim `0xA3` (39.36–71.78 MHz schematic against
+28.30–48.75 MHz extracted, mean −29.97 %). `met` there means the
+post-layout re-simulation exists and is pinned to the current layout; no
+spec row is claimed post-layout.
 The design has moved since this grade — the current row-by-row position
 is in [`docs/ROADMAP.md`](docs/ROADMAP.md) (§ "Where it stands") and
 [`signoff/README.md`](signoff/README.md) (§ "Current verdict, and the
@@ -123,7 +131,7 @@ PVT, layout DRC/LVS-clean — rebuilt for the comparator-H mirror-load
 change (L 1.0 → 0.7 µm,
 [DR-0039](spec/decision-records/0039-row5-comparator-h-mirror-load-l07-landed-in-schematic-and-netlist-layout-lvs-not-rebuilt.md),
 [DR-0042](spec/decision-records/0042-row5-comparator-h-mirror-load-l07-layout-rebuilt-drc-clean-lvs-match-extraction-reconfirm-and-mismatch-open.md))
-— with the graded T1 verdict still 8 of 11 items met (status block
+— with the graded T1 verdict at 9 of 11 items met (status block
 above). The post-grade design position, by ratified row
 ([`docs/ROADMAP.md`](docs/ROADMAP.md) § "Where it stands";
 [`signoff/README.md`](signoff/README.md) § "Current verdict, and the
@@ -152,9 +160,13 @@ row 2's nominal LSB step is 0.539 %/code against the ratified
 `ff`/85 °C/3.6 V. Every record behind this paragraph (DR-0038 through
 DR-0045) is `Status: proposed` — none is ratified and none of it is
 re-graded; the graded verdict in the status block above remains the
-verdict of record. The post-layout rung is not complete (item 7 is owned
-by [issue #70](https://github.com/2AMLogic/gf180-rcosc/issues/70)), so
-the shuttle-seat rung is not yet in reach; no silicon exists.**
+verdict of record. The post-layout rung now carries graded evidence —
+item 7 is `met` on the `klt pex` report of 2026-12-19
+([issue #70](https://github.com/2AMLogic/gf180-rcosc/issues/70)), which
+finds the extracted oscillator 27.21–32.34 % slower than the schematic at
+every point at the fixed code — but no ratified accuracy row is claimed
+post-layout and items 5 and 6 are still unmet, so the shuttle-seat rung is
+not yet in reach; no silicon exists.**
 
 The comparator/bias-path PVT
 revision ([issue #39](https://github.com/2AMLogic/gf180-rcosc/issues/39),

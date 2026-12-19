@@ -3,8 +3,10 @@
 signoff/verify-report.py (issue #165).
 
 Covers ``verify_pins``, ``_binding_shape_problems``, ``verify_bindings``,
-``verify_inventories`` and ``verify_power_delivery_citation``. Grade-row
-comparison (``grade_drift``) is owned by test_verify_report_drift.py (#163).
+``verify_inventories``, ``verify_power_delivery_citation`` and, for T1 item
+7's ``klt pex`` citation, ``verify_post_layout_citation`` (issue #70).
+Grade-row comparison (``grade_drift``) is owned by
+test_verify_report_drift.py (#163).
 
 Stdlib ``unittest`` only. Each test builds a valid synthetic repository tree in
 a temporary directory with REAL sha256 digests computed from the fixture
@@ -42,6 +44,11 @@ _PATCHED = (
     "ITEM11_ERC_ENVELOPE",
     "ITEM11_ERC_ARTIFACT",
     "ITEM11_ERC_SPEC",
+    "ITEM7_REPORT_DIR",
+    "ITEM7_REPORT",
+    "ITEM7_EXTRACTED",
+    "ITEM7_REQUESTS",
+    "ITEM7_DUT",
 )
 
 GDS = "layout/cells/rcosc_top.gds"
@@ -55,6 +62,16 @@ DESIGN_INV = "signoff/design-sources-inventory.md"
 TB_INV = "signoff/testbench-inventory.md"
 PROPOSAL = "docs/chipalooza/challenge-5-proposal.md"
 WORKFLOW = ".github/workflows/signoff.yml"
+KLT_PEX = "sim/pvt-postlayout/klt-pex"
+PEXDIR = "sim/pvt-postlayout/results/20261219T162816Z-klt-pex"
+PEX = PEXDIR + "/rcosc_top.klt-pex.json"
+PEXNET = PEXDIR + "/rcosc_top.pex.spice"
+PEXDUT = KLT_PEX + "/rcosc_top_schematic.spice"
+# (request, body, VDD): one request per VDD, the shape gen_requests.py writes.
+PEXREQUESTS = tuple(
+    (f"{KLT_PEX}/request_{tag}.json", f"{KLT_PEX}/tb_{tag}.spice", vdd)
+    for tag, vdd in zip(("v30", "v33", "v36"), ("3", "3.3", "3.6"))
+)
 
 
 def sha(data: bytes) -> str:
@@ -64,6 +81,10 @@ def sha(data: bytes) -> str:
 def inventory_text(paths):
     rows = "".join(f"| `{p}` | purpose |\n" for p in paths)
     return "# inventory\n\n| Path | Purpose |\n|---|---|\n" + rows
+
+
+def repo_ref(rel):
+    return {"path": rel, "scope": "repo"}
 
 
 class Fixture:
@@ -125,6 +146,7 @@ class Fixture:
             {"file": ERC, "content_hash": "sha256:" + gds},
             {"file": LVS},
         ]
+        self.write_pex(gds)
         self.fresh = {
             "items": [
                 {
@@ -134,7 +156,115 @@ class Fixture:
                 }
                 for i in vr_bound_items()
             ]
+            + [
+                {
+                    "id": 7,
+                    "status": "met",
+                    "citation": {
+                        "kind": "pex",
+                        "input_verified": True,
+                        "pex_inputs": [{"role": "reference_netlist", "status": "verified"}],
+                        "body_bias": {"status": "biased"},
+                    },
+                }
+            ]
         }
+
+    def write_pex(self, gds):
+        """Item 7's committed inputs and a passing `klt pex` report over them."""
+        self.write(PEXDUT, b"* schematic DUT\n.subckt rcosc_top vdd vss clk\n.ends\n")
+        self.write(PEXNET, b"extracted netlist")
+        corners = [
+            f"{proc}/novdd/{temp}C"
+            for proc in vr.ITEM7_PROCESS
+            for temp in vr.ITEM7_TEMPERATURES
+        ]
+        testbenches, delta = [], []
+        for request, body, vdd in PEXREQUESTS:
+            self.write(body, f"VDD vdd 0 DC {vdd}\n".encode())
+            self.write_json(
+                request,
+                {
+                    "netlist": body.rsplit("/", 1)[1],
+                    "models": {"pdk": vr.ITEM7_PDK},
+                    "corners": {
+                        "process": [{"name": n} for n in vr.ITEM7_PROCESS],
+                        "temperature_c": list(vr.ITEM7_TEMPERATURES),
+                    },
+                    "measurements": [{"name": n} for n in vr.ITEM7_MEASUREMENTS],
+                },
+            )
+            leg = {
+                "corners": [{"corner_id": c, "status": "pass"} for c in corners],
+                "environment": {
+                    "remote": {
+                        "job_id": "klt-sim-fixture",
+                        "state": "done",
+                        "exit_code": "0",
+                        "runner_compatibility": "match",
+                        "worker_environment": {"pdk": {"variant": vr.ITEM7_PDK}},
+                    }
+                },
+            }
+            stem = request.rsplit("/", 1)[1].removesuffix(".json")
+            testbenches.append(
+                {
+                    "request": repo_ref(request),
+                    "netlist": repo_ref(body),
+                    "schematic_netlist": repo_ref(PEXDUT),
+                    "corner_count": len(corners),
+                    "measurement_names": list(vr.ITEM7_MEASUREMENTS),
+                    "nothing_simulated_corners": [],
+                    "sides": {
+                        "schematic": copy.deepcopy(leg),
+                        "extracted": copy.deepcopy(leg),
+                    },
+                }
+            )
+            delta += [
+                {
+                    "testbench": stem,
+                    "measurement": m,
+                    "corner_id": c,
+                    "schematic_value": 1.0,
+                    "extracted_value": 0.7,
+                    "delta_pct": -30.0,
+                    "status": "pass",
+                }
+                for c in corners
+                for m in vr.ITEM7_MEASUREMENTS
+            ]
+        self.write_json(
+            PEX,
+            {
+                "status": "pass",
+                "measurement": {"mode": "testbench"},
+                "layout": repo_ref(GDS),
+                "netlist": repo_ref(PEXNET),
+                "reference_netlist": repo_ref(PEXDUT),
+                "extraction": {"netlist_sha256": sha(self.read(PEXNET))},
+                "testbenches": testbenches,
+                "delta": delta,
+                "coverage": {
+                    "checked": [f"comparison:{i}" for i in range(len(delta))],
+                    "skipped": [],
+                    "inapplicable": [],
+                    "nothing_checked": False,
+                },
+                "passed": len(delta),
+                "failed": 0,
+                "errored": 0,
+                "schematic_failed": 0,
+                "pin_count_mismatch": None,
+                "pin_order_mismatch": None,
+                "flat_dut_mismatch": None,
+                "backend_failure": None,
+                "unfinished": [],
+                "body_bias": {"status": "biased", "unbiased_device_count": 0},
+                "provenance": {"input": {"content_hash": "sha256:" + gds}},
+            },
+        )
+        self.manifest["evidence"]["7"] = {"file": PEX, "content_hash": "sha256:" + gds}
 
     def write(self, rel, data):
         p = self.root / rel
@@ -153,13 +283,21 @@ class Fixture:
     def patch_module(self):
         r = self.root
         vr.REPO_ROOT = r
-        vr.PINNED_ARTIFACTS = {i: (r / e, r / a) for i, (e, a, _) in self.table.items()}
+        vr.PINNED_ARTIFACTS = {
+            **{i: (r / e, r / a) for i, (e, a, _) in self.table.items()},
+            "7": (r / PEX, r / GDS),
+        }
         vr.INVENTORIES = (r / DESIGN_INV, r / TB_INV)
         vr.LVS_ENVELOPE = r / LVS
         vr.LVS_INPUTS = ((r / EXTRACTED, "layout_sha256"), (r / REFSPICE, "reference_sha256"))
         vr.ITEM11_ERC_ENVELOPE = r / ERC
         vr.ITEM11_ERC_ARTIFACT = r / GDS
         vr.ITEM11_ERC_SPEC = r / SPEC
+        vr.ITEM7_REPORT_DIR = r / PEXDIR
+        vr.ITEM7_REPORT = r / PEX
+        vr.ITEM7_EXTRACTED = r / PEXNET
+        vr.ITEM7_REQUESTS = tuple(r / req for req, _, _ in PEXREQUESTS)
+        vr.ITEM7_DUT = r / PEXDUT
 
 
 def vr_bound_items():
@@ -184,6 +322,14 @@ class Base(unittest.TestCase):
         for n in needles:
             self.assertIn(n, problems[0])
 
+    def assertProblem(self, problems, *needles):
+        """One problem mentions every needle (a break may legitimately ring
+        more than one bell)."""
+        self.assertTrue(problems, "expected a problem")
+        self.assertTrue(
+            any(all(n in p for n in needles) for p in problems), problems
+        )
+
 
 class PinTests(Base):
     def pins(self):
@@ -194,6 +340,15 @@ class PinTests(Base):
         self.assertEqual(vr.verify_bindings(self.fx.fresh), [])
         self.assertEqual(vr.verify_inventories(), [])
         self.assertEqual(vr.verify_power_delivery_citation(self.fx.manifest["evidence"]), [])
+        self.assertEqual(vr.verify_post_layout_citation(self.fx.manifest, self.fx.fresh), [])
+
+    def test_gds_change_flags_item7_too(self):
+        self.fx.write(GDS, b"gds-bytes-v2")
+        self.assertOneProblem(
+            [p for p in self.pins() if p.startswith("item 7 citation")],
+            "item 7 citation",
+            "changed since the evidence",
+        )
 
     def test_artifact_bytes_changed_without_refreshing_digest(self):
         self.fx.write(WORKFLOW, b"name: signoff\n# edited\n")
@@ -380,6 +535,167 @@ class PowerDeliveryTests(Base):
     def test_gds_changed_without_erc_rerun(self):
         self.fx.write(GDS, b"gds-bytes-v2")
         self.assertOneProblem(self.check(), "currently hashes to")
+
+
+class PostLayoutTests(Base):
+    """T1 item 7: `klt signoff` passes the item on the report's
+    ``status == "pass"`` alone; these are the claims the verifier adds."""
+
+    def check(self):
+        return vr.verify_post_layout_citation(self.fx.manifest, self.fx.fresh)
+
+    def edit_report(self, fn):
+        report = self.fx.load_json(PEX)
+        fn(report)
+        self.fx.write_json(PEX, report)
+
+    def extracted_leg(self, report):
+        return report["testbenches"][1]["sides"]["extracted"]
+
+    def test_not_a_pex_report_rejected(self):
+        self.fx.write_json(PEX, {"status": "pass"})
+        self.assertOneProblem(self.check(), "is not a `klt pex` report")
+
+    def test_status_not_pass_rejected(self):
+        self.edit_report(lambda r: r.update(status="error"))
+        self.assertOneProblem(self.check(), "status is 'error'")
+
+    def test_errored_delta_row_rejected(self):
+        self.edit_report(
+            lambda r: r["delta"][4].update(status="error", extracted_value=None, error={})
+        )
+        self.assertOneProblem(self.check(), "not a finite comparison on both legs")
+
+    def test_non_finite_delta_row_rejected(self):
+        self.edit_report(lambda r: r["delta"][4].update(schematic_value=float("nan")))
+        self.assertOneProblem(self.check(), "not a finite comparison on both legs")
+
+    def test_missing_point_rejected(self):
+        # Drop every row of one point, consistently, so only the count knows.
+        def drop(report):
+            first = report["delta"][0]
+            gone = (first["testbench"], first["corner_id"])
+            report["delta"] = [
+                d
+                for d in report["delta"]
+                if (d["testbench"], d["corner_id"]) != gone
+            ]
+            report["coverage"]["checked"] = report["coverage"]["checked"][: len(report["delta"])]
+            report["passed"] = len(report["delta"])
+
+        self.edit_report(drop)
+        self.assertProblem(self.check(), "over 26 points", "expected 81 rows")
+
+    def test_point_missing_one_measurement_rejected(self):
+        self.edit_report(
+            lambda r: (
+                r["delta"].pop(1),
+                r["coverage"]["checked"].pop(1),
+                r.update(passed=len(r["delta"])),
+            )
+        )
+        self.assertProblem(self.check(), "each point carrying every measurement")
+
+    def test_skipped_comparison_rejected(self):
+        self.edit_report(lambda r: r["coverage"]["skipped"].append({"id": "x"}))
+        self.assertOneProblem(self.check(), "comparison was partial")
+
+    def test_unbiased_body_rejected(self):
+        # The grade quotes the report, so both say the same wrong thing.
+        self.edit_report(lambda r: r["body_bias"].update(status="unbiased", unbiased_device_count=3))
+        self.fx.fresh["items"][-1]["citation"]["body_bias"] = {"status": "unbiased"}
+        self.assertOneProblem(self.check(), "body_bias is", "unbiased")
+
+    def test_pin_order_mismatch_block_rejected(self):
+        self.edit_report(lambda r: r.update(pin_order_mismatch={"subcircuit": "rcosc_top"}))
+        self.assertOneProblem(self.check(), "pin_order_mismatch diagnostic")
+
+    def test_unfinished_shard_rejected(self):
+        self.edit_report(lambda r: r["unfinished"].append({"testbench": "t", "side": "extracted"}))
+        self.assertOneProblem(self.check(), "unfinished diagnostic")
+
+    def test_runner_mismatch_rejected(self):
+        self.edit_report(
+            lambda r: self.extracted_leg(r)["environment"]["remote"].update(
+                runner_compatibility="mismatch"
+            )
+        )
+        self.assertOneProblem(self.check(), "not a clean batch job", "mismatch")
+
+    def test_failed_batch_job_rejected(self):
+        self.edit_report(
+            lambda r: self.extracted_leg(r)["environment"]["remote"].update(
+                state="failed", exit_code="4"
+            )
+        )
+        self.assertOneProblem(self.check(), "not a clean batch job", "'failed'")
+
+    def test_other_pdk_variant_rejected(self):
+        self.edit_report(
+            lambda r: self.extracted_leg(r)["environment"]["remote"]["worker_environment"][
+                "pdk"
+            ].update(variant="gf180mcuD")
+        )
+        self.assertOneProblem(self.check(), "ran on PDK variant 'gf180mcuD'")
+
+    def test_leg_corner_not_passing_rejected(self):
+        self.edit_report(lambda r: self.extracted_leg(r)["corners"][0].update(status="error"))
+        self.assertOneProblem(self.check(), "1 not passing")
+
+    def test_missing_extracted_leg_rejected(self):
+        self.edit_report(lambda r: r["testbenches"][0]["sides"].pop("extracted"))
+        self.assertOneProblem(self.check(), "both legs must have simulated every corner")
+
+    def test_extracted_netlist_edited_rejected(self):
+        self.fx.write(PEXNET, b"extracted netlist, hand-edited")
+        self.assertOneProblem(self.check(), "currently hashes to")
+
+    def test_request_no_longer_the_grid_rejected(self):
+        request, _, _ = PEXREQUESTS[1]
+        req = self.fx.load_json(request)
+        req["corners"]["process"] = req["corners"]["process"][:1]
+        self.fx.write_json(request, req)
+        self.assertOneProblem(self.check(), "covers process ['tt']")
+
+    def test_two_requests_same_vdd_rejected(self):
+        _, body, _ = PEXREQUESTS[1]
+        _, other, _ = PEXREQUESTS[2]
+        self.fx.write(body, self.fx.read(other))
+        self.assertOneProblem(self.check(), "distinct VDD")
+
+    def test_report_cites_another_request_rejected(self):
+        self.edit_report(
+            lambda r: r["testbenches"][1]["request"].update(path=PEXREQUESTS[0][0])
+        )
+        self.assertProblem(self.check(), "cites request")
+
+    def test_reference_netlist_not_the_committed_dut_rejected(self):
+        self.edit_report(lambda r: r["reference_netlist"].update(path="sim/other.spice"))
+        self.assertOneProblem(self.check(), "expected the committed schematic DUT")
+
+    def test_grade_not_met_rejected(self):
+        self.fx.fresh["items"][-1]["status"] = "unmet"
+        self.assertOneProblem(self.check(), "does not grade met")
+
+    def test_grade_on_another_kind_rejected(self):
+        self.fx.fresh["items"][-1]["citation"]["kind"] = "drc"
+        self.assertOneProblem(self.check(), "does not grade met on a `pex` citation")
+
+    def test_stale_schematic_side_input_rejected(self):
+        self.fx.fresh["items"][-1]["citation"]["pex_inputs"][0]["status"] = "stale"
+        self.assertOneProblem(self.check(), "could not verify every input", "'stale'")
+
+    def test_unverified_layout_rejected(self):
+        self.fx.fresh["items"][-1]["citation"]["input_verified"] = None
+        self.assertOneProblem(self.check(), "could not verify every input")
+
+    def test_manifest_cites_older_report_rejected(self):
+        self.fx.manifest["evidence"]["7"]["file"] = PEX.replace("20261219T162816Z", "20261014T1000Z")
+        self.assertOneProblem(self.check(), "expects")
+
+    def test_manifest_without_item7_rejected(self):
+        del self.fx.manifest["evidence"]["7"]
+        self.assertOneProblem(self.check(), "expected to be one `klt pex` report citation")
 
 
 if __name__ == "__main__":

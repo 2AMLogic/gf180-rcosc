@@ -117,39 +117,86 @@ against `2AMLogic/klayout-tools` per `CLAUDE.md`'s friction protocol
 | [`20260921T164434Z`](results/20260921T164434Z/summary.md) | Post-layout PEX PVT re-verification of the **re-spun** bias cell (issue #44's `rcosc_bias.gds`/`rcosc_top.gds`, against the post-#39 schematic campaign `sim/pvt/results/20260921T075822Z/` at its own calibration code `0xD0`). 27-point corner-endpoint subset, both sides, 0 failed runs, 203.4 s at 8 jobs. **Materially diverges, deeper than the pre-#39 pass**: delta negative (slower) at every point, -11.24% to -41.42% (mean -19.56%), worst at `ff`/-40 C/3.6 V; in-run schematic-side cross-check vs the committed campaign: 0.00% at matched points. See [DR-0013](../../spec/decision-records/0013-bias-cell-respin-postlayout-pex-reverification.md). *Superseded for the post-#43 schematic by the issue-#50 run below; figures valid only against the pre-#43 GDS pair.* |
 | [`20260922T004322Z`](results/20260922T004322Z/summary.md) | Post-layout PEX PVT re-verification of the **re-spun** trim bank (issue #50's `rcosc_trim_bank.gds`/`rcosc_top.gds`, against the post-#43 schematic campaign `sim/pvt/results/20260921T173529Z/` at its own auto-read ratified-target calibration code `0x9D`). 27-point corner-endpoint subset, both sides, 0 failed runs, 338.0 s at 8 jobs. **Materially diverges, deeper on the mean than the pre-#43 pass**: delta negative (slower) at every point, -17.46% to -40.92% (mean -27.32%), worst at `ff`/-40 C/3.6 V; in-run schematic-side cross-check vs the committed post-#43 campaign: 0.18% at matched points. See [DR-0015](../../spec/decision-records/0015-trim-bank-respin-postlayout-pex-reverification.md). *Superseded for the post-#60 schematic by the issue-#61 run below; figures valid only against the pre-#57 GDS pair.* |
 | [`20260923T152954Z`](results/20260923T152954Z/summary.md) | Post-layout PEX PVT re-verification of the **DR-0017 re-spun** comparator hierarchy (`rcosc_comparator_p`/`rcosc_top.gds`, against the post-#60 schematic campaign `sim/pvt/results/20260923T030125Z/` at its own calibration code `0xA3`, selected via `--baseline-runid` — the newest `sim/pvt/results/` run is DR-0017's delay-probe campaign, which carries no calibration manifest). 27-point corner-endpoint subset, both sides, 0 failed runs, 166.3 s at 8 jobs (`klt 0.4.0` pinned per `layout/run_checks.sh`, ngspice-46, Linux host). **Materially diverges, same always-slower sign and worst-corner signature**: delta negative at every point, -18.78% to -36.86% (mean -25.65%), worst at `ff`/-40 C/3.6 V; in-run schematic-side cross-check vs the committed DR-0017 campaign: 0.00% at matched points. **Both DR-0017 guardrails hold extracted-side** (this run's `--guardrails` pass): the Row-4 guardrail cell `0x80`/`ff`/85 C/3.6 V runs 31.16% below its DR-0017 campaign basis, and every corner still calibrates inner-range against 48.000 MHz (`tt 0xA3→0xD9`, `ff 0x59→0xB3`, `ss 0xCD→0xF7`), none saturated — `ss` with 8 LSBs / ≈+4.7% headroom to `0xFF`. See [DR-0018](../../spec/decision-records/0018-comparator-pmos-respin-postlayout-pex-reverification.md). |
+| `20261219T162816Z-klt-pex` | The `klt pex` campaign of 2026-12-19 (issue #70) on the **current (DR-0056) GDS/schematic pair** — the report `signoff/block-manifest.json` cites for T1 item 7: 27 corner-endpoint points, both legs on the batch fleet, all 81 delta rows finite; extracted oscillator 27.21–32.34 % slower than schematic at `0xA3` (mean −29.97 %). Not a trim/calibration campaign; see the "`klt pex` layer" section. |
 
 ## `klt pex` layer (issue #70)
 
-`klt-pex/` holds the `klt pex` testbench requests for the grader-readable
-item-7 layer (`signoff/README.md`): `gen_requests.py` writes three requests
-(one per VDD, tt/ff/ss x -40/27/85 C), their testbench bodies, and a schematic
-DUT wrapper from `design/netlist/pvt_tb.spice`. Trim code `0xA3`. The earlier
-"why not `klt pex`" reasons are resolved in the pinned build: `--deck-option` and
-`--pins` now exist. Two remaining gaps are filed as klayout-tools#2890 (pin
-order) and #2891 (relative include on the local backend).
+`klt-pex/` holds the grader-readable item-7 layer (`signoff/README.md`):
+`gen_requests.py` writes three requests (one per VDD, tt/ff/ss x -40/27/85 C),
+their testbench bodies, and the schematic DUT copy from
+`design/netlist/pvt_tb.spice` — the unmodified `rcosc_top` hierarchy. Trim
+code `0xA3`. The earlier "why not `klt pex`" reasons are resolved in the
+current tool: `--deck-option` and `--pins` exist, and since
+klayout-tools#5255 the `--pins` order is the extracted `.SUBCKT` header's
+order, so the run passes `--pins vdd,vss,clk,...,t7` (the schematic's own
+order) and no wrapper subcircuit is needed — `klt pex` compares the two
+orders and skips the extracted leg on a `pin_order_mismatch`
+(klayout-tools#2890). Until 2026-12-19 the generator wrapped the hierarchy
+in an alphabetical-order subcircuit instead; see the first probe below.
 
-Status: the 27-point grid has **been submitted to the batch fleet and
-produced no measurement** (run `results/20261014T1000Z-klt-pex-batch/`,
-2026-10-14, `klayout-tools==0.7.0`). The earlier version-skew blocker
-(klayout-tools#2851) is resolved: the job report records `runner_klt_version`
-0.7.0, `client_klt_version` 0.7.0, `runner_compatibility: match`. A new
-blocker replaced it: the runner image carries `gf180mcuD` only, and every
-corner failed with `no supported-layout PDK install providing variant
-'gf180mcuC' was found` (filed generically as klayout-tools#3251). The
-`klt pex` report there has `status: error`, 81 `error` delta rows (3 requests x
-9 corners x 3 measurements), 0 passed, 0 failed, and no per-corner diagnostic
-(the cause was found by re-running the schematic leg of `request_v30.json`
-alone with `klt sim`: `diag-sim-schematic-v30/`, job `klt-sim-f1b20c55cce8`).
-The `klt pex` report records no batch job ids, so the pex run's own job ids are
-not available. That report is diagnostic evidence only; it is not cited for
-item 7 and no finite measurement exists. The grid was not run locally.
-`body_bias` in it: `biased`, 0 unbiased devices. The only committed finite
-`klt pex` output remains the single-corner probe in
-`results/20261008T220500Z/klt-pex-probe/` (tt / 27 C / 3.3 V). The probe's
-testbench carries an absolute include path (local backend), so it is not
-portable. The 2026-10-14 run uses the portable requests in `klt-pex/`; its
-generated `artifacts/*` files embed absolute worktree paths (tool output,
-left as produced). Command: `COMMAND.txt` in each results directory.
+**Campaign of 2026-12-19 —
+[`results/20261219T162816Z-klt-pex/`](results/20261219T162816Z-klt-pex/COMMAND.txt).**
+`klt pex` (client `klayout-tools==0.10.0` with `klayout==0.30.13`, the
+engine that build was tested against) on the three requests with
+`--deck gf180mcu --top rcosc_top --pdk gf180mcuC --deck-option poly_res=1k
+--deck-option mim_cap=cap_mim_1f0_m4m5_noshield --backend batch
+--wait-for-capacity 600`; command in `COMMAND.txt`, report in
+`rcosc_top.klt-pex.json`, the extracted netlist in `rcosc_top.pex.spice`,
+each leg's `klt sim` report and batch receipt under `artifacts/`. This is
+the report `signoff/block-manifest.json` cites for item 7. Outcome:
+
+- `status: pass`; 81 of 81 delta rows (3 requests x 9 corners x `ta`,
+  `tb`, `fosc`) with finite values on both legs; nothing skipped.
+- Six batch jobs, all exit 0, `runner_compatibility: match` (runner and
+  client both `0.10.0`), worker PDK `gf180mcuC` (open_pdks `f6eeac7d…`,
+  the same commit the client-side extraction read): `klt-sim-1f28b7620094`
+  and `klt-sim-cb85f685d3c7` (v30, schematic and extracted),
+  `klt-sim-5b3ae5b3700b` and `klt-sim-869d44202391` (v33), `klt-sim-cc30635ec08c`
+  and `klt-sim-d8cbda435a85` (v36).
+- `fosc` 39.36–71.78 MHz schematic against 28.30–48.75 MHz extracted: the
+  extracted oscillator is slower at every one of the 27 points, by
+  27.21 % to 32.34 % (mean −29.97 %). This is the expected result, not a
+  regression to tune away here — the DR-0018 shift on the current
+  (DR-0056) GDS/schematic pair; re-centring is design work.
+- `body_bias`: `biased`, 0 unbiased devices. `pin_count_mismatch`,
+  `pin_order_mismatch`, `flat_dut_mismatch`, `backend_failure`: `null`.
+- Disclosures the report carries and does not grade: `model_mismatch`
+  (hierarchy against the flat extraction, and the timing cap instantiated
+  as `cap_mim_1f0fF` on the schematic leg against
+  `cap_mim_1f0_m4m5_noshield` on the extracted leg) and
+  `instance_params_not_carried` (call-site `m`, `nf`, `nrd`, `nrs`, `sa`,
+  `sb`, `sd` left at model defaults on the extracted cards), so part of
+  the delta may be device representation rather than wiring parasitics.
+- `status: pass` is not an accuracy verdict: the requests declare no
+  `limits`. The report covers one frequency figure at one trim code; trim
+  range, post-trim accuracy, Iq and startup are outside it.
+
+The grid was not run locally. The client is not the grader pin because the
+batch runner refuses a client whose `klt` major.minor differs from the
+published runner image's (`0.10.0` that day). The generated `artifacts/*`
+files embed absolute worktree paths (tool output, left as produced).
+
+Two single-corner probes precede it, both tt / 27 C / 3.3 V on batch:
+
+| Probe | Result |
+|---|---|
+| [`results/20261219T161451Z-klt-pex-probe/`](results/20261219T161451Z-klt-pex-probe/COMMAND.txt) | On the committed inputs as they stood (alphabetical wrapper): `status: error`, `pin_order_mismatch`, extracted leg skipped. The schematic leg ran on the fleet (job `klt-sim-d62a07113658`, `fosc` 52.784 MHz), proving the `gf180mcuC` batch path; the finding is why `gen_requests.py` dropped the wrapper. |
+| [`results/20261219T162429Z-klt-pex-probe/`](results/20261219T162429Z-klt-pex-probe/COMMAND.txt) | On the regenerated inputs (no `--with klayout==...`, so the default-resolved engine, flagged `klayout_version_mismatch: true` in its provenance): `status: pass`, jobs `klt-sim-6ee753fde93d` (schematic) and `klt-sim-8ef95c9dd680` (extracted); `fosc` 52.784 MHz against 36.962 MHz (−29.98 %), the campaign's value at that point. Its extraction is byte-identical to the campaign's (`netlist_sha256` `db4f3511…`). |
+
+**Earlier attempts (diagnostic only, not cited).** The 27-point grid was
+submitted on 2026-10-14 (run `results/20261014T1000Z-klt-pex-batch/`,
+`klayout-tools==0.7.0`) and produced no measurement: the job report records
+`runner_klt_version` 0.7.0, `client_klt_version` 0.7.0,
+`runner_compatibility: match`, but the runner image carried `gf180mcuD` only
+and every corner failed with `no supported-layout PDK install providing
+variant 'gf180mcuC' was found` (klayout-tools#3251). That `klt pex` report
+has `status: error`, 81 `error` rows and no per-corner diagnostic (the
+cause was found by re-running the schematic leg of `request_v30.json` alone
+with `klt sim`: `diag-sim-schematic-v30/`, job `klt-sim-f1b20c55cce8`). The
+single-corner probe in `results/20261008T220500Z/klt-pex-probe/` (tt / 27 C
+/ 3.3 V, build `0.6.0+g3a75c3ae705b`, local backend, pre-DR-0056 GDS) was
+the first finite `klt pex` output; its testbench carries an absolute include
+path. Command: `COMMAND.txt` in each results directory.
 
 ## PDK revision provenance (issue #65)
 
