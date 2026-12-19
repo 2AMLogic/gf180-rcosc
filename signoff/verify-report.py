@@ -66,6 +66,8 @@ import re
 import shutil
 import subprocess
 import sys
+from collections import Counter
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -172,44 +174,18 @@ ITEM11_LVS_FILE = "layout/reports/rcosc_top.lvs.json"
 # batch fleet, against the inputs this repo commits, with a biased
 # extracted netlist -- is what ``verify_post_layout_citation`` holds this
 # repo's item-7 claim to.
-ITEM7_REPORT_DIR = (
-    REPO_ROOT / "sim" / "pvt-postlayout" / "results" / "20261219T162816Z-klt-pex"
-)
-ITEM7_REPORT = ITEM7_REPORT_DIR / "rcosc_top.klt-pex.json"
-ITEM7_EXTRACTED = ITEM7_REPORT_DIR / "rcosc_top.pex.spice"
+ITEM7_REPORT = PINNED_ARTIFACTS["7"][0]
+ITEM7_EXTRACTED = ITEM7_REPORT.with_name("rcosc_top.pex.spice")
 ITEM7_KLT_PEX = REPO_ROOT / "sim" / "pvt-postlayout" / "klt-pex"
-ITEM7_REQUESTS = tuple(
-    ITEM7_KLT_PEX / f"request_{tag}.json" for tag in ("v30", "v33", "v36")
-)
+ITEM7_REQUESTS = {
+    ITEM7_KLT_PEX / f"request_{tag}.json": Decimal(vdd)
+    for tag, vdd in (("v30", "3.0"), ("v33", "3.3"), ("v36", "3.6"))
+}
 ITEM7_DUT = ITEM7_KLT_PEX / "rcosc_top_schematic.spice"
 ITEM7_LAYOUT = "layout/cells/rcosc_top.gds"
 ITEM7_PDK = "gf180mcuC"
 # The corner-endpoint subset every post-layout campaign of this block covers
 # (sim/pvt-postlayout/README.md): one request per VDD, each the whole
-# process x temperature grid.
-ITEM7_PROCESS = ("tt", "ff", "ss")
-ITEM7_TEMPERATURES = (-40, 27, 85)
-ITEM7_MEASUREMENTS = ("ta", "tb", "fosc")
-ITEM7_SIDES = ("schematic", "extracted")
-
-# T1 item 7's citation: the `klt pex` report. `klt signoff` grades it on
-# ``status == "pass"`` alone (no ``limits`` are declared, so a finite value on
-# both legs passes) and its layout pin is re-hashed through PINNED_ARTIFACTS
-# like items 2 and 3. What the grader does not check -- that the report
-# compared the whole intended grid on both legs, on the batch fleet, against
-# the inputs this repo commits, with a biased extracted netlist -- is what
-# ``verify_post_layout_citation`` holds this repo's item-7 claim to.
-ITEM7_REPORT_DIR = (
-    REPO_ROOT / "sim" / "pvt-postlayout" / "results" / "20261219T162816Z-klt-pex"
-)
-ITEM7_REPORT = ITEM7_REPORT_DIR / "rcosc_top.klt-pex.json"
-ITEM7_EXTRACTED = ITEM7_REPORT_DIR / "rcosc_top.pex.spice"
-ITEM7_KLT_PEX = REPO_ROOT / "sim" / "pvt-postlayout" / "klt-pex"
-ITEM7_REQUESTS = tuple(ITEM7_KLT_PEX / f"request_{tag}.json" for tag in ("v30", "v33", "v36"))
-ITEM7_DUT = ITEM7_KLT_PEX / "rcosc_top_schematic.spice"
-ITEM7_LAYOUT = "layout/cells/rcosc_top.gds"
-# The corner-endpoint subset every post-layout campaign of this block covers
-# (sim/pvt-postlayout/README.md): one request per VDD, each the full
 # process x temperature grid.
 ITEM7_PROCESS = ("tt", "ff", "ss")
 ITEM7_TEMPERATURES = (-40, 27, 85)
@@ -633,12 +609,18 @@ def _finite(value: Any) -> bool:
     )
 
 
-def _vdd_of(netlist: Path) -> str | None:
+def _vdd_of(netlist: Path) -> Decimal | None:
     """The DC supply a generated testbench drives ``vdd`` with."""
     if not netlist.is_file():
         return None
-    match = re.search(r"^VDD vdd 0 DC (\S+)", netlist.read_text(), re.M)
-    return match.group(1) if match else None
+    match = re.search(r"^VDD vdd 0 DC ([0-9.eE+-]+)(?=\s|$)", netlist.read_text(), re.M)
+    if not match:
+        return None
+    try:
+        return Decimal(match.group(1))
+    except InvalidOperation:
+        return None
+
 
 
 def verify_post_layout_citation(
@@ -725,7 +707,9 @@ def verify_post_layout_citation(
             f"{label}: report names extracted netlist {report.get('netlist')!r}, "
             f"expected {{'path': {extracted!r}, 'scope': 'repo'}}"
         )
-    elif ITEM7_EXTRACTED.is_file():
+    elif not ITEM7_EXTRACTED.is_file():
+        problems.append(f"{label}: extracted netlist {extracted} does not exist")
+    else:
         recorded = str(
             (report.get("extraction") or {}).get("netlist_sha256") or ""
         ).removeprefix("sha256:")
@@ -747,16 +731,22 @@ def verify_post_layout_citation(
             f"testbench entries, expected {len(ITEM7_REQUESTS)}"
         )
         return problems
-    corners_per_request = len(ITEM7_PROCESS) * len(ITEM7_TEMPERATURES)
-    points = 0
-    vdds: set[str] = set()
-    stems: set[str] = set()
-    for index, (bench, request_path) in enumerate(zip(testbenches, ITEM7_REQUESTS)):
+    expected_corners = Counter(
+        f"{process}/novdd/{temperature}C"
+        for process in ITEM7_PROCESS
+        for temperature in ITEM7_TEMPERATURES
+    )
+    corners_per_request = len(expected_corners)
+    expected_inputs = {"reference_netlist": dut}
+    for index, (request_path, expected_vdd) in enumerate(ITEM7_REQUESTS.items()):
+        bench = testbenches[index]
         where = f"{label}: testbenches[{index}]"
         if not isinstance(bench, dict):
             problems.append(f"{where} is not an object")
             return problems
         request_rel = request_path.relative_to(REPO_ROOT).as_posix()
+        expected_inputs[f"testbenches[{index}].request"] = request_rel
+        expected_inputs[f"testbenches[{index}].schematic_netlist"] = dut
         if _repo_path(bench.get("request")) != request_rel or not request_path.is_file():
             problems.append(
                 f"{where} cites request {bench.get('request')!r}, expected "
@@ -779,9 +769,18 @@ def verify_post_layout_citation(
                 )
             else:
                 vdd = _vdd_of(REPO_ROOT / body_rel)
-                if vdd:
-                    vdds.add(vdd)
+                expected_inputs[f"testbenches[{index}].netlist"] = body_rel
+                if vdd != expected_vdd:
+                    problems.append(
+                        f"{where}: {request_path.name} drives VDD {vdd}, "
+                        f"expected {expected_vdd} V in {body_rel}"
+                    )
             corners = request.get("corners") or {}
+            if corners.get("supply_v") or corners.get("params") or request.get("exclude"):
+                problems.append(
+                    f"{where}: {request_path.name} must request the full fixed-VDD grid "
+                    "without a supply sweep, parameter sweep or excluded corners"
+                )
             names = [p.get("name") for p in corners.get("process") or []]
             temperatures = corners.get("temperature_c")
             measurements = [m.get("name") for m in request.get("measurements") or []]
@@ -802,8 +801,6 @@ def verify_post_layout_citation(
                     f"{(request.get('models') or {}).get('pdk')!r}, expected "
                     f"{ITEM7_PDK!r}"
                 )
-            stems.add(request_path.stem)
-        points += corners_per_request
         if bench.get("corner_count") != corners_per_request:
             problems.append(
                 f"{where} reports corner_count {bench.get('corner_count')!r}, "
@@ -862,52 +859,48 @@ def verify_post_layout_citation(
                 for c in leg_corners
                 if c.get("status") != "pass"
             )
-            if unpassed or len(leg_corners) != corners_per_request:
+            actual_corners = Counter(c.get("corner_id") for c in leg_corners)
+            if unpassed or actual_corners != expected_corners:
                 problems.append(
                     f"{where}: {side} leg returned {len(leg_corners)} corners, "
                     f"{len(unpassed)} not passing {unpassed}; expected "
-                    f"{corners_per_request} passing"
+                    f"{corners_per_request} passing, "
+                    f"missing {list((expected_corners - actual_corners).elements())}, "
+                    f"unexpected {list((actual_corners - expected_corners).elements())}"
                 )
-    if len(vdds) != len(ITEM7_REQUESTS):
-        problems.append(
-            f"{label}: the {len(ITEM7_REQUESTS)} requests must each drive a "
-            f"distinct VDD for the points to be distinct; found "
-            f"{sorted(vdds)}"
-        )
 
-    expected_rows = points * len(ITEM7_MEASUREMENTS)
-    rows = report.get("delta") or []
-    per_point: dict[tuple[Any, Any], list[Any]] = {}
+    expected_comparisons = Counter(
+        (request_path.stem, corner, measurement)
+        for request_path in ITEM7_REQUESTS
+        for corner in expected_corners
+        for measurement in ITEM7_MEASUREMENTS
+    )
+    expected_rows = len(expected_comparisons)
+    rows = report["delta"]
+    actual_comparisons = Counter()
     for row in rows:
-        key = (row.get("testbench"), row.get("corner_id"))
-        per_point.setdefault(key, []).append(row.get("measurement"))
-        if key[0] not in stems:
-            problems.append(
-                f"{label}: delta row {key} names testbench {key[0]!r}, which "
-                "is none of the cited requests"
-            )
+        key = (row.get("testbench"), row.get("corner_id"), row.get("measurement"))
+        actual_comparisons[key] += 1
         if row.get("status") != "pass" or "error" in row or not (
             _finite(row.get("schematic_value"))
             and _finite(row.get("extracted_value"))
             and _finite(row.get("delta_pct"))
         ):
             problems.append(
-                f"{label}: delta row {key}/{row.get('measurement')!r} is not a "
+                f"{label}: delta row {key} is not a "
                 f"finite comparison on both legs (status "
                 f"{row.get('status')!r}, schematic "
                 f"{row.get('schematic_value')!r}, extracted "
                 f"{row.get('extracted_value')!r})"
             )
-    if (
-        len(rows) != expected_rows
-        or len(per_point) != points
-        or any(sorted(m) != sorted(ITEM7_MEASUREMENTS) for m in per_point.values())
-    ):
+    if actual_comparisons != expected_comparisons:
+        points = {(bench, corner) for bench, corner, _ in actual_comparisons}
         problems.append(
             f"{label}: report compares {len(rows)} delta rows over "
-            f"{len(per_point)} points; expected {expected_rows} rows "
-            f"({points} points x {len(ITEM7_MEASUREMENTS)} measurements), "
-            "each point carrying every measurement"
+            f"{len(points)} points; expected {expected_rows} rows, "
+            f"each point carrying every measurement once; "
+            f"missing {list((expected_comparisons - actual_comparisons).elements())}, "
+            f"unexpected {list((actual_comparisons - expected_comparisons).elements())}"
         )
     coverage = report.get("coverage") or {}
     checked = coverage.get("checked") or []
@@ -971,15 +964,17 @@ def verify_post_layout_citation(
             "signoff/README.md's refresh contract)"
         )
         return problems
-    inputs = citation.get("pex_inputs") or []
-    unverified = [i for i in inputs if i.get("status") != "verified"]
-    if citation.get("input_verified") is not True or not inputs or unverified:
+    expected_records = Counter((role, path, "verified") for role, path in expected_inputs.items())
+    actual_records = Counter(
+        (entry.get("role"), entry.get("path"), entry.get("status"))
+        for entry in citation.get("pex_inputs") or []
+    )
+    if citation.get("input_verified") is not True or actual_records != expected_records:
         problems.append(
-            "item 7 citation: the grader could not verify every input of the "
-            f"cited report (input_verified {citation.get('input_verified')!r}, "
-            f"pex_inputs {[(i.get('role'), i.get('status')) for i in unverified]}"
-            ") -- a request, testbench or schematic DUT changed since the run; "
-            "re-run the campaign"
+            f"{label}: the grader could not verify every input of the cited report "
+            f"(input_verified {citation.get('input_verified')!r}, "
+            f"missing {list((expected_records - actual_records).elements())}, "
+            f"unexpected {list((actual_records - expected_records).elements())})"
         )
     if (citation.get("body_bias") or {}).get("status") != bias.get("status"):
         problems.append(

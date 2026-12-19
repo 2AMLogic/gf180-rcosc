@@ -27,6 +27,7 @@ import importlib.util
 import json
 import tempfile
 import unittest
+from decimal import Decimal
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -44,7 +45,6 @@ _PATCHED = (
     "ITEM11_ERC_ENVELOPE",
     "ITEM11_ERC_ARTIFACT",
     "ITEM11_ERC_SPEC",
-    "ITEM7_REPORT_DIR",
     "ITEM7_REPORT",
     "ITEM7_EXTRACTED",
     "ITEM7_REQUESTS",
@@ -70,7 +70,7 @@ PEXDUT = KLT_PEX + "/rcosc_top_schematic.spice"
 # (request, body, VDD): one request per VDD, the shape gen_requests.py writes.
 PEXREQUESTS = tuple(
     (f"{KLT_PEX}/request_{tag}.json", f"{KLT_PEX}/tb_{tag}.spice", vdd)
-    for tag, vdd in zip(("v30", "v33", "v36"), ("3", "3.3", "3.6"))
+    for tag, vdd in zip(("v30", "v33", "v36"), ("3.0", "3.3", "3.6"))
 )
 
 
@@ -147,6 +147,12 @@ class Fixture:
             {"file": LVS},
         ]
         self.write_pex(gds)
+        pex_inputs = [{"role": "reference_netlist", "path": PEXDUT, "status": "verified"}]
+        for index, (request, body, _) in enumerate(PEXREQUESTS):
+            for field, path in (("request", request), ("netlist", body), ("schematic_netlist", PEXDUT)):
+                pex_inputs.append(
+                    {"role": f"testbenches[{index}].{field}", "path": path, "status": "verified"}
+                )
         self.fresh = {
             "items": [
                 {
@@ -163,7 +169,7 @@ class Fixture:
                     "citation": {
                         "kind": "pex",
                         "input_verified": True,
-                        "pex_inputs": [{"role": "reference_netlist", "status": "verified"}],
+                        "pex_inputs": pex_inputs,
                         "body_bias": {"status": "biased"},
                     },
                 }
@@ -293,10 +299,9 @@ class Fixture:
         vr.ITEM11_ERC_ENVELOPE = r / ERC
         vr.ITEM11_ERC_ARTIFACT = r / GDS
         vr.ITEM11_ERC_SPEC = r / SPEC
-        vr.ITEM7_REPORT_DIR = r / PEXDIR
         vr.ITEM7_REPORT = r / PEX
         vr.ITEM7_EXTRACTED = r / PEXNET
-        vr.ITEM7_REQUESTS = tuple(r / req for req, _, _ in PEXREQUESTS)
+        vr.ITEM7_REQUESTS = {r / req: Decimal(vdd) for req, _, vdd in PEXREQUESTS}
         vr.ITEM7_DUT = r / PEXDUT
 
 
@@ -571,7 +576,7 @@ class PostLayoutTests(Base):
         self.assertOneProblem(self.check(), "not a finite comparison on both legs")
 
     def test_missing_point_rejected(self):
-        # Drop every row of one point, consistently, so only the count knows.
+        # Drop every row of one point and adjust the reported counts to match.
         def drop(report):
             first = report["delta"][0]
             gone = (first["testbench"], first["corner_id"])
@@ -595,6 +600,19 @@ class PostLayoutTests(Base):
             )
         )
         self.assertProblem(self.check(), "each point carrying every measurement")
+
+    def test_delta_with_unrequested_corner_rejected(self):
+        def relabel(report):
+            for row in report["delta"]:
+                if row["testbench"] == "request_v30" and row["corner_id"] == "tt/novdd/-40C":
+                    row["corner_id"] = "tt/novdd/125C"
+
+        self.edit_report(relabel)
+        self.assertOneProblem(self.check(), "delta", "tt/novdd/-40C", "tt/novdd/125C")
+
+    def test_delta_with_duplicate_measurement_rejected(self):
+        self.edit_report(lambda r: r["delta"][0].update(measurement=r["delta"][1]["measurement"]))
+        self.assertOneProblem(self.check(), "each point carrying every measurement")
 
     def test_skipped_comparison_rejected(self):
         self.edit_report(lambda r: r["coverage"]["skipped"].append({"id": "x"}))
@@ -642,6 +660,16 @@ class PostLayoutTests(Base):
         self.edit_report(lambda r: self.extracted_leg(r)["corners"][0].update(status="error"))
         self.assertOneProblem(self.check(), "1 not passing")
 
+    def test_duplicate_corner_rejected_on_each_leg(self):
+        original = self.fx.load_json(PEX)
+        for side in ("schematic", "extracted"):
+            with self.subTest(side=side):
+                report = copy.deepcopy(original)
+                corners = report["testbenches"][0]["sides"][side]["corners"]
+                corners[0]["corner_id"] = corners[1]["corner_id"]
+                self.fx.write_json(PEX, report)
+                self.assertOneProblem(self.check(), side, "tt/novdd/-40C", "tt/novdd/27C")
+
     def test_missing_extracted_leg_rejected(self):
         self.edit_report(lambda r: r["testbenches"][0]["sides"].pop("extracted"))
         self.assertOneProblem(self.check(), "both legs must have simulated every corner")
@@ -650,6 +678,10 @@ class PostLayoutTests(Base):
         self.fx.write(PEXNET, b"extracted netlist, hand-edited")
         self.assertOneProblem(self.check(), "currently hashes to")
 
+    def test_missing_extracted_netlist_rejected(self):
+        (self.fx.root / PEXNET).unlink()
+        self.assertOneProblem(self.check(), "extracted netlist", "does not exist")
+
     def test_request_no_longer_the_grid_rejected(self):
         request, _, _ = PEXREQUESTS[1]
         req = self.fx.load_json(request)
@@ -657,11 +689,32 @@ class PostLayoutTests(Base):
         self.fx.write_json(request, req)
         self.assertOneProblem(self.check(), "covers process ['tt']")
 
-    def test_two_requests_same_vdd_rejected(self):
+    def test_request_with_additional_axes_or_exclusions_rejected(self):
+        path, _, _ = PEXREQUESTS[0]
+        original = self.fx.load_json(path)
+        for field, value in (
+            ("supply_v", {"VDD": [3.0, 3.3]}),
+            ("params", {"trim": [1, 2]}),
+            ("exclude", [{"process": "tt"}]),
+        ):
+            with self.subTest(field=field):
+                request = copy.deepcopy(original)
+                container = request if field == "exclude" else request["corners"]
+                container[field] = value
+                self.fx.write_json(path, request)
+                self.assertOneProblem(self.check(), "full fixed-VDD grid")
+
+    def test_wrong_numeric_vdd_rejected(self):
+        _, body, _ = PEXREQUESTS[0]
+        for value in ("3.30", "3.1", "nonsense", "nan", "3._0"):
+            with self.subTest(value=value):
+                self.fx.write(body, f"VDD vdd 0 DC {value}\n".encode())
+                self.assertOneProblem(self.check(), "request_v30", "VDD", "3.0")
+
+    def test_equivalent_numeric_vdd_accepted(self):
         _, body, _ = PEXREQUESTS[1]
-        _, other, _ = PEXREQUESTS[2]
-        self.fx.write(body, self.fx.read(other))
-        self.assertOneProblem(self.check(), "distinct VDD")
+        self.fx.write(body, b"VDD vdd 0 DC 3.30\n")
+        self.assertEqual(self.check(), [])
 
     def test_report_cites_another_request_rejected(self):
         self.edit_report(
@@ -684,6 +737,21 @@ class PostLayoutTests(Base):
     def test_stale_schematic_side_input_rejected(self):
         self.fx.fresh["items"][-1]["citation"]["pex_inputs"][0]["status"] = "stale"
         self.assertOneProblem(self.check(), "could not verify every input", "'stale'")
+
+    def test_only_reference_input_verified_rejected(self):
+        citation = self.fx.fresh["items"][-1]["citation"]
+        citation["pex_inputs"] = [i for i in citation["pex_inputs"] if i["role"] == "reference_netlist"]
+        self.assertOneProblem(self.check(), "could not verify every input", "testbenches[0].request")
+
+    def test_verified_inputs_with_wrong_paths_rejected(self):
+        inputs = self.fx.fresh["items"][-1]["citation"]["pex_inputs"]
+        inputs[1]["path"], inputs[2]["path"] = inputs[2]["path"], inputs[1]["path"]
+        self.assertOneProblem(self.check(), "testbenches[0].request", "request_v30.json")
+
+    def test_duplicate_verified_role_rejected(self):
+        inputs = self.fx.fresh["items"][-1]["citation"]["pex_inputs"]
+        inputs[-1] = inputs[0].copy()
+        self.assertOneProblem(self.check(), "testbenches[2].schematic_netlist")
 
     def test_unverified_layout_rejected(self):
         self.fx.fresh["items"][-1]["citation"]["input_verified"] = None
