@@ -11,7 +11,7 @@ verdict of record. Row numbers follow [`sim/item5/ROWS.md`](../sim/item5/ROWS.md
 
 ## Where it stands
 
-Graded T1 verdict: **8 of 11 items met, tier not awarded**
+Graded T1 verdict: **9 of 11 items met, tier not awarded**
 ([`signoff/README.md`](../signoff/README.md), tracker [#5](https://github.com/2AMLogic/gf180-rcosc/issues/5)).
 
 | Item | State | Evidence or reason |
@@ -20,7 +20,7 @@ Graded T1 verdict: **8 of 11 items met, tier not awarded**
 | 8 Characterization, 9 Testbenches, 10 Hygiene, 11 Power delivery | met | `signoff/` envelopes, `layout/reports/rcosc_top.erc.json` |
 | 5 Corner verification | unmet, `check_failed` | cites `sim/item5/results/20261106T051832Z/`, a campaign older than the current netlist |
 | 6 Monte Carlo | unmet, `negative_control_not_detected` | cites `sim/mc/results/20261106T072000Z/`; DR-0019 and DR-0022 are still `proposed` |
-| 7 Post-layout | unmet, `no_evidence` | no `klt pex` report is cited ([#70](https://github.com/2AMLogic/gf180-rcosc/issues/70)) |
+| 7 Post-layout | met | cites `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/`, the `klt pex` report of 2026-12-19 ([#70](https://github.com/2AMLogic/gf180-rcosc/issues/70)): 27 points, both legs, batch fleet. A re-simulation of record, not a spec-row pass — the extracted oscillator is 27.21–32.34 % slower than the schematic at every point at the fixed code |
 
 Design state, by ratified row:
 

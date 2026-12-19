@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify this block's committed ``klt signoff`` records against the live tree.
 
-Four independent checks, all PDK-free (``klt signoff --manifest`` grades
+Five independent checks, all PDK-free (``klt signoff --manifest`` grades
 committed JSON envelopes; it never runs DRC/LVS/sim gates, so this needs no
 PDK, xschem, or ngspice):
 
@@ -30,6 +30,12 @@ PDK, xschem, or ngspice):
     their tables exists in the tree. The grader hashes an inventory, it
     does not open what the inventory lists; this keeps a listed path from
     silently disappearing.
+5.  T1 item 7's cited ``klt pex`` report really is the campaign
+    ``signoff/README.md`` claims: the grader passes the item on the report's
+    ``status == "pass"`` alone, so this re-reads the report and holds it to
+    the committed inputs, the full corner subset on both legs, clean batch
+    jobs, a biased extracted netlist and a fresh grade whose re-hashed
+    inputs are all ``verified`` (``verify_post_layout_citation``).
 
 Run from anywhere inside the repository:
 
@@ -54,10 +60,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import os
 import re
 import shutil
 import subprocess
 import sys
+from collections import Counter
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +103,11 @@ PINNED_ARTIFACTS = {
     ),
     "3": (
         REPO_ROOT / "layout" / "reports" / "rcosc_top.drc.json",
+        REPO_ROOT / "layout" / "cells" / "rcosc_top.gds",
+    ),
+    "7": (
+        REPO_ROOT / "sim" / "pvt-postlayout" / "results"
+        / "20261219T162816Z-klt-pex" / "rcosc_top.klt-pex.json",
         REPO_ROOT / "layout" / "cells" / "rcosc_top.gds",
     ),
     "8": (
@@ -150,6 +165,32 @@ ITEM11_ERC_ENVELOPE = REPO_ROOT / "layout" / "reports" / "rcosc_top.erc.json"
 ITEM11_ERC_ARTIFACT = REPO_ROOT / "layout" / "cells" / "rcosc_top.gds"
 ITEM11_ERC_SPEC = REPO_ROOT / "layout" / "erc-supply-spec.json"
 ITEM11_LVS_FILE = "layout/reports/rcosc_top.lvs.json"
+
+# T1 item 7's citation: the `klt pex` report. `klt signoff` grades it on
+# ``status == "pass"`` alone (the requests declare no ``limits``, so a finite
+# value on both legs passes) and re-hashes its layout pin through
+# PINNED_ARTIFACTS like items 2 and 3. What the grader does not check --
+# that the report compared the whole intended grid on both legs, on the
+# batch fleet, against the inputs this repo commits, with a biased
+# extracted netlist -- is what ``verify_post_layout_citation`` holds this
+# repo's item-7 claim to.
+ITEM7_REPORT = PINNED_ARTIFACTS["7"][0]
+ITEM7_EXTRACTED = ITEM7_REPORT.with_name("rcosc_top.pex.spice")
+ITEM7_KLT_PEX = REPO_ROOT / "sim" / "pvt-postlayout" / "klt-pex"
+ITEM7_REQUESTS = {
+    ITEM7_KLT_PEX / f"request_{tag}.json": Decimal(vdd)
+    for tag, vdd in (("v30", "3.0"), ("v33", "3.3"), ("v36", "3.6"))
+}
+ITEM7_DUT = ITEM7_KLT_PEX / "rcosc_top_schematic.spice"
+ITEM7_LAYOUT = "layout/cells/rcosc_top.gds"
+ITEM7_PDK = "gf180mcuC"
+# The corner-endpoint subset every post-layout campaign of this block covers
+# (sim/pvt-postlayout/README.md): one request per VDD, each the whole
+# process x temperature grid.
+ITEM7_PROCESS = ("tt", "ff", "ss")
+ITEM7_TEMPERATURES = (-40, 27, 85)
+ITEM7_MEASUREMENTS = ("ta", "tb", "fosc")
+ITEM7_SIDES = ("schematic", "extracted")
 
 BLOCK_LEVEL_FIELDS = (
     "schema_version",
@@ -545,6 +586,403 @@ def verify_power_delivery_citation(evidence: dict[str, Any]) -> list[str]:
     return problems
 
 
+def _repo_path(value: Any) -> str | None:
+    """The repo-relative path of a ``{path, scope: "repo"}`` reference a
+    report records; ``None`` for any other shape (an absolute or external
+    path does not resolve from another checkout)."""
+    if (
+        isinstance(value, dict)
+        and value.get("scope") == "repo"
+        and isinstance(value.get("path"), str)
+        and value["path"]
+        and not os.path.isabs(value["path"])
+    ):
+        return value["path"]
+    return None
+
+
+def _finite(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
+def _vdd_of(netlist: Path) -> Decimal | None:
+    """The DC supply a generated testbench drives ``vdd`` with."""
+    if not netlist.is_file():
+        return None
+    match = re.search(r"^VDD vdd 0 DC ([0-9.eE+-]+)(?=\s|$)", netlist.read_text(), re.M)
+    if not match:
+        return None
+    try:
+        return Decimal(match.group(1))
+    except InvalidOperation:
+        return None
+
+
+
+def verify_post_layout_citation(
+    manifest: dict[str, Any], fresh: dict[str, Any]
+) -> list[str]:
+    """Verify T1 item 7's citation against the cited ``klt pex`` report's own
+    bytes and the fresh grade.
+
+    ``klt signoff`` passes item 7 on the report's ``status == "pass"``, and
+    the requests declare no ``limits`` -- so that token only says both legs
+    returned a number. This holds the report to what signoff/README.md
+    claims for the item, all against current bytes:
+
+    - the manifest cites the expected report with a ``content_hash`` pin
+      (the layout's sha256, re-verified through :data:`PINNED_ARTIFACTS`);
+    - it is a testbench-mode ``klt pex`` report of the committed layout,
+      requests, testbenches and schematic DUT, and its extracted netlist is
+      committed beside it, hashing to the digest the report records;
+    - the three requests are the corner-endpoint subset (the whole process x
+      temperature grid, one VDD each), so together they cover every point;
+    - every (point, measurement) delta row passed with finite values on both
+      legs, nothing was skipped, and no static diagnostic (pin mismatch,
+      backend failure, unfinished shard) fired;
+    - both legs of every request ended in a clean batch job with a
+      compatible runner, on the PDK variant the request names;
+    - ``body_bias`` says every device body had a DC bias path, which the
+      README's item-7 claim states;
+    - the fresh grade agrees: met, kind ``pex``, every schematic-side input
+      the grader re-hashed ``verified``.
+    """
+    label = "item 7 citation"
+    problems: list[str] = []
+    entry = (manifest.get("evidence") or {}).get("7")
+    expected_report = ITEM7_REPORT.relative_to(REPO_ROOT).as_posix()
+    if not isinstance(entry, dict) or "content_hash" not in entry:
+        problems.append(
+            f"{label} is expected to be one `klt pex` report citation "
+            "carrying a content_hash pin (the layout's sha256 -- see "
+            "signoff/README.md's refresh contract)"
+        )
+        return problems
+    if entry.get("file") != expected_report:
+        problems.append(
+            f"{label} cites {entry.get('file')!r}, but this verifier's table "
+            f"expects {expected_report!r} (update the ITEM7_* paths together "
+            "with the manifest)"
+        )
+        return problems
+    if not ITEM7_REPORT.is_file():
+        problems.append(f"{label}: {expected_report} does not exist")
+        return problems
+    report = json.loads(ITEM7_REPORT.read_text())
+    if not (isinstance(report.get("delta"), list) and "reference_netlist" in report):
+        problems.append(
+            f"{label}: {expected_report} is not a `klt pex` report (no "
+            "`delta` list with a `reference_netlist`)"
+        )
+        return problems
+    if report.get("status") != "pass":
+        problems.append(
+            f"{label}: report status is {report.get('status')!r}, expected 'pass'"
+        )
+    if (report.get("measurement") or {}).get("mode") != "testbench":
+        problems.append(
+            f"{label}: report measured {report.get('measurement')!r}, expected "
+            "testbench mode"
+        )
+
+    dut = ITEM7_DUT.relative_to(REPO_ROOT).as_posix()
+    extracted = ITEM7_EXTRACTED.relative_to(REPO_ROOT).as_posix()
+    if _repo_path(report.get("layout")) != ITEM7_LAYOUT:
+        problems.append(
+            f"{label}: report ran on layout {report.get('layout')!r}, expected "
+            f"{{'path': {ITEM7_LAYOUT!r}, 'scope': 'repo'}}"
+        )
+    if _repo_path(report.get("reference_netlist")) != dut:
+        problems.append(
+            f"{label}: report compares against reference netlist "
+            f"{report.get('reference_netlist')!r}, expected the committed "
+            f"schematic DUT {dut!r}"
+        )
+    if _repo_path(report.get("netlist")) != extracted:
+        problems.append(
+            f"{label}: report names extracted netlist {report.get('netlist')!r}, "
+            f"expected {{'path': {extracted!r}, 'scope': 'repo'}}"
+        )
+    elif not ITEM7_EXTRACTED.is_file():
+        problems.append(f"{label}: extracted netlist {extracted} does not exist")
+    else:
+        recorded = str(
+            (report.get("extraction") or {}).get("netlist_sha256") or ""
+        ).removeprefix("sha256:")
+        actual = sha256_of(ITEM7_EXTRACTED)
+        if recorded != actual:
+            problems.append(
+                f"{label}: report records extracted netlist sha256 "
+                f"{recorded[:16] if recorded else 'none'}... but "
+                f"{ITEM7_EXTRACTED.name} currently hashes to {actual[:16]}... "
+                "(the committed extraction changed since the report was "
+                "written -- re-run the campaign; evidence is never edited)"
+            )
+
+    testbenches = report.get("testbenches")
+    if not isinstance(testbenches, list) or len(testbenches) != len(ITEM7_REQUESTS):
+        problems.append(
+            f"{label}: report carries "
+            f"{len(testbenches) if isinstance(testbenches, list) else 'no'} "
+            f"testbench entries, expected {len(ITEM7_REQUESTS)}"
+        )
+        return problems
+    expected_corners = Counter(
+        f"{process}/novdd/{temperature}C"
+        for process in ITEM7_PROCESS
+        for temperature in ITEM7_TEMPERATURES
+    )
+    corners_per_request = len(expected_corners)
+    expected_inputs = {"reference_netlist": dut}
+    for index, (request_path, expected_vdd) in enumerate(ITEM7_REQUESTS.items()):
+        bench = testbenches[index]
+        where = f"{label}: testbenches[{index}]"
+        if not isinstance(bench, dict):
+            problems.append(f"{where} is not an object")
+            return problems
+        request_rel = request_path.relative_to(REPO_ROOT).as_posix()
+        expected_inputs[f"testbenches[{index}].request"] = request_rel
+        expected_inputs[f"testbenches[{index}].schematic_netlist"] = dut
+        if _repo_path(bench.get("request")) != request_rel or not request_path.is_file():
+            problems.append(
+                f"{where} cites request {bench.get('request')!r}, expected "
+                f"{{'path': {request_rel!r}, 'scope': 'repo'}}"
+            )
+        else:
+            request = json.loads(request_path.read_text())
+            body_rel = None
+            body = request.get("netlist")
+            if isinstance(body, str) and body:
+                try:
+                    body_path = request_path.parent / os.path.normpath(body)
+                    body_rel = body_path.relative_to(REPO_ROOT).as_posix()
+                except ValueError:
+                    body_rel = None
+            if body_rel is None or _repo_path(bench.get("netlist")) != body_rel:
+                problems.append(
+                    f"{where} cites testbench body {bench.get('netlist')!r}, "
+                    f"expected the one {request_path.name} names"
+                )
+            else:
+                vdd = _vdd_of(REPO_ROOT / body_rel)
+                expected_inputs[f"testbenches[{index}].netlist"] = body_rel
+                if vdd != expected_vdd:
+                    problems.append(
+                        f"{where}: {request_path.name} drives VDD {vdd}, "
+                        f"expected {expected_vdd} V in {body_rel}"
+                    )
+            corners = request.get("corners") or {}
+            if corners.get("supply_v") or corners.get("params") or request.get("exclude"):
+                problems.append(
+                    f"{where}: {request_path.name} must request the full fixed-VDD grid "
+                    "without a supply sweep, parameter sweep or excluded corners"
+                )
+            names = [p.get("name") for p in corners.get("process") or []]
+            temperatures = corners.get("temperature_c")
+            measurements = [m.get("name") for m in request.get("measurements") or []]
+            if (
+                tuple(names) != ITEM7_PROCESS
+                or tuple(temperatures or ()) != ITEM7_TEMPERATURES
+                or tuple(measurements) != ITEM7_MEASUREMENTS
+            ):
+                problems.append(
+                    f"{where}: {request_path.name} covers process {names}, "
+                    f"temperatures {temperatures}, measurements {measurements}; "
+                    "expected the process x temperature grid with measurements "
+                    f"{list(ITEM7_MEASUREMENTS)}"
+                )
+            if (request.get("models") or {}).get("pdk") != ITEM7_PDK:
+                problems.append(
+                    f"{where}: {request_path.name} names PDK "
+                    f"{(request.get('models') or {}).get('pdk')!r}, expected "
+                    f"{ITEM7_PDK!r}"
+                )
+        if bench.get("corner_count") != corners_per_request:
+            problems.append(
+                f"{where} reports corner_count {bench.get('corner_count')!r}, "
+                f"expected {corners_per_request}"
+            )
+        if bench.get("measurement_names") != list(ITEM7_MEASUREMENTS):
+            problems.append(
+                f"{where} reports measurements {bench.get('measurement_names')!r}, "
+                f"expected {list(ITEM7_MEASUREMENTS)}"
+            )
+        if _repo_path(bench.get("schematic_netlist")) != dut:
+            problems.append(
+                f"{where} compares schematic netlist "
+                f"{bench.get('schematic_netlist')!r}, expected the committed "
+                f"schematic DUT {dut!r}"
+            )
+        sides = bench.get("sides") or {}
+        if (
+            not isinstance(sides, dict)
+            or sorted(sides) != sorted(ITEM7_SIDES)
+            or bench.get("nothing_simulated_corners")
+        ):
+            problems.append(
+                f"{where}: both legs must have simulated every corner (sides "
+                f"{sorted(sides) if isinstance(sides, dict) else sides!r}, "
+                f"nothing_simulated_corners "
+                f"{bench.get('nothing_simulated_corners')!r})"
+            )
+            continue
+        for side in ITEM7_SIDES:
+            leg = sides[side] or {}
+            remote = (leg.get("environment") or {}).get("remote") or {}
+            pdk = ((remote.get("worker_environment") or {}).get("pdk") or {}).get(
+                "variant"
+            )
+            if (
+                not remote.get("job_id")
+                or remote.get("state") != "done"
+                or str(remote.get("exit_code")) != "0"
+                or remote.get("runner_compatibility") != "match"
+            ):
+                problems.append(
+                    f"{where}: {side} leg is not a clean batch job (job "
+                    f"{remote.get('job_id')!r}, state {remote.get('state')!r}, "
+                    f"exit {remote.get('exit_code')!r}, runner_compatibility "
+                    f"{remote.get('runner_compatibility')!r})"
+                )
+            if pdk != ITEM7_PDK:
+                problems.append(
+                    f"{where}: {side} leg ran on PDK variant {pdk!r}, expected "
+                    f"{ITEM7_PDK!r}"
+                )
+            leg_corners = leg.get("corners") or []
+            unpassed = sorted(
+                str(c.get("corner_id"))
+                for c in leg_corners
+                if c.get("status") != "pass"
+            )
+            actual_corners = Counter(c.get("corner_id") for c in leg_corners)
+            if unpassed or actual_corners != expected_corners:
+                problems.append(
+                    f"{where}: {side} leg returned {len(leg_corners)} corners, "
+                    f"{len(unpassed)} not passing {unpassed}; expected "
+                    f"{corners_per_request} passing, "
+                    f"missing {list((expected_corners - actual_corners).elements())}, "
+                    f"unexpected {list((actual_corners - expected_corners).elements())}"
+                )
+
+    expected_comparisons = Counter(
+        (request_path.stem, corner, measurement)
+        for request_path in ITEM7_REQUESTS
+        for corner in expected_corners
+        for measurement in ITEM7_MEASUREMENTS
+    )
+    expected_rows = len(expected_comparisons)
+    rows = report["delta"]
+    actual_comparisons = Counter()
+    for row in rows:
+        key = (row.get("testbench"), row.get("corner_id"), row.get("measurement"))
+        actual_comparisons[key] += 1
+        if row.get("status") != "pass" or "error" in row or not (
+            _finite(row.get("schematic_value"))
+            and _finite(row.get("extracted_value"))
+            and _finite(row.get("delta_pct"))
+        ):
+            problems.append(
+                f"{label}: delta row {key} is not a "
+                f"finite comparison on both legs (status "
+                f"{row.get('status')!r}, schematic "
+                f"{row.get('schematic_value')!r}, extracted "
+                f"{row.get('extracted_value')!r})"
+            )
+    if actual_comparisons != expected_comparisons:
+        points = {(bench, corner) for bench, corner, _ in actual_comparisons}
+        problems.append(
+            f"{label}: report compares {len(rows)} delta rows over "
+            f"{len(points)} points; expected {expected_rows} rows, "
+            f"each point carrying every measurement once; "
+            f"missing {list((expected_comparisons - actual_comparisons).elements())}, "
+            f"unexpected {list((actual_comparisons - expected_comparisons).elements())}"
+        )
+    coverage = report.get("coverage") or {}
+    checked = coverage.get("checked") or []
+    skipped = coverage.get("skipped") or []
+    inapplicable = coverage.get("inapplicable") or []
+    if (
+        coverage.get("nothing_checked") is not False
+        or skipped
+        or inapplicable
+        or len(checked) != expected_rows
+    ):
+        problems.append(
+            f"{label}: coverage says the comparison was partial (checked "
+            f"{len(checked)}, skipped {len(skipped)}, inapplicable "
+            f"{len(inapplicable)}, nothing_checked "
+            f"{coverage.get('nothing_checked')!r}); expected all "
+            f"{expected_rows} rows checked"
+        )
+    for field in (
+        "pin_count_mismatch",
+        "pin_order_mismatch",
+        "flat_dut_mismatch",
+        "backend_failure",
+        "unfinished",
+    ):
+        if report.get(field):
+            problems.append(
+                f"{label}: report carries the {field} diagnostic, so the two "
+                f"legs did not bind or a leg did not finish: "
+                f"{json.dumps(report.get(field))[:200]}"
+            )
+    if (
+        report.get("passed") != expected_rows
+        or report.get("failed")
+        or report.get("errored")
+        or report.get("schematic_failed")
+    ):
+        problems.append(
+            f"{label}: report counts passed {report.get('passed')!r}, failed "
+            f"{report.get('failed')!r}, errored {report.get('errored')!r}, "
+            f"schematic_failed {report.get('schematic_failed')!r}; expected "
+            f"{expected_rows} passed and nothing else"
+        )
+    bias = report.get("body_bias") or {}
+    if bias.get("status") != "biased" or bias.get("unbiased_device_count") != 0:
+        problems.append(
+            f"{label}: body_bias is {{status: {bias.get('status')!r}, "
+            f"unbiased_device_count: {bias.get('unbiased_device_count')!r}}}; "
+            "signoff/README.md's item-7 claim states the post-layout numbers "
+            "were measured on a biased netlist -- re-read the block and "
+            "re-state the claim, or re-run with the bodies tied"
+        )
+
+    row = next(
+        (it for it in fresh.get("items", []) if str(it.get("id")) == "7"), None
+    )
+    citation = (row or {}).get("citation") or {}
+    if not row or row.get("status") != "met" or citation.get("kind") != "pex":
+        problems.append(
+            "item 7 does not grade met on a `pex` citation (re-grade per "
+            "signoff/README.md's refresh contract)"
+        )
+        return problems
+    expected_records = Counter((role, path, "verified") for role, path in expected_inputs.items())
+    actual_records = Counter(
+        (entry.get("role"), entry.get("path"), entry.get("status"))
+        for entry in citation.get("pex_inputs") or []
+    )
+    if citation.get("input_verified") is not True or actual_records != expected_records:
+        problems.append(
+            f"{label}: the grader could not verify every input of the cited report "
+            f"(input_verified {citation.get('input_verified')!r}, "
+            f"missing {list((expected_records - actual_records).elements())}, "
+            f"unexpected {list((actual_records - expected_records).elements())})"
+        )
+    if (citation.get("body_bias") or {}).get("status") != bias.get("status"):
+        problems.append(
+            "item 7 citation: the grade's body_bias disagrees with the report"
+        )
+    return problems
+
+
 REQUIRED_CHECK_WORKFLOWS = (
     "artifact-manifests",
     "cell-generator",
@@ -694,6 +1132,7 @@ def main() -> None:
     problems = []
     problems += grade_drift(fresh, committed)
     problems += verify_pins(manifest)
+    problems += verify_post_layout_citation(manifest, fresh)
     problems += verify_bindings(fresh)
     problems += verify_inventories()
     problems += verify_workflow_concurrency()
@@ -705,6 +1144,10 @@ def main() -> None:
     tier = fresh["tier"] or f"below T1 ({t1_met}/{t1_total} T1 items met)"
     print(f"OK: fresh klt signoff grade == committed signoff/signoff-report.json")
     print(f"OK: every pinned citation's content_hash matches the current artifact bytes")
+    print(
+        "OK: item 7's cited klt pex report compares the full corner subset on "
+        "both legs, on a biased extraction, from verified inputs"
+    )
     print(f"OK: items {', '.join(ARTIFACT_BOUND_ITEMS)} that grade met are bound to their audited artifact (input_verified)")
     print(f"OK: every path the committed inventories list exists")
     print(f"OK: signoff workflow keeps both triggers, its ref group, and cancel-in-progress: false")
