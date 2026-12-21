@@ -2,6 +2,11 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-21
+
+- **PR #183**: ci: fold five offline-suite workflows into offline-suites matrix
+- **Issue #182** (closed): Consolidate five remaining offline-suite workflows into offline-suites.yml matrix
+
 ### 2026-10-17
 
 - **PR #191**: sim(mc-groundwork): record retried batch smoke as a second diagnostic

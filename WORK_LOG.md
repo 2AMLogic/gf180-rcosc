@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-21
 
+- **PR #638**: fix(sim): calibrated-Iq run.sh reuses run-lever.sh and run-ctl.sh
+- **Issue #636** (closed): Reduce sim/row4-calibrated-iq/run.sh to gen.py + run-lever.sh + run-ctl.sh: its own submit loops kept a shard size klt refuses
 - **PR #632**: docs: refresh the roadmap to 2026-12-21
 - **Issue #204** (closed): Keep the layout geometry pin at klt 0.4.0 and decouple netlisting and ERC from it
 
@@ -450,9 +452,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #197**: feat(sim): store new campaign evidence via klt artifact manifests
 - **Issue #196** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-
-### 2026-10-21
-
-- **PR #183**: ci: fold five offline-suite workflows into offline-suites matrix
-- **Issue #182** (closed): Consolidate five remaining offline-suite workflows into offline-suites.yml matrix
 
