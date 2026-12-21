@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #632**: docs: refresh the roadmap to 2026-12-21
+- **Issue #204** (closed): Keep the layout geometry pin at klt 0.4.0 and decouple netlisting and ERC from it
+
 ### 2026-12-19
 
 - **PR #630**: feat(signoff): cite a klt pex post-layout report for T1 item 7
