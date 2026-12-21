@@ -124,6 +124,16 @@ def run(cmd: list[str], cwd: Path | None = None, timeout: int = 900) -> str:
     return r.stdout
 
 
+def check_report(cmd: list[str], path: Path) -> dict:
+    """Archive klt DRC/LVS stdout before interpreting its finding or error status."""
+    with path.open("x") as report:
+        result = subprocess.run(cmd, stdout=report, stderr=subprocess.PIPE, text=True, timeout=900)
+    if result.returncode not in (0, 3):
+        sys.stderr.write(f"{' '.join(cmd)} exited {result.returncode}\n{result.stderr}")
+        raise SystemExit(result.returncode)
+    return json.loads(path.read_text())
+
+
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -195,8 +205,8 @@ def checks(src: Path, out: Path, log) -> dict:
     res: dict = {"cells": {}, "erc": {}}
     for cell in CELLS:
         gds, ref, extracted = cells / f"{cell}.gds", refdir / f"{cell}.spice", reports / f"{cell}.extracted.spice"
-        d = json.loads(run(["klt", "drc", str(gds), "--deck", "gf180mcu", "--top", cell, "--format", "json"]))
-        (reports / f"{cell}.drc.json").write_text(json.dumps(d, indent=2) + "\n")
+        d = check_report(["klt", "drc", str(gds), "--deck", "gf180mcu", "--top", cell, "--format", "json"],
+                         reports / f"{cell}.drc.json")
         r = run(["klt", "extract", str(gds), "--deck", "gf180mcu", "--top", cell,
                  *DECK_OPTIONS.get(cell, ["--deck-option", "poly_res=1k"]), "--pins", PINS[cell], "--format", "json",
                  "-o", str(extracted)])
@@ -204,8 +214,7 @@ def checks(src: Path, out: Path, log) -> dict:
         request = json.dumps({"layout": {"netlist": str(extracted), "top": cell},
                               "reference": {"netlist": str(ref), "top": cell, "form": "subckt-call", "deck": "gf180mcu"},
                               "options": LVS_OPTIONS[cell]})
-        l = json.loads(run(["klt", "lvs", request, "--format", "json"]))
-        (reports / f"{cell}.lvs.json").write_text(json.dumps(l, indent=2) + "\n")
+        l = check_report(["klt", "lvs", request, "--format", "json"], reports / f"{cell}.lvs.json")
         res["cells"][cell] = {"drc": drc_summary(d), "lvs": lvs_summary(l)}
         log.write(f"{cell}: DRC {d['status']} ({d['violation_count']} violation(s)); LVS {l['status']} "
                   f"{l.get('category_counts') or '(no tolerated deltas)'}\n")

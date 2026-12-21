@@ -5,7 +5,7 @@ trim-ladder resistors to 0.70x; every row-4 figure since [DR-0055](../../spec/de
 applies that factor to the *extracted* lengths in software. This directory draws it: the landed `w2.5r20` bank ([DR-0056](../../spec/decision-records/0056-row4-w2-5r20-landing-and-p3-model-supply-span.md))
 with `RFIX` and `R0`..`R7` at 0.70x in the netlist, so `layout/build_cells.py` draws them at that length, then the committed
 check recipe and the committed calibration / supply benches on the extraction of that geometry with the ladder left as extracted.
-Outcome: [DR-0057](../../spec/decision-records/0057-row4-drawn-dr-0023-ladder-is-drc-clean-and-fits-the-ss-span-but-misses-the-signed-window-at-ss.md).
+Outcome: [DR-0057](../../spec/decision-records/0057-drawn-dr-0023-ladder-fails-phres-end-rules.md).
 Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the ladder is not started here. Append-only. All SPICE is
 `klt sim --batch-set ... --backend batch --wait-for-capacity 600` via `sim/row4-w25r75/run.sh`; no local solver loop.
 
@@ -27,9 +27,12 @@ Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the lad
   cannot say whether the 0.524 um `R0` breaks a resistor rule; the newer deck does carry them, but also the `*.ongrid.1` class the
   pinned-toolchain drawing trips everywhere (#204), so it is read as a difference, never as a verdict.
 - `tables_p3.py BUILD CALIB STAGE OUT` - row 4 with the SIGNED errors: measured frequencies at 27 C over 3.0 / 3.3 / 3.6 V, the span on
-  the calibration frequency (limit 4.9 pt), each endpoint's error from a fixed 48 MHz against -2.9 % / +2.0 % (the ratified row,
+  the held-code frequency at 3.3 V (limit 4.9 pt), each endpoint's error from a fixed 48 MHz against -2.9 % / +2.0 % (the ratified row,
   README spec table) with its margin, the row 5 figures, the hashes and the batch receipts. `sim/row4-layout-gap/tables.py`
-  reports the same cells against the calibration frequency only.
+  reports the same cells against the calibration frequency only. The default selects the closest sampled code. With
+  `--bisect-probes EXTRA_CALIB_DIR`, it follows DR-0032 from virtual bounds -1 and 256, requires each visited code's
+  measured frequency and selects the nearer final bracket (lower on a tie). It checks the executed bench hash, DUT
+  closure, supply and eight trim sources before labelling each measurement.
 - Requests: `sim/row4-layout-gap/gen.py DUT calib|stage ...` (the committed benches), submitted with `sim/row4-w25r75/run.sh`.
 
 ## Results (append-only; `lengths.md`, `table.md`, `summary.md`, `row4.md` in each run directory)
@@ -37,10 +40,10 @@ Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the lad
 - `*-build-control`: the committed bank through this builder. `rcosc_top.gds` byte-identical to `layout/cells/rcosc_top.gds` and to
   the `w2.5r20` candidate build's; the raw extraction byte-identical to `sim/row4-w25r20/results/20261210T080251Z-extract-w25r20`;
   DRC clean x5, LVS match x5 (7 / 7 tolerated resistor deltas), supply ERC 0 findings (62 disclosed floating-gate).
-- `*-build-p3drawn`: the candidate. DRC clean on all five cells; LVS match on all five (`rcosc_trim_bank` 9 tolerated resistor
+- `*-build-p3drawn`: the candidate. Pinned DRC clean on all five cells; LVS match on all five (`rcosc_trim_bank` 9 tolerated resistor
   deltas - the shorter the body, the larger the 1 nm grid snap as a fraction, all within 0.1 % - and 9 + flattened on `rcosc_top`);
   supply ERC `vdd` / `vss` one island each, zero missing ties, 62 disclosed floating-gate findings (unchanged), the report pinned to
-  the new GDS hash. No design rule prevents the resize.
+  the new GDS hash. The pinned DRC deck omits the resistor-end rules measured below.
 
   | resistor | schematic | drawn (generator) | explicit override | extracted | landed bank (extracted) |
   |---|---|---|---|---|---|
@@ -54,21 +57,22 @@ Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the lad
   | R6 | 33.5213 | 33.5213 | - | 33.521 | 47.888 |
   | R7 | 67.0426 | 67.0426 | - | 67.043 | 95.775 |
 
-  Neither new override length sits on the half-nanometre grid tie (1.0476 = 10476 nm, 2.4077 = 24077 nm), so the overrides equal the
+  Neither new override length sits on the half-nanometre grid tie (1047.6 nm and 2407.7 nm), so the overrides equal the
   schematic values: the committed nudges (1.4966 on 1.4965, 3.4397 carried on 3.4396) are not needed at the new lengths, and the
-  trim bank is DRC clean without one. Switch sizing, resistor widths (2 um) and the timing MiM are the landed bank's.
+  trim bank passes the pinned deck without one. Switch sizing, resistor widths (2 um) and the timing MiM are the landed bank's.
 - `*-drc080-compare`: under the newer deck the candidate adds no rule (`rules_added_by_candidate` empty) and every non-`ongrid`
   finding is identical per instance; the two resistor-layer rules that deck reports, `sab.separation.contact.1` and
   `poly2.enclosing.sab.1`, carry 2 findings on every one of the nine ladder resistors in BOTH builds - the pinned-toolchain
-  generator's resistor-end construction, present on the committed bank, not introduced by the resize. The gf180mcu DRM (10.3 HRES)
-  has no minimum-length rule for the high-sheet-rho poly resistor (its HRES.11 is a current-density limit; the body length is the
-  Pplus-to-Pplus space), and neither deck encodes one, so `R0` at 0.524 um is bounded by the contact / SAB / Poly2 rules every other
-  ladder resistor is bounded by, and draws with their end construction.
+  generator's resistor-end construction is common to the two banks.
+- [R0 layer measurements](results/20261221T205200Z-r0-hres/measurement.md): each end on both GDS files has 0.100 µm
+  of contact-to-SAB space against HRES.8's 0.220 µm minimum and zero widthwise SAB overlap against HRES.9's 0.280 µm
+  minimum. Pplus is a single central rectangle. The extracted 0.524 µm marker length does not establish PHRES body
+  length between contacted Pplus heads. Hold adoption pending corrected end geometry and a fresh extraction.
 - `*-calib-p3drawn` (39 single-corner requests, 13 codes per die around the P3 model's codes, 27 C / 3.3 V): `tt` 0xA3 48.154 MHz
-  (+0.32 %), `ff` 0x4D 48.039 (+0.08 %), `ss` 0xBC 48.056 (+0.12 %) - the P3 model's codes, 0.2-0.5 % faster. `ss` 0xBF 49.559 ->
-  0xC0 42.734 MHz is the DR-0014 carry dip (-13.8 %), two codes above the `ss` calibration point. Step at the calibration point:
+  (+0.32 %), `ff` 0x4D 48.039 (+0.08 %), `ss` 0xBC 48.056 (+0.12 %) - the closest codes within these samples, 0.2-0.5 % faster than the P3 model. `ss` 0xBF 49.559 ->
+  0xC0 42.734 MHz is the DR-0014 carry dip (-13.8 %), above the sampled `ss` crossing. Step at the sampled codes:
   `tt` 0.68-0.84, `ff` 0.42-0.51, `ss` 0.80-1.05 %/code.
-- `*-stage-p3drawn` (9 requests: 3 dies x 3 supplies x -40 / 27 / 85 C, each die on its calibration code) and `*-row4-p3drawn`:
+- `*-stage-p3drawn` (9 requests: 3 dies x 3 supplies x -40 / 27 / 85 C, each die on its closest sampled code) and `*-row4-p3drawn`:
 
   | 27 C, each die on its code | `tt` 0xA3 | `ff` 0x4D | `ss` 0xBC | limit |
   |---|---|---|---|---|
@@ -77,10 +81,12 @@ Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the lad
   | 3.6 V: MHz, error from 48 MHz | 48.8444, +1.76 % | 48.4213, +0.88 % | 49.0318, **+2.15 %** | +2.0 % |
   | row 5 `ff` 85 C / 3.0 V, `ff` -40 C / 3.0 V (pt) | | +1.70 / -4.46 | | +8.8 / -10.8 |
 
-  The `ss` span fits; the signed window does not: at 3.6 V `ss` is 0.15 pt over +2.0 %. Against the P3 model (DR-0056: span 4.43,
-  -2.79 / +1.63 %) the drawn ladder is 0.5 % faster at `ss`, which moves the calibration point from -0.35 % to +0.12 %; with a 4.48 pt
-  span the 4.9 pt window leaves 0.42 pt, less than the `ss` step, so it fits only when the code lands in that slot (0xBC does not,
-  0xBB at -0.68 % would miss the low side at about -3.1 %).
+  At 0xBC the `ss` span fits by 0.42 pt and the signed high endpoint misses by 0.15 pt.
+  The candidate scan ends at 0xC3. The earlier P3 model has another crossing near 0xCB/0xCC.
+  Selection by DR-0032 and the per-die row verdict are pending.
+
+The [supplementary bisection probes](results/20261221T205000Z-bisect-probes/README.md) list the missing measurements
+and the command to replay their results. The original 39-code scan and the stage reports are retained as measured.
 
 Every unit passed (calibration 39 of 39, stage 9 of 9), one engine build (ngspice 47) across both runs; `exit-code.txt` of the
 calibration run reads 1 because five of its pass-1 jobs were accepted but not launched within the 600 s capacity wait: three were

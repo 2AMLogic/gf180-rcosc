@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Row 4 on the drawn DR-0023 ladder: frequencies, the span, and the SIGNED errors from 48 MHz with their limits (issue #633).
+"""Row 4 on the drawn DR-0023 ladder: frequencies, the span, and the signed errors from 48 MHz with their limits (issue #633).
 
 sim/row4-layout-gap/tables.py `stage` reports every cell against the die's own 3.3 V / 27 C frequency, so its span cannot see a
 calibration that lands off 48 MHz. This table reads the same reports and writes, per die, the measured frequencies at 27 C over
@@ -7,13 +7,18 @@ calibration that lands off 48 MHz. This table reads the same reports and writes,
 fixed 48 MHz against -2.9 % / +2.0 %, and the row 5 figures; then the hashes and the batch receipts the measurement stands on.
 Offline: reads `klt sim` reports, launches nothing.
 
-Usage: python3 -I tables_p3.py BUILD_DIR CALIB_DIR STAGE_DIR OUTDIR     writes OUTDIR/row4.md and OUTDIR/row4.json (new dir only)
+Usage: python3 -I tables_p3.py BUILD_DIR CALIB_DIR STAGE_DIR OUTDIR [--bisect-probes DIR]
+Each optional directory supplements the scan for a DR-0032 bisection replay. Without it, selection is within the supplied scan.
 """
+import argparse
 import hashlib
 import json
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from harness.bench import trim_pin_sources  # noqa: E402
 
 PROCS = ("tt", "ff", "ss")
 VDDS = (3.0, 3.3, 3.6)
@@ -41,29 +46,70 @@ def _fosc(corner: dict, name: str = "fosc"):
 
 
 def _report(run: Path, stem: str) -> Path:
-    return next(p for p in (run / stem / "report.json", run / "art" / stem / "report.json") if p.is_file())
+    for directory in (run / stem, run / "art" / stem):
+        if (directory / "report.json").is_file():
+            return directory / "report.json"
+    raise SystemExit(f"{stem}: no batch report in {run}")
 
 
-def calib(run: Path) -> dict:
-    """`{(process, code): MHz}` at 27 C / 3.3 V and the engine builds behind them."""
+def verify_bench(req: Path, report: dict, code: int, supply: float, dut_hash: str) -> None:
+    """Bind the source cards to the executed bench and the candidate extraction."""
+    bench = req.parent / json.loads(req.read_text())["netlist"]
+    raw = bench.read_bytes()
+    env = report["environment"]
+    digest = hashlib.sha256(raw).hexdigest()
+    closure = {entry["sha256"] for entry in env["netlist_closure"]}
+    if digest != env["netlist_sha256"] or not {dut_hash, digest} <= closure:
+        raise SystemExit(f"{req.stem}: bench or DUT does not match report provenance")
+
+    # Compare the active supply and trim sources, including their pins. A stale
+    # comment or request filename cannot relabel a measurement at another code.
+    cards = [line.lower().split() for line in raw.decode().splitlines()]
+    sources = [card for card in cards if card and re.fullmatch(r"vdd|vt[0-7]", card[0])]
+    expected = [f"VDD vdd 0 DC {supply:g}", *trim_pin_sources(code, supply)]
+    if sorted(sources) != sorted(line.lower().split() for line in expected):
+        raise SystemExit(f"{req.stem}: expected trim 0x{code:02X} at {supply:g} V in the executed bench")
+
+
+def calib(run: Path, dut_hash: str) -> tuple[dict, list]:
+    """`{(process, code): Hz}` at 27 C / 3.3 V and the engine builds behind them."""
     out, engines = {}, set()
     for req in sorted(run.glob("request_*.json")):
         m = re.fullmatch(CALIB_RE, req.stem)
         if not m:
             continue
         d = _load(_report(run, req.stem))
-        c = d["corners"][0]
+        code = int(req.stem[-2:], 16)
+        verify_bench(req, d, code, 3.3, dut_hash)
+        c, = d["corners"]
         if c["process"] != m.group(1) or c["temperature_c"] != 27.0 or c["status"] != "pass":
             raise SystemExit(f"{req.stem}: corner {c['process']}/{c['temperature_c']}/{c['status']}")
         f = _fosc(c)
         if f is None:
             raise SystemExit(f"{req.stem}: no passing fosc")
-        out[(m.group(1), int(req.stem[-2:], 16))] = f
+        out[(m.group(1), code)] = f
         engines.add(d["environment"].get("engine_version"))
     return out, sorted(engines)
 
 
-def stage(run: Path) -> tuple[dict, set, dict]:
+def bisect_code(scan: dict, proc: str) -> tuple[int, list[int]]:
+    """Replay sim/mc-groundwork/calib_control.py on measured nominal-die probes."""
+    low, high = -1, 256
+    trace = []
+    while high - low > 1:
+        mid = (low + high) // 2
+        if (proc, mid) not in scan:
+            raise SystemExit(f"{proc}: DR-0032 bisection needs a probe at 0x{mid:02X}")
+        trace.append(mid)
+        if scan[proc, mid] < TARGET_HZ:
+            low = mid
+        else:
+            high = mid
+    bracket = [c for c in (low, high) if 0 <= c <= 255]
+    return min(bracket, key=lambda c: abs(scan[proc, c] - TARGET_HZ)), trace
+
+
+def stage(run: Path, selected: dict, dut_hash: str) -> tuple[dict, list, dict]:
     """`{(process, vdd, temp): Hz}`, the engine builds, and `{(process, vdd): receipt}`."""
     out, engines, receipts = {}, set(), {}
     for req in sorted(run.glob("request_*.json")):
@@ -72,6 +118,7 @@ def stage(run: Path) -> tuple[dict, set, dict]:
             continue
         d = _load(_report(run, req.stem))
         proc, v = m.group(1), int(m.group(2)) / 10
+        verify_bench(req, d, selected[proc], v, dut_hash)
         for c in d["corners"]:
             if c["process"] != proc or c["status"] != "pass":
                 raise SystemExit(f"{req.stem}: corner {c['process']}/{c['status']}")
@@ -85,14 +132,32 @@ def stage(run: Path) -> tuple[dict, set, dict]:
     return out, sorted(engines), receipts
 
 
-def analyse(build: Path, calib_dir: Path, stage_dir: Path) -> dict:
+def analyse(build: Path, calib_dir: Path, stage_dir: Path, bisect_dirs: tuple[Path, ...] = ()) -> dict:
     b = json.loads((build / "build.json").read_text())
-    scan, eng_c = calib(calib_dir)
-    f, eng_s, receipts = stage(stage_dir)
+    dut = Path(b["dut"])
+    dut_hash = b["hashes"][dut.name]
+    scan, eng_c = calib(calib_dir, dut_hash)
+    traces = {}
+    selected = {}
+    for run in bisect_dirs:
+        extra, engines = calib(run, dut_hash)
+        for key in extra.keys() & scan.keys():
+            if scan[key] != extra[key]:
+                raise SystemExit(f"conflicting calibration measurements at {key}")
+        scan.update(extra)
+        eng_c.extend(engines)
+    if bisect_dirs:
+        for proc in PROCS:
+            selected[proc], traces[proc] = bisect_code(scan, proc)
+    else:
+        for proc in PROCS:
+            candidates = (code for p, code in scan if p == proc)
+            selected[proc] = min(candidates, key=lambda c: (abs(scan[proc, c] - TARGET_HZ), c))
+    f, eng_s, receipts = stage(stage_dir, selected, dut_hash)
     dies = {}
     for proc in PROCS:
         codes = sorted(c for p, c in scan if p == proc)
-        code = min(codes, key=lambda c: (abs(scan[(proc, c)] - TARGET_HZ), c))
+        code = selected[proc]
         ref = f[(proc, 3.3, 27.0)]
         cells = {f"{v:g} V": {f"{t:g} C": f[(proc, v, t)] for t in TEMPS} for v in VDDS}
         err_cal = {v: 100 * (f[(proc, v, 27.0)] / ref - 1) for v in VDDS}
@@ -110,13 +175,10 @@ def analyse(build: Path, calib_dir: Path, stage_dir: Path) -> dict:
                       "endpoint_fits": {"3.0": err_48[3.0] >= ERR_LIMITS_PCT[3.0], "3.6": err_48[3.6] <= ERR_LIMITS_PCT[3.6]},
                       "margin_pt": margins,
                       "row5_pct": {"ff_85C_3.0V": 100 * (f[(proc, 3.0, 85.0)] / ref - 1), "ff_-40C_3.0V": 100 * (f[(proc, 3.0, -40.0)] / ref - 1)}}
-    dut = Path(b["dut"])
-    dut_hash = b["hashes"][dut.name]
-    closure_ok = all(any(x.get("sha256") == dut_hash for x in (_load(_report(stage_dir, rf"request_{p}_v{int(v * 10):d}"))["environment"].get("netlist_closure") or []))
-                     for p in PROCS for v in VDDS)
     return {"kind": "row4-p3-drawn-row4", "target_hz": TARGET_HZ, "span_limit_pt": SPAN_LIMIT_PT, "error_limits_pct": ERR_LIMITS_PCT,
+            "selection": "DR-0032 bisection" if traces else "nearest in supplied scan", "bisection_trace": traces,
             "dies": dies, "engine_versions": sorted(set(eng_c) | set(eng_s)), "one_engine": len(set(eng_c) | set(eng_s)) == 1,
-            "dut": {"path": str(dut), "sha256": dut_hash, "in_every_stage_closure": closure_ok},
+            "dut": {"path": str(dut), "sha256": dut_hash, "in_every_stage_closure": True},
             "gds_sha256": b["hashes"]["rcosc_top.gds"], "trim_bank_gds_sha256": b["hashes"]["rcosc_trim_bank.gds"],
             "pex_sha256": b["hashes"]["pex/rcosc_top.pex.spice"],
             "lengths": b["lengths"], "drc": b["drc"], "lvs": b["lvs"], "erc": b["erc"],
@@ -141,10 +203,12 @@ def write(out: Path, r: dict) -> None:
                  f"{d['cells_hz']['3.6 V']['27 C'] / 1e6:.4f}, {e['3.6']:+.2f} %, {m['3.6']:+.2f} pt | "
                  f"{d['span_pt']:.2f} | {'fits' if d['span_fits'] else 'MISS'} | "
                  f"3.0 V {'ok' if d['endpoint_fits']['3.0'] else 'MISS'}, 3.6 V {'ok' if d['endpoint_fits']['3.6'] else 'MISS'} |")
-    L += ["", "Margin is limit minus reading: positive is inside. Each die keeps its calibration code (nearest 48 MHz at 27 C / 3.3 V) "
-          "throughout; no per-corner trim.", "", "## Full grid, MHz and error from each die's calibration frequency", ""]
+    L += ["", f"Positive margin is inside the limit. Each die holds its code across supply and temperature. Code selection at "
+          f"27 C / 3.3 V: {r['selection']}.", "", "## Full grid, MHz and error from each die's calibration frequency", ""]
     for p in PROCS:
         d = r["dies"][p]
+        if p in r["bisection_trace"]:
+            L.append(f"DR-0032 {p} probe order: " + ", ".join(f"0x{c:02X}" for c in r["bisection_trace"][p]) + ".")
         L += [f"**{p}, {d['code_hex']}** (scan at 27 C / 3.3 V: " + ", ".join(f"{c} {v / 1e6:.3f}" for c, v in d["scan"].items()) + ")", "",
               "| T C | 3.0 V | 3.3 V | 3.6 V | span (3.6-3.0) |", "|---|---|---|---|---|"]
         for t in TEMPS:
@@ -163,7 +227,7 @@ def write(out: Path, r: dict) -> None:
           f"{r['dut']['in_every_stage_closure']}.",
           f"- `rcosc_top.gds` sha256 `{r['gds_sha256']}`; `rcosc_trim_bank.gds` `{r['trim_bank_gds_sha256']}`; raw extraction `{r['pex_sha256']}`.",
           "- Ladder lengths (um), schematic / extracted: " + "; ".join(f"{x['name'][1:]} {x['schematic_um']} / {x['extracted_um']}" for x in r["lengths"]) + ".",
-          f"- Geometry: DRC {', '.join(f'{k} {v}' for k, v in r['drc'].items())}; LVS {', '.join(f'{k} {v}' for k, v in r['lvs'].items())}; "
+          f"- Pinned deck: DRC {', '.join(f'{k} {v}' for k, v in r['drc'].items())}; LVS {', '.join(f'{k} {v}' for k, v in r['lvs'].items())}; "
           f"supply ERC findings {r['erc']['supply_findings']} (floating-gate {r['erc']['floating_gate_findings']}, the disclosed artifact).", "",
           "| stage unit | batch job | state | units | launched | completed |", "|---|---|---|---|---|---|"]
     L += [f"| {k} | {v['job_id']} | {v['state']} | {v['unit_count']} | {v['launched_at']} | {v['completed_at']} |" for k, v in r["stage_receipts"].items()]
@@ -171,10 +235,13 @@ def write(out: Path, r: dict) -> None:
 
 
 def main() -> None:
-    if len(sys.argv) != 5:
-        sys.exit(__doc__)
-    build, c, s, out = (Path(x).resolve() for x in sys.argv[1:])
-    r = analyse(build, c, s)
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("build", "calib", "stage", "out"):
+        parser.add_argument(arg, type=Path)
+    parser.add_argument("--bisect-probes", type=Path, action="append", default=[])
+    args = parser.parse_args()
+    out = args.out
+    r = analyse(args.build, args.calib, args.stage, tuple(args.bisect_probes))
     write(out, r)
     print((out / "row4.md").read_text())
     print(f"wrote {out}")

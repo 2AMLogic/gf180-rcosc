@@ -166,3 +166,59 @@ def test_drc080_summarize_on_a_synthetic_report():
     assert s["non_ongrid_by_instance"] == {"sab.width.1": {"r0_4/res_array$1": 1}}
     assert s["ladder_instances_ongrid"] == {"poly2.ongrid.1": 1}
     assert s["resistor_rules_with_length_or_width"] == ["sab.width.1"]
+
+
+@pytest.mark.parametrize("report", [{"status": "violations", "violation_count": 1},
+                                    {"status": "mismatch", "mismatch_count": 1}])
+def test_check_report_keeps_exit_3_findings(tmp_path, report):
+    path = tmp_path / "report.json"
+    raw = json.dumps(report)
+    cmd = [sys.executable, "-c", "import sys; print(sys.argv[1]); sys.exit(3)", raw]
+    assert B.check_report(cmd, path) == report
+    assert path.read_text() == raw + "\n"
+
+
+def test_check_report_stops_on_tool_error_and_keeps_invalid_output(tmp_path):
+    path = tmp_path / "fatal.json"
+    with pytest.raises(SystemExit) as exc:
+        B.check_report([sys.executable, "-c", "print('{}'); raise SystemExit(2)"], path)
+    assert exc.value.code == 2
+    with pytest.raises(json.JSONDecodeError):
+        B.check_report([sys.executable, "-c", "print('truncated'); raise SystemExit(3)"], tmp_path / "bad.json")
+    assert (tmp_path / "bad.json").read_text() == "truncated\n"
+
+
+def test_scan_cannot_relabel_the_held_code(tmp_path):
+    for path in one("calib-p3drawn").iterdir():
+        if path.name != "request_ss_cBC.json":
+            (tmp_path / path.name).symlink_to(path)
+    with pytest.raises(SystemExit, match=r"request_ss_v30: expected trim 0xBB"):
+        T.analyse(one("build-p3drawn"), tmp_path, one("stage-p3drawn"))
+
+
+def test_trim_bits_must_come_from_reported_bench(tmp_path):
+    run = one("stage-p3drawn")
+    req = tmp_path / "request_ss_v33.json"
+    req.write_bytes((run / req.name).read_bytes())
+    bench = tmp_path / "tb_ss_v33.spice"
+    bench.write_text((run / bench.name).read_text().replace("VT0 t0 0 DC 0", "VT0 t0 0 DC 3.3"))
+    report = json.loads(T._report(run, req.stem).read_text())
+    dut_hash = json.loads((one("build-p3drawn") / "build.json").read_text())["hashes"]["rcosc_top_p3drawn.spice"]
+    with pytest.raises(SystemExit, match="provenance"):
+        T.verify_bench(req, report, 0xBC, 3.3, dut_hash)
+    digest = B.sha256(bench)
+    report["environment"]["netlist_sha256"] = digest
+    report["environment"]["netlist_closure"][0]["sha256"] = digest
+    with pytest.raises(SystemExit, match="expected trim 0xBC"):
+        T.verify_bench(req, report, 0xBC, 3.3, dut_hash)
+
+
+def test_bisection_visits_measured_bracket_and_requires_every_probe():
+    # A later crossing outside the bisection path is even closer to target.
+    path = [127, 191, 159, 175, 183, 187, 189, 188]
+    scan = {("ss", c): T.TARGET_HZ + (c - 187.5) * 1e5 for c in path}
+    scan["ss", 203] = T.TARGET_HZ
+    assert T.bisect_code(scan, "ss") == (187, path)  # lower bracket wins the tie
+    del scan["ss", 159]
+    with pytest.raises(SystemExit, match="needs a probe at 0x9F"):
+        T.bisect_code(scan, "ss")
