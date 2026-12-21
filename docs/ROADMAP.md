@@ -48,11 +48,15 @@ bank since November; every record below except DR-0052 is `proposed`.
 - **Row 5 (accuracy over temperature)**: the `ff` 85 C / 3.0 V miss is fixed by
   the comparator-H mirror-load change, +1.66 pt against a +8.8 % limit on the
   extraction (DR-0038 to DR-0044). Its Monte Carlo yield is not yet measured.
-- **Row 2 (trim)**: the range ends pass; the nominal LSB step is 0.539 %/code
-  against 0.314 %/code (`sim/item5/results/20261106T071555Z/summary.md`) and the
-  curve is non-monotonic at four carries (DR-0049). No re-sizing of the binary
-  bank fixes it; DR-0048 names a segmented upper bank as the next option.
-  DR-0055 flags that `w2.5r20` makes the high-code steps larger.
+- **Row 2 (trim).** On the DR-0028 netlist at `tt`, 27 C and 3.3 V, both
+  ends covered the 28.8–67.2 MHz target, but the step from `0xA4` to `0xA5`
+  measured 0.539 %/code against 0.314 %/code
+  ([November row results](../sim/item5/results/20261106T071555Z/rows.md)).
+  The dense sweep found frequency drops at four carries (DR-0049).
+  On the current `w2.5r20` P3 model, the `tt` endpoints cover the target
+  (27.734–116.959 MHz). At `ff`, code `0x00` gives 36.160 MHz, above the
+  28.8 MHz lower target. High-code steps are larger than on `w2.5r75`
+  (DR-0055). DR-0048 names a segmented upper bank as the next sizing option.
 - **Row 8 (running Iq < 500 uA)**: graded at each die's calibrated code on the
   absolute figure (DR-0052, ratified). `ff` hot / high-V still exceeds it:
   520.1 uA peak on the `w2.5r20` P3 model (DR-0056). Comparator-H tail W x0.80
@@ -74,20 +78,19 @@ The README maturity-ladder paragraph still describes row 4 as of DR-0045
 ## Now
 
 1. **Finish the `w2.5r20` landing** ([#614](https://github.com/2AMLogic/gf180-rcosc/issues/614), `loom:building`).
-   The schematic, netlist, layout and DR-0056 are merged. Three things remain:
-   the `ss` span on the as-drawn extraction stated against 4.9 pt, the dense
-   row-2 re-analysis on this bank, and the population Iq run. PR #619 carries
-   all three and is parked.
+   The schematic, netlist, layout and DR-0056 are merged. Parked PR #619
+   reports a row 4 `ss` span of 5.09 pt on the as-drawn ladder against the
+   4.9 pt limit. Its dense row 2 sweep and population Iq run both use the
+   scaled P3 ladder (2.408 µm fixed resistor). Population Iq on the as-drawn
+   3.440 µm resistor remains unmeasured.
 2. **Cite the klayout-tools gap behind the duplicate-report workaround**
-   ([#620](https://github.com/2AMLogic/gf180-rcosc/issues/620), `loom:triage`).
-   The workaround lives in PR #619's batch driver, so the citation lands with
-   or after it.
+   ([#620](https://github.com/2AMLogic/gf180-rcosc/issues/620), `loom:triage`, `loom:blocked`).
+   The upstream issue for duplicate report emission can be filed now. The
+   citation edits in the batch driver and its README must wait for #619 to merge.
 
 Nothing in the tracker is dispatchable today: every other open issue is held.
 
 ## Next
-
-In dependency order, each waiting on the one before:
 
 - **500-die Monte Carlo on the final netlist, rows 4 and 5** ([#317](https://github.com/2AMLogic/gf180-rcosc/issues/317)).
   Done when `sim/mc/results/<stamp>/` holds the campaign on the per-die basis
@@ -95,12 +98,16 @@ In dependency order, each waiting on the one before:
   per-row, per-corner yield. Parked on #614.
 - **Item 6 re-grade** ([#202](https://github.com/2AMLogic/gf180-rcosc/issues/202)).
   Done when `signoff/signoff-report.json` cites a `klt yield` report per row set
-  for rows 2, 4 and 5. Needs #317; reads `met` only once DR-0019 is ratified.
-- **Item 5 re-run and re-cite on the final netlist.** Done when
-  `sim/item5/requests/` is regenerated on the adopted netlist, the envelopes
-  are committed, and the manifest cites them. Needs row 4 settled. No issue yet.
-- **Startup re-run on the final netlist.** The 63/63 result predates both bank
-  changes. No issue yet.
+  for rows 2, 4 and 5. It uses #317's campaign and can grade `met` only once
+  DR-0019 is ratified.
+
+Once row 4 is settled, both benches below can run independently using the
+final netlist and its calibration code. Neither has a tracking issue yet.
+
+- **Item 5 corner verification.** Regenerate `sim/item5/requests/`, commit
+  the resulting envelopes, and cite them in the manifest.
+- **Startup.** Re-run the 63-point bench. The previous 63/63 result predates
+  both bank changes.
 
 ## Later
 
@@ -149,7 +156,7 @@ In dependency order, each waiting on the one before:
    for that now?
 2. Row 2: DR-0048 found no binary-bank sizing that meets 0.314 %/code with
    monotonic carries. Is the segmented upper bank it names to be designed, or
-   is the measured step to be recorded as the design's resolution?
+   is the final bank's measured step to be recorded as the design's resolution?
 3. Row 8: is comparator-H tail W x0.80 (DR-0053) to be adopted on the final
    bank despite its row-4 span cost, or is `ff` hot / high-V over 500 uA
    carried as a stated miss?
