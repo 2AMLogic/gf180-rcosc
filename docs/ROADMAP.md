@@ -1,13 +1,21 @@
 # gf180-rcosc roadmap
 
 A free-running, digitally trimmable 48 MHz RC relaxation oscillator on gf180mcu,
-built to a ratified spec with an append-only evidence trail.
+built by AI agents to a ratified spec with an append-only evidence trail. The
+deliverable it is driving toward is the T1 sim-validated grade: 11 of 11 items
+`met` in [`signoff/signoff-report.json`](../signoff/signoff-report.json), on a
+committed netlist and layout whose ratified rows pass across PVT corners and
+Monte Carlo, with no ratified window relaxed to get there. Every klayout-tools
+gap met on the way is filed against the tool ([`CLAUDE.md`](../CLAUDE.md),
+friction protocol). Past T1, the README maturity ladder ends at a shuttle seat
+and measured silicon.
 
-Status as of 2026-11-13, `main` @ `256beb5f`.
-
-[`WORK_PLAN.md`](../WORK_PLAN.md) is the generated label view of the tracker and
-[`signoff/signoff-report.json`](../signoff/signoff-report.json) the graded
-verdict of record. Row numbers follow [`sim/item5/ROWS.md`](../sim/item5/ROWS.md).
+Status as of 2026-12-21, `main` @ `3ec00905c`. This file orders the work. It is
+not evidence: [`signoff/signoff-report.json`](../signoff/signoff-report.json) is
+the graded verdict of record, [`spec/README.md`](../spec/README.md) indexes the
+decision records (DR-nnnn below), and [`WORK_PLAN.md`](../WORK_PLAN.md) is the
+generated label view of the tracker. Row numbers follow
+[`sim/item5/ROWS.md`](../sim/item5/ROWS.md).
 
 ## Where it stands
 
@@ -22,117 +30,137 @@ Graded T1 verdict: **9 of 11 items met, tier not awarded**
 | 6 Monte Carlo | unmet, `negative_control_not_detected` | cites `sim/mc/results/20261106T072000Z/`; DR-0019 and DR-0022 are still `proposed` |
 | 7 Post-layout | met | cites `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/`, the `klt pex` report of 2026-12-19 ([#70](https://github.com/2AMLogic/gf180-rcosc/issues/70)): 27 points, both legs, batch fleet. A re-simulation of record, not a spec-row pass — the extracted oscillator is 27.21–32.34 % slower than the schematic at every point at the fixed code |
 
-Design state, by ratified row:
+Design state, by ratified row. The trim bank on `main` is `w2.5r20`, the third
+bank since November; every record below except DR-0052 is `proposed`.
 
-- **Row 1 (48.000 MHz)** passes at calibration code `0xA4` (DR-0029,
-  `sim/item5/results/20261106T071555Z/`).
-- **Rows 7, 9, 10** pass on the DR-0028 netlist: the comparator-H output-stage
-  fix cleared the fs / -40 C no-start, and the startup bench reads 63/63
-  (`sim/startup-settled/results/20261106T0735Z/`). Startup has not been re-run
-  since comparator-H changed again (see Now).
-- **Row 5 (accuracy over temperature)**: the `ff` 85 C / 3.0 V miss is fixed.
-  Comparator-H mirror-load L 0.7 um is in the schematic, netlist and a rebuilt
-  DRC-clean, LVS-matched layout, and reads +1.66 pt on the extraction against a
-  +8.8 % limit (DR-0038 to DR-0044, PRs #328 to #336). Its Monte Carlo yield on
-  this netlist is not yet measured.
-- **Row 4 (accuracy at the calibration point)**: one open design failure. The
-  `ss` supply span is 6.09 pt against a 4.9 pt window (DR-0043). The `w3r65`
-  bank candidate reads 4.68 pt on the extraction but raises running Iq at code
-  `0xFF` by 18 to 28 % (DR-0045, PR #339). Not adopted.
-- **Row 2 (trim)**: the range ends pass; the nominal LSB step is 0.539 %/code
-  against 0.314 %/code (`sim/item5/results/20261106T071555Z/summary.md`).
-- **Row 8 (running Iq < 500 uA)**: fails at `ff` corners, 559.4 uA at
-  ff / 85 C / 3.6 V on the calibration code (same summary). Screened in
-  [#458](https://github.com/2AMLogic/gf180-rcosc/issues/458): comparator-H
-  tail W x0.85 clears 500 uA at every calibrated-code cell, not at `0xFF`
-  (DR-0050); adoption pending the #337 trim-code basis ruling.
+- **Row 4 (accuracy at the calibration point)**: the one open design failure
+  that gates everything else. The `ss` supply span must fit a 4.9 pt window.
+  - `w2.5r75` was adopted by operator ruling on 2026-12-06 (DR-0052, ratified)
+    and landed, but reads 5.37 pt on its own rebuilt extraction (DR-0054).
+  - The operator then ruled a search measured on rebuilt layouts (2026-12-09,
+    [#337](https://github.com/2AMLogic/gf180-rcosc/issues/337)); it named
+    `w2.5r20` (DR-0055), which is landed DRC clean and LVS matched and reads
+    4.43 pt on the P3 model (DR-0056).
+  - The P3 model scales the nine ladder lengths by 0.70 (DR-0023, `proposed`).
+    The layout as drawn does not carry that ladder. PR
+    [#619](https://github.com/2AMLogic/gf180-rcosc/pull/619) measures the drawn
+    GDS at 5.09 pt, a miss; it is not merged (see Blocked and waiting).
+- **Row 5 (accuracy over temperature)**: the `ff` 85 C / 3.0 V miss is fixed by
+  the comparator-H mirror-load change, +1.66 pt against a +8.8 % limit on the
+  extraction (DR-0038 to DR-0044). Its Monte Carlo yield is not yet measured.
+- **Row 2 (trim).** On the DR-0028 netlist at `tt`, 27 C and 3.3 V, both
+  ends covered the 28.8–67.2 MHz target, but the step from `0xA4` to `0xA5`
+  measured 0.539 %/code against 0.314 %/code
+  ([November row results](../sim/item5/results/20261106T071555Z/rows.md)).
+  The dense sweep found frequency drops at four carries (DR-0049).
+  On the current `w2.5r20` P3 model, the `tt` endpoints cover the target
+  (27.734–116.959 MHz). At `ff`, code `0x00` gives 36.160 MHz, above the
+  28.8 MHz lower target. High-code steps are larger than on `w2.5r75`
+  (DR-0055). DR-0048 names a segmented upper bank as the next sizing option.
+- **Row 8 (running Iq < 500 uA)**: graded at each die's calibrated code on the
+  absolute figure (DR-0052, ratified). `ff` hot / high-V still exceeds it:
+  520.1 uA peak on the `w2.5r20` P3 model (DR-0056). Comparator-H tail W x0.80
+  brought the `w2.5r75` bank to 492.5 uA worst case at a row-4 span cost; not
+  adopted (DR-0053, [#594](https://github.com/2AMLogic/gf180-rcosc/issues/594)).
+- **Row 1 (48.000 MHz)** passed at code `0xA4` on the DR-0028 netlist (DR-0029);
+  the calibrated codes have moved with each bank (`tt` `0xA3` in DR-0056).
+- **Rows 7, 9, 10**: the startup bench reads 63/63 at code `0xA4` on the
+  mirror-load netlist (`sim/startup-settled/results/20261114T221218Z/`,
+  [#346](https://github.com/2AMLogic/gf180-rcosc/issues/346)). It has not been
+  re-run since the trim bank changed.
+- **Item 6 controls**: seeded-defect negative controls exist per statistical
+  row set; the pilot detected 11 of 12 (DR-0051,
+  [#461](https://github.com/2AMLogic/gf180-rcosc/issues/461)).
 
-The README status block is stale: issue #66 (re-centre) closed on 2026-11-06
-and items 5 and 6 now have campaigns behind them.
+The README maturity-ladder paragraph still describes row 4 as of DR-0045
+(`w3r65`, #337 open); the status block above it is current.
 
 ## Now
 
-1. **Dense 256-code trim sweep: data and analysis done** ([#87](https://github.com/2AMLogic/gf180-rcosc/issues/87),
-   [#459](https://github.com/2AMLogic/gf180-rcosc/issues/459)). All 1536 jobs are in
-   `sim/trim-dense/results/20261106T1115Z-campaign/`, the `analyze.py` output is
-   committed in `sim/trim-dense/results/20261120T2330Z-verdict/`, and decision
-   record 0049 (proposed) confirms the four DR-0021 carries on every curve and
-   states the row-2 step and monotonicity misses. What remains is the design
-   response (item below, sizing screen #460).
-2. **Re-run the startup bench on the current netlist** ([#346](https://github.com/2AMLogic/gf180-rcosc/issues/346), filed, `loom:triage`).
-   Comparator-H caused the earlier no-start and has changed since the last
-   startup run. Done when a new `sim/startup-settled/results/<stamp>/` reports
-   all 63 points on the L 0.7 um netlist at code `0xA4` (the last run held `0xA9`).
-3. **Attribute running Iq at the `ff` corners by stage** ([#347](https://github.com/2AMLogic/gf180-rcosc/issues/347), filed, `loom:triage`).
-   Done when a new `sim/` results directory and a decision record give the
-   per-stage supply current at the cells over 500 uA and name the candidate
-   lever, with no design file changed.
-4. **Make `layout/run_checks.sh` runnable end to end under its pins** ([#348](https://github.com/2AMLogic/gf180-rcosc/issues/348), filed, `loom:triage`). DR-0042 records that the geometry pin (klt 0.4.0) lacks the
-   `klt netlist` command the script's first step calls. Done when one
-   documented invocation completes and the preflight test covers it.
-5. **Refresh the README status block and maturity-ladder paragraph** ([#349](https://github.com/2AMLogic/gf180-rcosc/issues/349), filed, `loom:triage`). Done when both match `signoff/README.md` and this file, and no
-   closed issue is named as owning open work.
+1. **Finish the `w2.5r20` landing** ([#614](https://github.com/2AMLogic/gf180-rcosc/issues/614), `loom:building`).
+   The schematic, netlist, layout and DR-0056 are merged. Parked PR #619
+   reports a row 4 `ss` span of 5.09 pt on the as-drawn ladder against the
+   4.9 pt limit. Its dense row 2 sweep and population Iq run both use the
+   scaled P3 ladder (2.408 µm fixed resistor). Population Iq on the as-drawn
+   3.440 µm resistor remains unmeasured.
+2. **Cite the klayout-tools gap behind the duplicate-report workaround**
+   ([#620](https://github.com/2AMLogic/gf180-rcosc/issues/620), `loom:triage`, `loom:blocked`).
+   The upstream issue for duplicate report emission can be filed now. The
+   citation edits in the batch driver and its README must wait for #619 to merge.
+
+Nothing in the tracker is dispatchable today: every other open issue is held.
 
 ## Next
 
-- **Adopt the row-4 bank change, or record that no knob meets the window** ([#337](https://github.com/2AMLogic/gf180-rcosc/issues/337)).
-  Done when the schematic, netlist and layout carry the change with DRC clean,
-  LVS match and a re-extraction, or a decision record closes row 4 as a known
-  miss. Needs the ruling on #337.
-- **500-die Monte Carlo on the final netlist, rows 4 and 5** ([#317](https://github.com/2AMLogic/gf180-rcosc/issues/317)). Done when
-  `sim/mc/results/<stamp>/` holds the campaign with zero and inflated controls
-  and a decision record gives per-row, per-corner yield. Needs #337.
+- **500-die Monte Carlo on the final netlist, rows 4 and 5** ([#317](https://github.com/2AMLogic/gf180-rcosc/issues/317)).
+  Done when `sim/mc/results/<stamp>/` holds the campaign on the per-die basis
+  (DR-0032) with DR-0051's seeded-defect controls, and a decision record gives
+  per-row, per-corner yield. Parked on #614.
 - **Item 6 re-grade** ([#202](https://github.com/2AMLogic/gf180-rcosc/issues/202)).
-  Done when `signoff/signoff-report.json` cites that campaign for rows 2, 4
-  and 5. Needs #317; reads `met` only once DR-0019 is ratified.
-- **Item 5 re-run and re-cite on the final netlist.** Done when
-  `sim/item5/requests/` is regenerated on the adopted netlist, the 15 envelopes
-  are committed, and the manifest cites them. Needs #337. No issue yet.
-- **Row 2 step-size decision.** Done when a decision record, using the
-  measured misses in decision record 0049 (`spec/decision-records/0049-*.md`),
-  either sizes a bank change or records the measured step as the
-  design's resolution. Sizing screen: #460.
-- **Row 8 design change.** Done when the lever from Now item 3 is in the
-  schematic and the item-5 Iq limit passes at every corner. Needs Now item 3
-  and the #337 outcome, since `w3r65` moves Iq.
-- **Item 7 `klt pex` report** ([#70](https://github.com/2AMLogic/gf180-rcosc/issues/70)).
-  Done when a `klt pex` report for the current `rcosc_top` GDS is cited for
-  item 7 and its `body_bias` block is restated in `signoff/README.md`. The
-  committed requests under `sim/pvt-postlayout/klt-pex/` hold code `0xA3` and
-  predate the rebuilt layout, so they need regenerating first.
+  Done when `signoff/signoff-report.json` cites a `klt yield` report per row set
+  for rows 2, 4 and 5. It uses #317's campaign and can grade `met` only once
+  DR-0019 is ratified.
+
+Once row 4 is settled, both benches below can run independently using the
+final netlist and its calibration code. Neither has a tracking issue yet.
+
+- **Item 5 corner verification.** Regenerate `sim/item5/requests/`, commit
+  the resulting envelopes, and cite them in the manifest.
+- **Startup.** Re-run the 63-point bench. The previous 63/63 result predates
+  both bank changes.
 
 ## Later
 
 - **Layout geometry pin 0.4.0 to 0.8.0** ([#204](https://github.com/2AMLogic/gf180-rcosc/issues/204)). A rebuild under
   0.8.0 gave 203 DRC violations in `rcosc_bias` and a changed database unit.
   Question first: adapt `layout/gen_lib.py` to the newer generators, or keep
-  the old pin and say why, in a decision record.
-- **Runtime discipline loop (row 6)**, reserved and not designed. Question
-  first: is the loop part of this block or of its user (DR-0004, DR-0021)?
+  the old pin and say why, in a decision record. Background: DR-0042
+  records that the geometry pin (klt 0.4.0) lacks the `klt netlist` command
+  `layout/run_checks.sh` calls first; #348 made the script runnable (closed).
+- **Runtime discipline loop (row 6)**, reserved and not designed (README spec
+  table; DR-0021 models it and finds the 8-bit interface short of it).
 - **Shuttle seat and measured silicon**, the last rungs of the README maturity
-  ladder. Question first: do rows 2, 4, 5 and 8 pass, or are any carried as
-  stated misses? [`docs/chipalooza/challenge-5-proposal.md`](chipalooza/challenge-5-proposal.md)
-  predates the November fixes and would need the same refresh.
+  ladder. [`docs/chipalooza/challenge-5-proposal.md`](chipalooza/challenge-5-proposal.md)
+  predates the November and December design changes and would need a refresh.
 
 ## Blocked and waiting
 
-- **#337 waits on an operator ruling**: is `w3r65` one re-centred change, and
-  is the `0xFF` Iq cost accepted. #317 and #202 are parked behind it.
-- **#70 is held for an operator step whose premise has changed.** The hold says
-  the batch runner lacks the `gf180mcuC` variant; the item-5 and Monte Carlo
-  campaigns of 2026-11-06 ran on it with that variant
-  (`sim/item5/results/20261106T051832Z/summary.md`).
-- **DR-0019 and DR-0022 are `proposed`.** Until they are ratified, item 6 can
-  grade `unratified_rows` at best.
-- **[#310](https://github.com/2AMLogic/gf180-rcosc/issues/310)** (remove the guard-confinement investigation files) was ruled
-  on 2026-11-11 and still carries a blocked label.
-
-Nothing in the tracker is dispatchable today; Now
-items 2 to 5 are filed as `loom:triage` (#346 to #349) and become dispatchable once
-curated and promoted.
+- **PR #619, and with it #614, waits on the DR-0023 ladder.** Operator ruling
+  of 2026-12-19 on the PR: keep it parked, because row 4 is unmet on the drawn
+  GDS, pending DR-0023's 0.70x ladder resize. DR-0023 is `proposed` and no
+  issue owns ratifying it or drawing the ladder. The PR also stands at the
+  review-cycle cap with open evidence findings on its decision record.
+- **#317 waits on #614; #202 waits on #317.**
+- **DR-0019, DR-0022 and DR-0023 are `proposed`.** Until DR-0019 is ratified,
+  item 6 can grade `unratified_rows` at best. DR-0055 and DR-0056 keep their
+  normal ratification gate; `w2.5r20` was selected as the campaign DUT by an
+  automated disposition on #317, not by an operator ruling.
+- **#204 stopped on its own acceptance rule**: the rebuild is not DRC clean and
+  the fix is not mechanical, so it needs a decision record first.
+- **#5 is a tracking checklist under a policy hold**, by operator ruling. It is
+  not work to decompose and its `loom:blocked` label is not stale.
 
 ## Not planned
 
-- Active temperature compensation (DR-0004), and an enable pin (DR-0024).
-- Per-corner trim, or relaxing a ratified window to make a row pass (DR-0032).
+- Active temperature compensation (DR-0004, ratified), and an enable pin
+  (DR-0024, operator ruling on #131).
+- Per-corner trim, or relaxing a ratified window to make a row pass (DR-0032;
+  [`CLAUDE.md`](../CLAUDE.md): agents do not relax the ratified spec).
 - Clock pulse width as a graded row: it is informational (DR-0025).
+
+## Open direction questions
+
+1. PR #619 is parked pending DR-0023's 0.70x ladder resize, but no issue owns
+   it. Should DR-0023 be ratified and the resized ladder drawn into the
+   schematic and layout as the next row-4 step, and should an issue be filed
+   for that now?
+2. Row 2: DR-0048 found no binary-bank sizing that meets 0.314 %/code with
+   monotonic carries. Is the segmented upper bank it names to be designed, or
+   is the final bank's measured step to be recorded as the design's resolution?
+3. Row 8: is comparator-H tail W x0.80 (DR-0053) to be adopted on the final
+   bank despite its row-4 span cost, or is `ff` hot / high-V over 500 uA
+   carried as a stated miss?
+4. Row 6: is the runtime discipline loop part of this block or of its user
+   (DR-0004, DR-0021)?
+5. Shuttle seat: must rows 2, 4, 5 and 8 all pass first, or may any be carried
+   as stated misses?
