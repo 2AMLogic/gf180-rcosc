@@ -3,7 +3,7 @@
 Loom Guide generates this backlog snapshot from GitHub labels. The [project roadmap](docs/ROADMAP.md) describes the engineering priorities.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-19T17:29:37Z (snapshot; compare against live labels)_
+_Generated: 2026-12-21T19:00:28Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -14,7 +14,7 @@ _None._
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-_None._
+- **#633**: Measure row 4 on a physically resized DR-0023 ladder
 
 ## Important
 
@@ -27,7 +27,8 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#633**: Measure row 4 on a physically resized DR-0023 ladder
+- **#636**: Reduce sim/row4-calibrated-iq/run.sh to gen.py + run-lever.sh + run-ctl.sh: its own submit loops kept a shard size klt refuses
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -58,12 +59,12 @@ _None._
 Issues carrying `loom:curated`.
 
 - **#202**: T1 item 6 (Monte Carlo): klt yield campaigns for DR-0019 statistical rows 2, 4 and 5 *(curated)* *(held)*
-- **#204**: Move layout geometry pin klt 0.4.0 → 0.8.0 and regenerate committed cells/reports *(curated)* *(held)*
 - **#614**: Row 4: land the w2.5r20 trim bank (DR-0055) in schematic, netlist, layout and extraction *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#634**: Refresh T1 item 5 corner evidence on the settled row 4 netlist *(architect)* *(held)*
+- **#635**: Re-measure the 63-point startup time on the final trim bank *(architect)* *(held)*
 
 ## Epics
 
@@ -74,14 +75,14 @@ _None._
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 0 |
-| Very important | 0 |
+| Very important | 1 |
 | Important | 2 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 3 |
-| Architect / Hermit proposals | 0 |
+| Curated | 2 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
