@@ -3,7 +3,7 @@
 Loom Guide generates this backlog snapshot from GitHub labels. The [project roadmap](docs/ROADMAP.md) describes the engineering priorities.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-21T19:00:28Z (snapshot; compare against live labels)_
+_Generated: 2026-12-21T20:59:37Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -27,8 +27,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#633**: Measure row 4 on a physically resized DR-0023 ladder
-- **#636**: Reduce sim/row4-calibrated-iq/run.sh to gen.py + run-lever.sh + run-ctl.sh: its own submit loops kept a shard size klt refuses
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -41,12 +40,13 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#614**: Row 4: land the w2.5r20 trim bank (DR-0055) in schematic, netlist, layout and extraction
+- **#633**: Measure row 4 on a physically resized DR-0023 ladder
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#639**: feat(row4): draw the DR-0023 ladder at 0.70x and measure row 4 on its extraction
 
 ## Approved (Awaiting Merge)
 
@@ -77,10 +77,10 @@ Issues carrying `loom:curated`.
 | Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 2 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
-| In Progress (`loom:building`) | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 2 |
 | Architect / Hermit proposals | 2 |
