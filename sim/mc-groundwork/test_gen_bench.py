@@ -60,3 +60,21 @@ def test_calibration_control_builder_is_shared_by_both_generators():
     import calib_control as cc
     assert gb.probe is gc.probe is cc.probe
     assert gb.calibration_search is gc.calibration_search is cc.calibration_search
+
+
+def test_calibration_search_runs_around_the_callers_trial_probe():
+    # issue #652: a generator that measures more than frequency per solve (the calibrated-Iq
+    # probe also reads the supply-charge integrator) hands the search its own probe of the
+    # trial code; every other line of the search is the one both Monte Carlo generators run
+    import calib_control as cc
+    default = cc.calibration_search(27, 3.3)
+    own = cc.probe("mid", "fm", 27, 3.3)
+    at = default.index(own[0])
+    assert default[at:at + len(own)] == own
+    trial = ["  * the caller's solve at code mid", "  let fm = 48e6"]
+    assert cc.calibration_search(27, 3.3, trial=trial) == default[:at] + trial + default[at + len(own):]
+    assert cc.calibration_search(27, 3.3, trial=own) == default
+    # the optional head line sits before the search plot is created, comment or command
+    for line in ("* a netlist comment", "set numdgt=10"):
+        withline = cc.calibration_search(27, 3.3, head_line=line)
+        assert withline == default[:3] + [line] + default[3:] and default[3] == "setplot new"

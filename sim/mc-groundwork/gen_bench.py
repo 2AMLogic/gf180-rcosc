@@ -61,7 +61,7 @@ def bench(mismatch: int, dut_text: str = DUT_TEXT) -> str:
         "* Calibration search lives in the body (klt sim owns the final control block; the",
         "* search needs several solves per sample -- see README.md, tool-gap section).",
     ]
-    L += calibration_search(temp=None, vdd=VDD, plot_comment=(
+    L += calibration_search(temp=None, vdd=VDD, head_line=(
         "* Each tran makes a new current plot; the search state lives in a plot of its own."))
     # re-run at the chosen code: proves the held code reproduces the search value
     L += probe("csel", "fhold", temp=None, vdd=VDD)
