@@ -76,6 +76,18 @@ def test_regeneration_with_defaults_is_byte_identical(tmp_path):
         assert (tmp_path / name).read_bytes() == (HERE / name).read_bytes(), name
 
 
+def test_row8_startup_requests_match_archived_control(tmp_path):
+    """The row 8 screen uses only fs at -40 C and its shorter capacity wait."""
+    screen = SIM / "row45-rerun"
+    control = screen / "results/20261120T211042Z-row8-cmph-iq-screen/control/startup"
+    subprocess.run([sys.executable, "-I", str(screen / "gen_row8_screen.py"),
+                    "startup", str(tmp_path), "control", "0xA4"], check=True)
+    requests = sorted(tmp_path.glob("request_*.json"))
+    assert [p.name for p in requests] == ["request_v33.json", "request_v36.json"]
+    for p in requests:
+        assert p.read_bytes() == (control / p.name).read_bytes(), p.name
+
+
 def test_code_flag_drives_the_trim_pattern(tmp_path):
     """--code 0xA4 ramps trim bits 2, 5, 7 and holds the rest at DC 0 (#346)."""
     subprocess.run([sys.executable, "-I", str(GEN), "--out", str(tmp_path), "--code", "0xA4",
