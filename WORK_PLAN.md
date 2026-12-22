@@ -3,12 +3,12 @@
 Loom Guide generates this backlog snapshot from GitHub labels. The [project roadmap](docs/ROADMAP.md) describes the engineering priorities.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T08:07:47Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T15:50:08Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#645**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -50,13 +50,13 @@ Issues currently being built (`loom:building`).
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#639**: feat(row4): draw the DR-0023 ladder at 0.70x and measure row 4 on its extraction *(held)*
-- **#643**: chore(loom): resync installed Loom to v0.20.164
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#642**: feat(row4): measure the DR-0032 calibration trace on the drawn ladder
+- **#645**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -70,6 +70,7 @@ Issues carrying `loom:curated`.
 
 - **#634**: Refresh T1 item 5 corner evidence on the settled row 4 netlist *(architect)* *(held)*
 - **#635**: Re-measure the 63-point startup time on the final trim bank *(architect)* *(held)*
+- **#647**: Share the startup request definition across the schematic, extracted and row 8 benches *(hermit)*
 
 ## Epics
 
@@ -79,15 +80,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
 | Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 2 |
-| Approved PRs awaiting merge | 1 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 2 |
 | Curated | 3 |
-| Architect / Hermit proposals | 2 |
+| Architect / Hermit proposals | 3 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->

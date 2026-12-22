@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #646**: chore(loom): resync installed Loom to v0.20.165
+- **PR #643**: chore(loom): resync installed Loom to v0.20.164
+
 ### 2026-12-21
 
 - **PR #638**: fix(sim): calibrated-Iq run.sh reuses run-lever.sh and run-ctl.sh
