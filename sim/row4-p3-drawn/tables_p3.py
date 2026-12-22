@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""Row 4 on the drawn DR-0023 ladder: frequencies, the span, and the signed errors from 48 MHz with their limits (issue #633).
+
+sim/row4-layout-gap/tables.py `stage` reports every cell against the die's own 3.3 V / 27 C frequency, so its span cannot see a
+calibration that lands off 48 MHz. This table reads the same reports and writes, per die, the measured frequencies at 27 C over
+3.0 / 3.3 / 3.6 V, the row 4 span (3.6 V - 3.0 V, on the calibration frequency, limit 4.9 pt), each endpoint's signed error from a
+fixed 48 MHz against -2.9 % / +2.0 %, and the row 5 figures; then the hashes and the batch receipts the measurement stands on.
+Offline: reads `klt sim` reports, launches nothing.
+
+Usage: python3 -I tables_p3.py BUILD_DIR CALIB_DIR STAGE_DIR OUTDIR [--bisect-probes DIR]
+Each optional directory supplements the scan for a DR-0032 bisection replay. Without it, selection is within the supplied scan.
+"""
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from harness.bench import trim_pin_sources  # noqa: E402
+
+PROCS = ("tt", "ff", "ss")
+VDDS = (3.0, 3.3, 3.6)
+TEMPS = (-40.0, 27.0, 85.0)
+TARGET_HZ = 48.0e6
+SPAN_LIMIT_PT = 4.9
+ERR_LIMITS_PCT = {3.0: -2.9, 3.6: 2.0}  # signed error from 48 MHz at 27 C: low-supply / high-supply
+ROW5_LIMITS_PCT = {"ff_hot_30": 8.8, "ff_cold_30": -10.8}
+CALIB_RE = r"request_(tt|ff|ss)_c[0-9A-F]{2}"
+STAGE_RE = r"request_(tt|ff|ss)_v(\d+)"
+
+
+def _load(path: Path) -> dict:
+    d = json.loads(path.read_text())
+    if d.get("status") != "pass" or d.get("refused") or d.get("synthetic"):
+        raise SystemExit(f"{path}: report status {d.get('status')!r} is not a clean pass")
+    if not (d.get("environment") or {}).get("remote"):
+        raise SystemExit(f"{path}: not executed on the batch fleet (environment.remote missing)")
+    return d
+
+
+def _fosc(corner: dict, name: str = "fosc"):
+    ms = [m for m in corner.get("measurements") or [] if m.get("name") == name]
+    return ms[0]["value"] if len(ms) == 1 and ms[0].get("status") == "pass" else None
+
+
+def _report(run: Path, stem: str) -> Path:
+    for directory in (run / stem, run / "art" / stem):
+        if (directory / "report.json").is_file():
+            return directory / "report.json"
+    raise SystemExit(f"{stem}: no batch report in {run}")
+
+
+def verify_bench(req: Path, report: dict, code: int, supply: float, dut_hash: str) -> None:
+    """Bind the source cards to the executed bench and the candidate extraction."""
+    bench = req.parent / json.loads(req.read_text())["netlist"]
+    raw = bench.read_bytes()
+    env = report["environment"]
+    digest = hashlib.sha256(raw).hexdigest()
+    closure = {entry["sha256"] for entry in env["netlist_closure"]}
+    if digest != env["netlist_sha256"] or not {dut_hash, digest} <= closure:
+        raise SystemExit(f"{req.stem}: bench or DUT does not match report provenance")
+
+    # Compare the active supply and trim sources, including their pins. A stale
+    # comment or request filename cannot relabel a measurement at another code.
+    cards = [line.lower().split() for line in raw.decode().splitlines()]
+    sources = [card for card in cards if card and re.fullmatch(r"vdd|vt[0-7]", card[0])]
+    expected = [f"VDD vdd 0 DC {supply:g}", *trim_pin_sources(code, supply)]
+    if sorted(sources) != sorted(line.lower().split() for line in expected):
+        raise SystemExit(f"{req.stem}: expected trim 0x{code:02X} at {supply:g} V in the executed bench")
+
+
+def calib(run: Path, dut_hash: str) -> tuple[dict, list]:
+    """`{(process, code): Hz}` at 27 C / 3.3 V and the engine builds behind them."""
+    out, engines = {}, set()
+    for req in sorted(run.glob("request_*.json")):
+        m = re.fullmatch(CALIB_RE, req.stem)
+        if not m:
+            continue
+        d = _load(_report(run, req.stem))
+        code = int(req.stem[-2:], 16)
+        verify_bench(req, d, code, 3.3, dut_hash)
+        c, = d["corners"]
+        if c["process"] != m.group(1) or c["temperature_c"] != 27.0 or c["status"] != "pass":
+            raise SystemExit(f"{req.stem}: corner {c['process']}/{c['temperature_c']}/{c['status']}")
+        f = _fosc(c)
+        if f is None:
+            raise SystemExit(f"{req.stem}: no passing fosc")
+        out[(m.group(1), code)] = f
+        engines.add(d["environment"].get("engine_version"))
+    return out, sorted(engines)
+
+
+def bisect_code(scan: dict, proc: str) -> tuple[int, list[int]]:
+    """Replay sim/mc-groundwork/calib_control.py on measured nominal-die probes."""
+    low, high = -1, 256
+    trace = []
+    while high - low > 1:
+        mid = (low + high) // 2
+        if (proc, mid) not in scan:
+            raise SystemExit(f"{proc}: DR-0032 bisection needs a probe at 0x{mid:02X}")
+        trace.append(mid)
+        if scan[proc, mid] < TARGET_HZ:
+            low = mid
+        else:
+            high = mid
+    bracket = [c for c in (low, high) if 0 <= c <= 255]
+    return min(bracket, key=lambda c: abs(scan[proc, c] - TARGET_HZ)), trace
+
+
+def stage(run: Path, selected: dict, dut_hash: str) -> tuple[dict, list, dict]:
+    """`{(process, vdd, temp): Hz}`, the engine builds, and `{(process, vdd): receipt}`."""
+    out, engines, receipts = {}, set(), {}
+    for req in sorted(run.glob("request_*.json")):
+        m = re.fullmatch(STAGE_RE, req.stem)
+        if not m:
+            continue
+        d = _load(_report(run, req.stem))
+        proc, v = m.group(1), int(m.group(2)) / 10
+        verify_bench(req, d, selected[proc], v, dut_hash)
+        for c in d["corners"]:
+            if c["process"] != proc or c["status"] != "pass":
+                raise SystemExit(f"{req.stem}: corner {c['process']}/{c['status']}")
+            f = _fosc(c)
+            if f is None:
+                raise SystemExit(f"{req.stem} {c['temperature_c']} C: no passing fosc")
+            out[(proc, v, c["temperature_c"])] = f
+        engines.add(d["environment"].get("engine_version"))
+        rc = next((p for p in (run / req.stem / "batch-receipt.json", run / "art" / req.stem / "batch-receipt.json") if p.is_file()), None)
+        receipts[(proc, v)] = json.loads(rc.read_text()) if rc else None
+    return out, sorted(engines), receipts
+
+
+def analyse(build: Path, calib_dir: Path, stage_dir: Path, bisect_dirs: tuple[Path, ...] = ()) -> dict:
+    b = json.loads((build / "build.json").read_text())
+    dut = Path(b["dut"])
+    dut_hash = b["hashes"][dut.name]
+    scan, eng_c = calib(calib_dir, dut_hash)
+    traces = {}
+    selected = {}
+    for run in bisect_dirs:
+        extra, engines = calib(run, dut_hash)
+        for key in extra.keys() & scan.keys():
+            if scan[key] != extra[key]:
+                raise SystemExit(f"conflicting calibration measurements at {key}")
+        scan.update(extra)
+        eng_c.extend(engines)
+    if bisect_dirs:
+        for proc in PROCS:
+            selected[proc], traces[proc] = bisect_code(scan, proc)
+    else:
+        for proc in PROCS:
+            candidates = (code for p, code in scan if p == proc)
+            selected[proc] = min(candidates, key=lambda c: (abs(scan[proc, c] - TARGET_HZ), c))
+    f, eng_s, receipts = stage(stage_dir, selected, dut_hash)
+    dies = {}
+    for proc in PROCS:
+        codes = sorted(c for p, c in scan if p == proc)
+        code = selected[proc]
+        ref = f[(proc, 3.3, 27.0)]
+        cells = {f"{v:g} V": {f"{t:g} C": f[(proc, v, t)] for t in TEMPS} for v in VDDS}
+        err_cal = {v: 100 * (f[(proc, v, 27.0)] / ref - 1) for v in VDDS}
+        err_48 = {v: 100 * (f[(proc, v, 27.0)] / TARGET_HZ - 1) for v in VDDS}
+        span = err_cal[3.6] - err_cal[3.0]
+        # margin = limit minus reading on the side that binds: positive is inside the window
+        margins = {"span_pt": SPAN_LIMIT_PT - span,
+                   "3.0": err_48[3.0] - ERR_LIMITS_PCT[3.0],   # must stay at or above the lower limit
+                   "3.6": ERR_LIMITS_PCT[3.6] - err_48[3.6]}   # must stay at or below the upper limit
+        dies[proc] = {"code": code, "code_hex": f"0x{code:02X}", "scan": {f"0x{c:02X}": scan[(proc, c)] for c in codes},
+                      "calibration_mhz": ref / 1e6, "calibration_error_pct": err_48[3.3],
+                      "cells_hz": cells, "error_vs_calibration_pct": {f"{v:g}": err_cal[v] for v in VDDS},
+                      "error_vs_48mhz_pct": {f"{v:g}": err_48[v] for v in VDDS}, "span_pt": span,
+                      "span_fits": span <= SPAN_LIMIT_PT,
+                      "endpoint_fits": {"3.0": err_48[3.0] >= ERR_LIMITS_PCT[3.0], "3.6": err_48[3.6] <= ERR_LIMITS_PCT[3.6]},
+                      "margin_pt": margins,
+                      "row5_pct": {"ff_85C_3.0V": 100 * (f[(proc, 3.0, 85.0)] / ref - 1), "ff_-40C_3.0V": 100 * (f[(proc, 3.0, -40.0)] / ref - 1)}}
+    return {"kind": "row4-p3-drawn-row4", "target_hz": TARGET_HZ, "span_limit_pt": SPAN_LIMIT_PT, "error_limits_pct": ERR_LIMITS_PCT,
+            "selection": "DR-0032 bisection" if traces else "nearest in supplied scan", "bisection_trace": traces,
+            "dies": dies, "engine_versions": sorted(set(eng_c) | set(eng_s)), "one_engine": len(set(eng_c) | set(eng_s)) == 1,
+            "dut": {"path": str(dut), "sha256": dut_hash, "in_every_stage_closure": True},
+            "gds_sha256": b["hashes"]["rcosc_top.gds"], "trim_bank_gds_sha256": b["hashes"]["rcosc_trim_bank.gds"],
+            "pex_sha256": b["hashes"]["pex/rcosc_top.pex.spice"],
+            "lengths": b["lengths"], "drc": b["drc"], "lvs": b["lvs"], "erc": b["erc"],
+            "stage_receipts": {f"{p}_{v:g}V": {k: r.get(k) for k in ("job_id", "state", "unit_count", "launched_at", "completed_at", "netlist_sha256")}
+                               for (p, v), r in sorted(receipts.items())}}
+
+
+def write(out: Path, r: dict) -> None:
+    out.mkdir(parents=True, exist_ok=False)
+    (out / "row4.json").write_text(json.dumps(r, indent=2) + "\n")
+    L = ["# Row 4 on the drawn DR-0023 ladder (27 C, codes held across supply)", "",
+         "Span = 100 x (f(3.6 V) - f(3.0 V)) / f(3.3 V, 27 C) on each die's calibration frequency, limit "
+         f"{r['span_limit_pt']} pt. Signed error = 100 x (f / 48 MHz - 1) on a fixed 48 MHz, limits "
+         f"{r['error_limits_pct'][3.0]:+.1f} % / {r['error_limits_pct'][3.6]:+.1f} %.", "",
+         "| die | code | f(3.3 V) MHz | 3.0 V: MHz, err-48, margin | 3.6 V: MHz, err-48, margin | span pt (limit 4.9) | span | endpoints |",
+         "|---|---|---|---|---|---|---|---|"]
+    for p in PROCS:
+        d = r["dies"][p]
+        e, m = d["error_vs_48mhz_pct"], d["margin_pt"]
+        L.append(f"| {p} | {d['code_hex']} | {d['calibration_mhz']:.3f} ({d['calibration_error_pct']:+.2f} %) | "
+                 f"{d['cells_hz']['3 V']['27 C'] / 1e6:.4f}, {e['3']:+.2f} %, {m['3.0']:+.2f} pt | "
+                 f"{d['cells_hz']['3.6 V']['27 C'] / 1e6:.4f}, {e['3.6']:+.2f} %, {m['3.6']:+.2f} pt | "
+                 f"{d['span_pt']:.2f} | {'fits' if d['span_fits'] else 'MISS'} | "
+                 f"3.0 V {'ok' if d['endpoint_fits']['3.0'] else 'MISS'}, 3.6 V {'ok' if d['endpoint_fits']['3.6'] else 'MISS'} |")
+    L += ["", f"Positive margin is inside the limit. Each die holds its code across supply and temperature. Code selection at "
+          f"27 C / 3.3 V: {r['selection']}.", "", "## Full grid, MHz and error from each die's calibration frequency", ""]
+    for p in PROCS:
+        d = r["dies"][p]
+        if p in r["bisection_trace"]:
+            L.append(f"DR-0032 {p} probe order: " + ", ".join(f"0x{c:02X}" for c in r["bisection_trace"][p]) + ".")
+        L += [f"**{p}, {d['code_hex']}** (scan at 27 C / 3.3 V: " + ", ".join(f"{c} {v / 1e6:.3f}" for c, v in d["scan"].items()) + ")", "",
+              "| T C | 3.0 V | 3.3 V | 3.6 V | span (3.6-3.0) |", "|---|---|---|---|---|"]
+        for t in TEMPS:
+            cell = [d["cells_hz"][f"{v:g} V"][f"{t:g} C"] for v in VDDS]
+            e = [100 * (x / d["cells_hz"]["3.3 V"]["27 C"] - 1) for x in cell]
+            L.append(f"| {t:g} | {cell[0] / 1e6:.4f} ({e[0]:+.2f} %) | {cell[1] / 1e6:.4f} ({e[1]:+.2f} %) | {cell[2] / 1e6:.4f} ({e[2]:+.2f} %) | {e[2] - e[0]:.2f} |")
+        L.append("")
+    ff = r["dies"]["ff"]["row5_pct"]
+    L += ["Row 5 (against the calibration frequency): `ff` 85 C / 3.0 V "
+          f"{ff['ff_85C_3.0V']:+.2f} pt (limit +{ROW5_LIMITS_PCT['ff_hot_30']}), `ff` -40 C / 3.0 V {ff['ff_-40C_3.0V']:+.2f} pt "
+          f"(limit {ROW5_LIMITS_PCT['ff_cold_30']}).", "",
+          "## Provenance", "",
+          f"- Engine: ngspice {', '.join(r['engine_versions'])} on every report ({'one build' if r['one_engine'] else 'MIXED'}); every unit a "
+          "`klt sim` batch submission (`--backend batch --wait-for-capacity 600`).",
+          f"- Simulated netlist `{r['dut']['path']}`: sha256 `{r['dut']['sha256']}`, in every stage report's netlist closure: "
+          f"{r['dut']['in_every_stage_closure']}.",
+          f"- `rcosc_top.gds` sha256 `{r['gds_sha256']}`; `rcosc_trim_bank.gds` `{r['trim_bank_gds_sha256']}`; raw extraction `{r['pex_sha256']}`.",
+          "- Ladder lengths (um), schematic / extracted: " + "; ".join(f"{x['name'][1:]} {x['schematic_um']} / {x['extracted_um']}" for x in r["lengths"]) + ".",
+          f"- Pinned deck: DRC {', '.join(f'{k} {v}' for k, v in r['drc'].items())}; LVS {', '.join(f'{k} {v}' for k, v in r['lvs'].items())}; "
+          f"supply ERC findings {r['erc']['supply_findings']} (floating-gate {r['erc']['floating_gate_findings']}, the disclosed artifact).", "",
+          "| stage unit | batch job | state | units | launched | completed |", "|---|---|---|---|---|---|"]
+    L += [f"| {k} | {v['job_id']} | {v['state']} | {v['unit_count']} | {v['launched_at']} | {v['completed_at']} |" for k, v in r["stage_receipts"].items()]
+    (out / "row4.md").write_text("\n".join(L) + "\n")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("build", "calib", "stage", "out"):
+        parser.add_argument(arg, type=Path)
+    parser.add_argument("--bisect-probes", type=Path, action="append", default=[])
+    args = parser.parse_args()
+    out = args.out
+    r = analyse(args.build, args.calib, args.stage, tuple(args.bisect_probes))
+    write(out, r)
+    print((out / "row4.md").read_text())
+    print(f"wrote {out}")
+
+
+if __name__ == "__main__":
+    main()

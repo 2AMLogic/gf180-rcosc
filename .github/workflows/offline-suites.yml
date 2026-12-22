@@ -40,6 +40,11 @@ name: Offline suites
 #     scales every trim-ladder resistor and fails loudly on a partial transform (issue #337).
 #   - row4-w25r75-dut-offline: the DUT extracted from the rebuilt layout is the
 #     simulated w2.5r75 variant at the device level (issue #337).
+#   - row4-p3-drawn-offline: the DR-0023 ladder drawn at 0.70x (issue #633) --
+#     the scratch-tree netlist and override edits on the committed text, the
+#     control build's byte-identity with the committed GDS / extraction, the
+#     candidate's lengths and check verdicts, and the row 4 signed-error table
+#     replayed read-only from the committed reports (no klt, klayout or solver).
 # PDK-free, simulator-free,
 # cloud-free: python3 + pytest only. Fixtures are synthetic (built in memory /
 # temporary directories) or committed sim/ runs replayed read-only; this job
@@ -118,6 +123,8 @@ jobs:
             tests: sim/recentre/test_pexlib.py
           - name: row4-w25r75-dut-offline
             tests: sim/row4-w25r75/test_compare_dut.py
+          - name: row4-p3-drawn-offline
+            tests: sim/row4-p3-drawn/test_build_p3.py
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

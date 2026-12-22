@@ -1,0 +1,13 @@
+builder runtime: klayout-tools 0.4.0, klayout 0.30.12
+rcosc_bias: wrote /tmp/p3drawn-control-src/src/layout/cells/rcosc_bias.gds (pins: vdd, vss, vh, vl, ibias, pb)
+rcosc_trim_bank: wrote /tmp/p3drawn-control-src/src/layout/cells/rcosc_trim_bank.gds (pins: p, m, vss, t0, t1, t2, t3, t4, t5, t6, t7, vdd)
+rcosc_comparator: wrote /tmp/p3drawn-control-src/src/layout/cells/rcosc_comparator.gds (pins: vdd, vss, ibias, inp, inn, out)
+rcosc_comparator_p: wrote /tmp/p3drawn-control-src/src/layout/cells/rcosc_comparator_p.gds (pins: vdd, vss, pb, inp, inn, out)
+rcosc_top: wrote /tmp/p3drawn-control-src/src/layout/cells/rcosc_top.gds (pins: vdd, vss, clk, t0, t1, t2, t3, t4, t5, t6, t7)
+
+rcosc_bias: DRC clean (0 violation(s)); LVS match (no tolerated deltas)
+rcosc_trim_bank: DRC clean (0 violation(s)); LVS match {'device.parameter_tolerated': 7}
+rcosc_comparator: DRC clean (0 violation(s)); LVS match (no tolerated deltas)
+rcosc_comparator_p: DRC clean (0 violation(s)); LVS match (no tolerated deltas)
+rcosc_top: DRC clean (0 violation(s)); LVS match {'device.parameter_tolerated': 7, 'topology.flattened': 1}
+ERC: {"status": "violations", "exit_code": 3, "supply_findings": 0, "floating_gate_findings": 62, "finding_rules": ["erc.floating_gate"], "provenance_klt_version": "0.8.0", "input_content_hash": "sha256:2452839b6f43156ce0eb8aa51869243dbdee07578a85af9047ff71260d44ba26", "spec_content_hash": "sha256:d63b591c031b3340914e089a2c51bee3a490ba5eb113050cf58bb2a0751bcbf8"}
