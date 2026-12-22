@@ -106,18 +106,21 @@ def calib(run: Path) -> None:
 
 
 def stage(run: Path, *, allow_subset: bool = False) -> None:
+    """Reports every die in `PROCS`, or with `allow_subset` the dies that have at least one stage report under `run`.
+    A reported die needs its whole grid, the 3.3 V / 27 C reference included: a missing cell raises `KeyError`."""
     f = {}
+    included = []
     for proc in PROCS:
         r = _reports(run, rf"request_{proc}_v\d+")
+        if r or not allow_subset:
+            included.append(proc)
         for stem, rep in r.items():
             v = int(stem.rsplit("_v", 1)[1]) / 10
             for c in rep["corners"]:
                 f[(proc, v, c["temperature_c"])] = _fosc(c)
     lines = ["| die | T C | 3.0 V | 3.3 V | 3.6 V | span (3.6-3.0) |", "|---|---|---|---|---|---|"]
     spans = {}
-    for proc in PROCS:
-        if allow_subset and (proc, 3.3, 27.0) not in f:
-            continue
+    for proc in included:
         ref = f[(proc, 3.3, 27.0)]
         lines.append(f"| {proc} | ref f(3.3 V, 27 C) = {ref / 1e6:.3f} MHz | | | | |")
         for t in TEMPS:

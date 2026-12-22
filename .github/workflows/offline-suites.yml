@@ -40,6 +40,10 @@ name: Offline suites
 #     scales every trim-ladder resistor and fails loudly on a partial transform (issue #337).
 #   - row4-w25r75-dut-offline: the DUT extracted from the rebuilt layout is the
 #     simulated w2.5r75 variant at the device level (issue #337).
+#   - row4-stage-tables-offline: the row 4 stage table shared by the
+#     sim/row4-w25r75 and sim/row4-layout-gap commands (issue #649). The
+#     layout-gap command reports the dies that have stage reports, and both
+#     commands reject a reported die whose grid is incomplete.
 # PDK-free, simulator-free,
 # cloud-free: python3 + pytest only. Fixtures are synthetic (built in memory /
 # temporary directories) or committed sim/ runs replayed read-only; this job
@@ -118,6 +122,8 @@ jobs:
             tests: sim/recentre/test_pexlib.py
           - name: row4-w25r75-dut-offline
             tests: sim/row4-w25r75/test_compare_dut.py
+          - name: row4-stage-tables-offline
+            tests: sim/row4-layout-gap/test_stage_tables.py
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
