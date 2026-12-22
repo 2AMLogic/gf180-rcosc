@@ -45,6 +45,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "mc-groundwork"))
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
+from calib_control import TARGET_HZ, calibration_search, set_code  # noqa: E402
 from mismatch_inject import inject  # noqa: E402
 from _request_builder import build_request  # noqa: E402
 from harness.bench import INTEG_LINES  # noqa: E402
@@ -53,7 +54,6 @@ from pvt_sweep import PDK_MODELS, process_sections  # noqa: E402
 EXTRACT_L07 = REPO / "sim" / "row45-rerun" / "results" / "20261112T200335Z-extract-l07" / "rcosc_top_p3_cmphfix.spice"
 CONTROL_L1 = REPO / "sim" / "cmph-fix" / "rcosc_top_p3_cmphfix.spice"  # DR-0044 control extraction
 SEED = 20261008  # DR-0019/DR-0032: the one recorded seed, never re-drawn
-TARGET_HZ = 48.0e6
 VCAL = 3.3
 PROCS = ("tt", "ff", "ss")
 POINTS = [(f"{'n40' if t < 0 else t}_{int(v * 10)}", t, v)
@@ -100,11 +100,7 @@ def dut_body(src: Path, variant: str | None) -> str:
 def probe(var: str, flab: str, ilab: str, temp: float, vdd: float) -> list[str]:
     """one transient at (temp, vdd) with trim word `var`; edges 5..25 give f into flab and Iq into ilab."""
     mid = vdd / 2
-    out = [f"  option temp = {temp:g}", f"  alter vdd = {vdd:g}"]
-    for i in range(8):
-        out.append(f"  let vb = {vdd:g} * (floor({var} / {1 << i}) - 2 * floor({var} / {1 << (i + 1)}))")
-        out.append(f"  alter vt{i} = $&vb")
-    out += [
+    return [f"  option temp = {temp:g}", f"  alter vdd = {vdd:g}"] + set_code(var, f"{vdd:g}") + [
         "  tran 200p 1200n",
         f"  meas tran ta when v(clk)={mid:.4f} rise=5",
         f"  meas tran tb when v(clk)={mid:.4f} rise=25",
@@ -118,7 +114,6 @@ def probe(var: str, flab: str, ilab: str, temp: float, vdd: float) -> list[str]:
         f"  let {flab} = $fq_s",
         f"  let {ilab} = $iq_s",
     ]
-    return out
 
 
 def pmin(a: str, b: str) -> str:
@@ -129,42 +124,13 @@ def pmax(a: str, b: str) -> str:
     return f"(({a}) + ({b}) + abs(({a}) - ({b}))) / 2"
 
 
-def control_calib(npoints: bool = True) -> list[str]:
-    """bisection for the code nearest TARGET_HZ at 27 C / 3.3 V (DR-0032 method), then the 9-point grid at cclamp."""
-    L = [
-        ".control",
-        "set noaskquit",
-        "set measureprec=8",
-        "set numdgt=10",
-        "setplot new",
-        "set sp = $curplot",
-        f"let tgt = {TARGET_HZ:g}",
-        "let lo = -1",
-        "let hi = 256",
-        "let flo = -1e12",
-        "let fhi = 1e12",
-        "while hi - lo > 1",
-        "  let mid = floor((lo + hi) / 2)",
-    ]
-    L += probe("mid", "fm", "imd", 27, VCAL)
-    L += [
-        "  if fm < tgt",
-        "    let lo = mid",
-        "    let flo = fm",
-        "  else",
-        "    let hi = mid",
-        "    let fhi = fm",
-        "  end",
-        "end",
-        "if abs(flo - tgt) <= abs(fhi - tgt)",
-        "  let csel = lo",
-        "  let fsel = flo",
-        "else",
-        "  let csel = hi",
-        "  let fsel = fhi",
-        "end",
-        f"let cclamp = {pmax('0', '(' + pmin('255', 'csel') + ')')}",
-    ]
+def control_calib() -> list[str]:
+    """bisection for the code nearest TARGET_HZ at 27 C / 3.3 V (DR-0032 method), then the 9-point grid at cclamp.
+
+    The search is the shared one the frequency campaign runs (calib_control.calibration_search); only the probe
+    of the trial code is this generator's, which reads the supply charge at the two timing edges as well."""
+    L = calibration_search(27, VCAL, head_line="set numdgt=10", trial=probe("mid", "fm", "imd", 27, VCAL))
+    L.append(f"let cclamp = {pmax('0', '(' + pmin('255', 'csel') + ')')}")
     for lab, t, v in POINTS:
         L += probe("cclamp", f"f_{lab}", f"iq_{lab}", t, v)
     L += [
