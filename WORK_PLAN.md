@@ -3,7 +3,7 @@
 Loom Guide generates this backlog snapshot from GitHub labels. The [project roadmap](docs/ROADMAP.md) describes the engineering priorities.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T15:50:08Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T20:35:32Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -70,7 +70,6 @@ Issues carrying `loom:curated`.
 
 - **#634**: Refresh T1 item 5 corner evidence on the settled row 4 netlist *(architect)* *(held)*
 - **#635**: Re-measure the 63-point startup time on the final trim bank *(architect)* *(held)*
-- **#647**: Share the startup request definition across the schematic, extracted and row 8 benches *(hermit)*
 
 ## Epics
 
@@ -89,6 +88,6 @@ Issues carrying `loom:curated`.
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 2 |
 | Curated | 3 |
-| Architect / Hermit proposals | 3 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
