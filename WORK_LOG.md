@@ -11,6 +11,12 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-22
 
+- **PR #653**: refactor: build the calibrated-Iq code search from the shared builder
+- **PR #651**: refactor: share the row 4 stage supply-span report
+- **PR #650**: refactor: share the startup measurement request across benches
+- **Issue #652** (closed): Build the calibrated-Iq trim-code search from the shared calibration builder
+- **Issue #649** (closed): Reuse the w25r75 supply-span calculation in the layout-gap stage report
+- **Issue #647** (closed): Share the startup request definition across the schematic, extracted and row 8 benches
 - **PR #646**: chore(loom): resync installed Loom to v0.20.165
 - **PR #643**: chore(loom): resync installed Loom to v0.20.164
 
