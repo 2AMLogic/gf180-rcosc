@@ -9,6 +9,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #645**: Bump Repo Skills 0.29.20 -> 0.29.29
+
 ### 2026-12-22
 
 - **PR #653**: refactor: build the calibrated-Iq code search from the shared builder
@@ -458,9 +462,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #205**: chore: move signoff and ERC klt pins to 0.8.0
 - **Issue #203** (closed): Bump klayout-tools pin 0.4.0, 0.7.0, 2b1e55e51bb8 → 0.8.0
-
-### 2026-10-23
-
-- **PR #197**: feat(sim): store new campaign evidence via klt artifact manifests
-- **Issue #196** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
 
