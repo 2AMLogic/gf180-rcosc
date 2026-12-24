@@ -681,16 +681,19 @@ chip supply strap lands.
   from end to end. Against the gf180mcu design manual's limits at 85 C, the
   top of the block's range (2.09 mA per um of width, 0.58 mA per via), one
   0.42 um rail or riser may carry 0.88 mA and one Via2 0.58 mA.
-  Measured on the extraction of this GDS at `ff` / 3.6 V / 85 C, no tap is
-  over that limit at any code measured, through trim `0xF0` (the largest is
-  comparator-H's 218 uA through one Via2, 0.37 of the limit; the ladder tap
-  is 0.48 at `0xF0`). The verdict at `0xFF` is open: its `ff` cell did not
-  run, and at `tt` the ladder tap is already at 0.88 there. The one element
-  over the limit at the graded corner is the single Via2 under each supply
-  pin when the whole block is fed through that pin: 0.85 of the limit at trim
-  `0xC0`, 1.02 at `0xE0`, 1.23 at `0xF0`. A strap on the rail takes that
-  current off the pin. The landing geometry states where a strap may land;
-  what the metal carries is `sim/supply-em/README.md`.
+  Measured on the extraction of this GDS at `ff` / 3.6 V / 85 C, every tap is
+  inside that limit through trim `0xF0` (the largest is comparator-H's 218 uA
+  through one Via2, 0.37 of the limit). At trim `0xFF` the ladder tap,
+  `vdd_t01`, and its return, `vss_t04`, are over it: 633 uA through one Via2
+  each, 1.09 of the limit; every other tap is inside (comparator-H's 230 uA,
+  0.40). The layout change that verdict calls for is the operator's to
+  schedule (DR-0057). The single Via2 under each supply pin is over the limit
+  from trim `0xE0` when the whole block is fed through that pin: 0.85 of the
+  limit at trim `0xC0`, 1.02 at `0xE0`, 1.23 at `0xF0`, 1.94 at `0xFF`. A
+  strap on each rail takes that current off the pin, and from `0xFF` a second
+  strap on the far side of the ladder tap keeps every rail segment inside.
+  The landing geometry states where a strap may land; what the metal carries
+  is `sim/supply-em/README.md`.
 - **The descriptor is not `klt socket-check` clean, by design.** That verb's
   `pins` check expects a text label at every entry, so it reports the two
   strap entries as `wrong_layer`; its `outline` check passes. `check_lef.py`

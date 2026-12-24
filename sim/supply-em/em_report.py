@@ -35,7 +35,9 @@ Checks asserted per cell: the taps of each net sum to the measured total
 
 The cells may come from several results directories (``--also``), as when a
 fleet's capacity refusal split one set of requests over two runs; a cell
-reported under two directories is refused.
+reported under two directories is refused. A set request (one request whose
+``corners.units`` each set the bench's eight trim sources) is read the same
+way: a unit's code is the code its ``supply_v`` on ``VT0``..``VT7`` encodes.
 
 Usage: python3 -I em_report.py RESULTS_DIR OUT_MD [--also DIR ...] [--map M] [--json OUT]
 """
@@ -49,12 +51,33 @@ REPO = HERE.parent.parent
 MAP = REPO / "layout" / "power" / "rcosc_top.supply-taps.json"
 SUM_TOL_FRAC = 0.02
 GRADE_C = "85"
+VDD = 3.6                       # the bench's supply and the high level of a trim source
+TRIM_SOURCES = tuple(f"VT{i}" for i in range(8))   # the bench's trim-pin sources
 LIMITS = {"85": {"metal_ma_per_um": 2.09, "via_ma": 0.58},
           "125": {"metal_ma_per_um": 0.67, "via_ma": 0.18}}
 LIMIT_SOURCE = ("gf180mcu design manual section 14.2, Tables 14.3 and 14.4, unidirectional column "
                 "(85 deg C: 2.09 mA/um, 0.58 mA per via; 125 deg C: 0.67 mA/um, 0.18 mA per via)")
 WINDOW = ("DR-0009 / DR-0044 `iq_run` window: 20 whole oscillation periods (clk rising edges 5 -> 25), "
           "charge integrated on 1 nF")
+
+
+def cell_key(corner: dict, request_dir: str) -> tuple:
+    """``(code, process, T)`` of one reported corner. A corner that sets the
+    bench's eight trim sources (a set request's unit, ``gen_tap_iq_requests.py
+    --units``) is keyed by the code they encode and the process it echoes; any
+    other, as the per-code requests' corners, by its request directory
+    (``request_cFF_v36_ff``) and the process that names."""
+    supply = corner.get("supply_v") or {}
+    named = [s in supply for s in TRIM_SOURCES]
+    if all(named):
+        levels = [supply[s] for s in TRIM_SOURCES]
+        assert all(abs(v) < 1e-9 or abs(v - VDD) < 1e-9 for v in levels), \
+            f"{request_dir}: a trim source is neither 0 V nor {VDD:g} V: {supply}"
+        return "0x%02X" % sum(int(v > VDD / 2) << i for i, v in enumerate(levels)), \
+            corner["process"], f"{float(corner['temperature_c']):g}"
+    assert not any(named), f"{request_dir}: a corner setting some but not all of {TRIM_SOURCES}: {supply}"
+    _, code, _v, proc = request_dir.split("_")          # request_cFF_v36_ff
+    return "0x" + code[1:], proc, f"{float(corner['temperature_c']):g}"
 
 
 def load_envelopes(*results: Path) -> tuple:
@@ -64,10 +87,9 @@ def load_envelopes(*results: Path) -> tuple:
     for d in results:
         n0 = len(out)
         for rep in sorted(d.glob("request_*/report.json")):
-            _, code, _v, proc = rep.parent.name.split("_")          # request_cFF_v36_ff
             for c in json.loads(rep.read_text())["corners"]:
                 m = {x["name"]: x["value"] for x in c["measurements"]}
-                key = ("0x" + code[1:], proc, f"{float(c['temperature_c']):g}")
+                key = cell_key(c, rep.parent.name)
                 if any(v is None for v in m.values()):
                     skipped.append(key)
                     continue

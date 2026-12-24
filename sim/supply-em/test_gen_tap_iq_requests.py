@@ -115,3 +115,39 @@ def test_generate_refuses_a_map_built_from_another_deck(tmp_path, monkeypatch):
     m.write_text(m.read_text().replace(gen.hashlib.sha256(DECK.encode()).hexdigest(), "0" * 64))
     with pytest.raises(AssertionError, match="not built from this deck"):
         gen.generate(tmp_path / "run", map_path=m, deck=deck)
+
+
+def test_a_set_request_is_one_job_with_each_cell_a_unit_and_its_code_on_the_trim_sources(tmp_path, monkeypatch):
+    deck = tmp_path / "deck.spice"
+    deck.write_text(DECK)
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    cells = [(0xFF, "ff", 85.0), (0xFF, "ff", 27.0), (0x00, "ff", 85.0), (0xA3, "tt", 85.0)]
+    names = gen.generate_set(tmp_path / "run", cells, map_path=_map_at(tmp_path), deck=deck)
+    assert names == ["request_units_v36.json"]
+    run = tmp_path / "run"
+    r = json.loads((run / "request_units_v36.json").read_text())
+    units = r["corners"]["units"]
+    assert "process" not in r["corners"] and "temperature_c" not in r["corners"], "nothing is crossed: each cell is one unit"
+    assert [u["process"]["name"] for u in units] == ["ff", "ff", "ff", "tt"]
+    assert units[3]["process"] == {"name": "tt", "sections": gen.process_sections("tt")}
+    assert units[0]["process"] == {"name": "ff", "sections": gen.process_sections("ff")}
+    assert [u["temperature_c"] for u in units] == [85.0, 27.0, 85.0, 85.0]
+    assert units[0]["supply_v"] == {f"VT{i}": 3.6 for i in range(8)}
+    assert units[2]["supply_v"] == {f"VT{i}": 0.0 for i in range(8)}
+    assert [units[3]["supply_v"][f"VT{i}"] for i in range(8)] == [3.6, 3.6, 0.0, 0.0, 0.0, 3.6, 0.0, 3.6], "0xA3"
+    assert r["batch"] == {"capacity_wait_s": 600, "job_timeout_s": gen.JOB_TIMEOUT_S}
+    assert r["options"]["timeout_s"] == gen.UNIT_TIMEOUT_S and r["batch"]["job_timeout_s"] < 3600
+    assert r["netlist"] == "tb_units_v36.spice" and r["netlist_source"] == "extracted" and r["engine"] == "ngspice"
+    pins = gen.probed_dut(DECK, gen.load_map(_map_at(tmp_path)))[1]
+    per = gen.make_request("cFF_v36_ff", "tb_cFF_v36.spice", pins, "ff")
+    assert per["measurements"] == r["measurements"] and per["analysis"] == r["analysis"], "a cell measures the same either way"
+    assert per["options"]["timeout_s"] != r["options"]["timeout_s"] and "job_timeout_s" not in per["batch"]
+    tb = (run / "tb_units_v36.spice").read_text()
+    assert [l for l in tb.splitlines() if l.startswith("VT")] == [f"VT{i} t{i} 0 DC 0" for i in range(8)], \
+        "the bench holds code 0x00; a unit's supply_v sets its code"
+    assert "--units" in tb.splitlines()[0]
+    gen.generate(tmp_path / "per", map_path=_map_at(tmp_path), deck=deck, codes=(0x00,), procs=("ff",))
+    assert (tmp_path / "per" / "rcosc_top_probed.spice").read_text() == (run / "rcosc_top_probed.spice").read_text(), \
+        "both forms probe the same deck"
+    with pytest.raises(AssertionError, match="listed twice"):
+        gen.generate_set(tmp_path / "again", cells + [cells[0]], map_path=_map_at(tmp_path), deck=deck)

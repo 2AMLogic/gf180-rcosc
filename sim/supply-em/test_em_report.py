@@ -191,3 +191,32 @@ def test_limits_are_the_design_manual_columns():
     assert rpt.LIMITS["85"] == {"metal_ma_per_um": 2.09, "via_ma": 0.58}
     assert rpt.LIMITS["125"] == {"metal_ma_per_um": 0.67, "via_ma": 0.18}
     assert rpt.GRADE_C == "85"
+
+
+def _units_envelope(cells):
+    """A set request's report: one corner per (code, process, T), its code on the trim sources."""
+    return json.dumps({"corners": [
+        {"process": proc, "temperature_c": t, "supply_v": {f"VT{i}": 3.6 * ((code >> i) & 1) for i in range(8)},
+         "measurements": [{"name": k, "value": v} for k, v in m.items()]} for code, proc, t, m in cells]})
+
+
+def test_a_set_requests_units_are_keyed_by_the_code_their_trim_sources_encode(tmp_path):
+    d = tmp_path / "art-units" / "request_units_v36"
+    d.mkdir(parents=True)
+    (d / "report.json").write_text(_units_envelope(
+        [(0xFF, "ff", 85, _cell()), (0x00, "tt", 85, _cell()), (0xA3, "ff", 27, _cell()), (0xBC, "ff", 85, _cell())]))
+    env, per_dir = rpt.load_envelopes(tmp_path / "art-units")
+    assert sorted(env) == [("0x00", "tt", "85"), ("0xA3", "ff", "27"), ("0xBC", "ff", "85"), ("0xFF", "ff", "85")]
+    assert list(per_dir.values()) == [4], "one directory, however many codes its request holds"
+    a = tmp_path / "a"
+    _write_cells(a, "cFF", "ff", {85: _cell()})
+    with pytest.raises(AssertionError, match="reported under two directories"):
+        rpt.load_envelopes(tmp_path / "art-units", a)          # ff / 0xFF / 85 C from both request forms
+    half = tmp_path / "half" / "request_units_v36"
+    half.mkdir(parents=True)
+    (half / "report.json").write_text(_units_envelope([(0xFF, "ff", 85, _cell())]).replace('"VT7": 3.6', '"VT7": 1.8'))
+    with pytest.raises(AssertionError, match="neither 0 V nor"):
+        rpt.load_envelopes(tmp_path / "half")
+    (half / "report.json").write_text(_units_envelope([(0xFF, "ff", 85, _cell())]).replace(', "VT7": 3.6', ''))
+    with pytest.raises(AssertionError, match="some but not all"):
+        rpt.load_envelopes(tmp_path / "half")
