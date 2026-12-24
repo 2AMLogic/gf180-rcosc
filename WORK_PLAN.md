@@ -3,7 +3,7 @@
 Loom Guide generates this backlog snapshot from GitHub labels. The [project roadmap](docs/ROADMAP.md) describes the engineering priorities.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-23T20:50:51Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T02:50:21Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -44,6 +44,7 @@ Issues currently being built (`loom:building`).
 - **#614**: Row 4: land the w2.5r20 trim bank (DR-0055) in schematic, netlist, layout and extraction
 - **#633**: Measure row 4 on a physically resized DR-0023 ladder
 - **#640**: Measure the DR-0032 calibration trace for the drawn ladder in PR #639
+- **#656**: rcosc_top: a LEF abstract and pin geometry for placing the oscillator in a chip
 
 ## PRs Awaiting Review
 
@@ -64,6 +65,7 @@ Issues carrying `loom:curated`.
 - **#202**: T1 item 6 (Monte Carlo): klt yield campaigns for DR-0019 statistical rows 2, 4 and 5 *(curated)* *(held)*
 - **#614**: Row 4: land the w2.5r20 trim bank (DR-0055) in schematic, netlist, layout and extraction *(curated)*
 - **#640**: Measure the DR-0032 calibration trace for the drawn ladder in PR #639 *(curated)*
+- **#656**: rcosc_top: a LEF abstract and pin geometry for placing the oscillator in a chip *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -82,11 +84,11 @@ Issues carrying `loom:curated`.
 | Very important | 1 |
 | Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 4 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 3 |
+| Curated | 4 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
