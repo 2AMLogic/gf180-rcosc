@@ -682,12 +682,15 @@ chip supply strap lands.
   top of the block's range (2.09 mA per um of width, 0.58 mA per via), one
   0.42 um rail or riser may carry 0.88 mA and one Via2 0.58 mA.
   Measured on the extraction of this GDS at `ff` / 3.6 V / 85 C, no tap is
-  over that limit at any code measured (the largest is comparator-H's 218 uA
-  through one Via2, 0.37 of the limit). The one element over it is the single
-  Via2 under each supply pin when the whole block is fed through that pin:
-  0.85 of the limit at trim `0xC0`, 1.23 at `0xF0`. A strap on the rail takes
-  that current off the pin. The landing geometry states where a strap may
-  land; what the metal carries is `sim/supply-em/README.md`.
+  over that limit at any code measured, through trim `0xF0` (the largest is
+  comparator-H's 218 uA through one Via2, 0.37 of the limit; the ladder tap
+  is 0.48 at `0xF0`). The verdict at `0xFF` is open: its `ff` cell did not
+  run, and at `tt` the ladder tap is already at 0.88 there. The one element
+  over the limit at the graded corner is the single Via2 under each supply
+  pin when the whole block is fed through that pin: 0.85 of the limit at trim
+  `0xC0`, 1.02 at `0xE0`, 1.23 at `0xF0`. A strap on the rail takes that
+  current off the pin. The landing geometry states where a strap may land;
+  what the metal carries is `sim/supply-em/README.md`.
 - **The descriptor is not `klt socket-check` clean, by design.** That verb's
   `pins` check expects a text label at every entry, so it reports the two
   strap entries as `wrong_layer`; its `outline` check passes. `check_lef.py`
@@ -728,6 +731,16 @@ The limits, the currents measured on every tap and the verdict are in
 [`sim/supply-em/README.md`](../sim/supply-em/README.md). The tech LEF's
 `DCCURRENTDENSITY AVERAGE 0.67` is mA per um of width at 125 C, the manual's
 Table 14.3 unidirectional column, not a density per um².
+
+**What the trace does not rate.** It follows each tap's metal down to the
+contacts that feed its terminals, inside the sub-cells, so it knows which tap
+carries each terminal's current; the report rates the Via2, the Metal2 riser
+and each Via1 cut under it. It does not rate the width of the Metal1 between
+those cuts and the contacts inside the four sub-cells, any further via on
+that path, or the contacts, and makes no claim about them. If a tap has to
+be re-laid out, the path below its Via1 cuts inside the sub-cell has to be
+looked at with it: the ladder tap reaches RFIX's supply end through one
+contact.
 
 ### Orientations
 
