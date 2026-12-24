@@ -11,6 +11,9 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-24
 
+- **PR #664**: feat: run the refused trim codes of the supply-tap set; the pin Via2 crosses at 0xE0, the 0xFF verdict stays open
+- **PR #663**: chore(loom): resync installed Loom to v0.20.176
+- **PR #661**: feat: trace the supply taps of rcosc_top and rate their currents
 - **PR #659**: feat: add a generated LEF abstract of rcosc_top with its checker
 - **Issue #656** (closed): rcosc_top: a LEF abstract and pin geometry for placing the oscillator in a chip
 

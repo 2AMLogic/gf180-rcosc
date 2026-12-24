@@ -3,7 +3,7 @@
 Loom Guide generates this backlog snapshot from GitHub labels. The [project roadmap](docs/ROADMAP.md) describes the engineering priorities.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T04:06:07Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T12:47:10Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -29,7 +29,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#658**: rcosc_top supply taps: measure the unrun trim codes including 0xFF and close the DR-0057 verdict (remainder after #661)
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -44,7 +44,6 @@ Issues currently being built (`loom:building`).
 - **#614**: Row 4: land the w2.5r20 trim bank (DR-0055) in schematic, netlist, layout and extraction
 - **#633**: Measure row 4 on a physically resized DR-0023 ladder
 - **#640**: Measure the DR-0032 calibration trace for the drawn ladder in PR #639
-- **#658**: rcosc_top: every supply tap is one Via2 on a 0.42 um Metal2 riser, and stage running currents exceed one cross-section's tech-LEF DC limit
 
 ## PRs Awaiting Review
 
@@ -65,7 +64,7 @@ Issues carrying `loom:curated`.
 - **#202**: T1 item 6 (Monte Carlo): klt yield campaigns for DR-0019 statistical rows 2, 4 and 5 *(curated)* *(held)*
 - **#614**: Row 4: land the w2.5r20 trim bank (DR-0055) in schematic, netlist, layout and extraction *(curated)*
 - **#640**: Measure the DR-0032 calibration trace for the drawn ladder in PR #639 *(curated)*
-- **#658**: rcosc_top: every supply tap is one Via2 on a 0.42 um Metal2 riser, and stage running currents exceed one cross-section's tech-LEF DC limit *(curated)*
+- **#658**: rcosc_top supply taps: measure the unrun trim codes including 0xFF and close the DR-0057 verdict (remainder after #661) *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -83,8 +82,8 @@ Issues carrying `loom:curated`.
 | Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 4 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 4 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
