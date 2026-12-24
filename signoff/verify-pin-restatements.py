@@ -21,10 +21,12 @@ The declarations are read at run time, never hardcoded:
     its header comment is issue #358's, deliberately out of scope here)
 -   netlist: ``KLT_NETLIST_VERSION_EXPECTED`` in
     ``design/regen-netlist.sh``
+-   LEF abstract (``klt lef-abstract``, since issue #656):
+    ``LEF_KLT_VERSION`` in ``layout/views/lef-abstract.sh``
 
 Scanned prose is every tracked ``*.md`` outside the Loom trees
 (``.loom/``, ``.claude/``, ``.agents/``) and the append-only ``sim/``
-evidence trees, plus the comments of the two pin-owning shell scripts
+evidence trees, plus the comments of the three pin-owning shell scripts
 (their code lines, including the declarations themselves, are not prose).
 
 A **version mention** is an ``X.Y.Z`` token with strict token boundaries
@@ -76,10 +78,12 @@ DECL_SITES = (
      re.compile(r'pip install[^\n]*"klayout-tools==([^"]+)"')),
     ("netlist", "design/regen-netlist.sh",
      re.compile(r'^KLT_NETLIST_VERSION_EXPECTED="([^"]+)"', re.M)),
+    ("lef", "layout/views/lef-abstract.sh",
+     re.compile(r'^LEF_KLT_VERSION="([^"]+)"', re.M)),
 )
 
-# The two scripts whose comments are scanned besides tracked *.md.
-COMMENT_SHELLS = ("layout/run_checks.sh", "design/regen-netlist.sh")
+# The scripts whose comments are scanned besides tracked *.md.
+COMMENT_SHELLS = ("layout/run_checks.sh", "design/regen-netlist.sh", "layout/views/lef-abstract.sh")
 
 EXCLUDED_PREFIXES = (".loom/", ".claude/", ".agents/", ".git/")
 EVIDENCE_RE = re.compile(r"^sim/[^/]+/(results|corners|batch-attempts)/")
