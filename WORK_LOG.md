@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #659**: feat: add a generated LEF abstract of rcosc_top with its checker
+- **Issue #656** (closed): rcosc_top: a LEF abstract and pin geometry for placing the oscillator in a chip
+
 ### 2026-12-23
 
 - **PR #645**: Bump Repo Skills 0.29.20 -> 0.29.29
