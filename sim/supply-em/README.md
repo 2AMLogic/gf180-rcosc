@@ -165,7 +165,7 @@ code its `supply_v` on `VT0`..`VT7` encodes.
   were at every read. Two submissions from this directory:
   - `run.sh` (15:05 to 15:20 UTC): the per-code requests as a set, three in
     flight, `--wait-for-capacity 1500 --capacity-retries 3`. Refused at all
-    18 launch attempts (`batch_stderr.txt`: 416 to 704 vCPU counted in
+    16 launch attempts (`batch_stderr.txt`: 288 to 704 vCPU counted in
     flight) and stopped; its three queued jobs are in `cancelled_jobs.txt`.
   - `run-units.sh` (from 15:23 UTC): `request_units_v36.json`, the 18 cells
     as one job, three launchers at once in passes of `--wait-for-capacity
