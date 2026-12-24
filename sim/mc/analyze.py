@@ -63,11 +63,6 @@ def parse_zero_ref(text: str) -> dict:
     return out
 
 
-def first_value(rep: dict | None, name: str):
-    v = column(rep, name) if rep else []
-    return v[0] if v else None
-
-
 def fmt(x, nd=4):
     return "n/a" if x is None else f"{x:.{nd}g}"
 
