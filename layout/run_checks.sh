@@ -31,7 +31,9 @@
 #     (design/regen-netlist.sh without --check) and committed, never silently
 #     refreshed as a side effect.
 #   - ERC envelope: the ERC_KLT build below, via a separate ephemeral uv run
-#     (see the ERC step below).
+#     (see the ERC step below);
+#   - LEF abstract: views/lef-abstract.sh check, the last step, under that
+#     view's own pin (LEF_KLT_VERSION in views/lef-abstract.sh).
 set -euo pipefail
 
 LAYOUT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -326,5 +328,15 @@ print('rcosc_top ERC: vdd and vss each resolve to exactly one island '
       f'{floating} floating-gate finding(s) = the disclosed Contact-omission '
       'artifact (klayout-tools#2183), graded as absent by item 11')
 "
+
+# LEF abstract (issue #656): views/rcosc_top.lef is generated from the
+# committed rcosc_top.gds through views/rcosc_top.socket.json, so it goes
+# stale exactly when the GDS moves. views/lef-abstract.sh check regenerates
+# it, compares it byte for byte with the committed view and runs the
+# PDK-free views/check_lef.py (PIN + OBS against the drawn metal, the
+# descriptor, the report's hash of the GDS, and the facts layout/README.md
+# restates). To rewrite the view deliberately: views/lef-abstract.sh regen.
+echo "== rcosc_top: LEF abstract (views/lef-abstract.sh check) =="
+"$LAYOUT_DIR/views/lef-abstract.sh" check
 
 echo "== all checks passed =="

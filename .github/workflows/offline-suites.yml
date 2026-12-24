@@ -44,8 +44,15 @@ name: Offline suites
 #     sim/row4-w25r75 and sim/row4-layout-gap commands (issue #649). The
 #     layout-gap command reports the dies that have stage reports, and both
 #     commands reject a reported die whose grid is incomplete.
+#   - lef-abstract-offline: a job of its own (layout/views/check_lef.py and
+#     its tests, issue #656), because it is the one suite that needs a module
+#     beyond pytest: the `klayout` wheel, to read the committed GDS. It fails
+#     when the committed LEF abstract of rcosc_top no longer matches the GDS,
+#     its socket descriptor, its generation report, or the facts
+#     layout/README.md restates.
 # PDK-free, simulator-free,
-# cloud-free: python3 + pytest only. Fixtures are synthetic (built in memory /
+# cloud-free: python3 + pytest only (plus the `klayout` wheel in that one
+# job). Fixtures are synthetic (built in memory /
 # temporary directories) or committed sim/ runs replayed read-only; this job
 # never writes into sim/ results and produces no signoff evidence. A separate
 # workflow from signoff.yml on
@@ -133,3 +140,18 @@ jobs:
         run: python3 -m pip install pytest
       - name: Run ${{ matrix.name }} fixture suite (offline fixtures, not evidence)
         run: python3 -I -m pytest -p no:cacheprovider ${{ matrix.tests }}
+
+  lef-abstract-offline:
+    name: lef-abstract-offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install pytest and the klayout module (the geometry pin's klayout)
+        run: python3 -m pip install pytest "klayout==0.30.12"
+      - name: Committed LEF abstract matches the GDS, its descriptor, its report and the README
+        run: python3 -B -I layout/views/check_lef.py
+      - name: Checker tests (offline fixtures, not evidence)
+        run: python3 -B -I -m pytest -p no:cacheprovider layout/views/test_check_lef.py
