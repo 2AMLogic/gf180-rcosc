@@ -1,4 +1,4 @@
-"""Offline tests for layout/power/supply_taps.py (issue #658).
+"""Offline tests for layout/power/supply_taps.py (issues #658 and #662).
 
 Each test builds a small supply net in memory with the ``klayout`` module (a
 Metal3 rail, two risers under one Via2 each, a Via1, a pad and a contact per
@@ -45,8 +45,10 @@ def _box(cell, layer, x0, y0, x1, y1):
     cell.shapes(cell.layout().layer(*st.LAYERS[layer])).insert(kdb.Box(x0, y0, x1, y1))
 
 
-def _layout(shared_metal=False, third_device=False):
-    """The synthetic net. Coordinates are nm."""
+def _layout(shared_metal=False, third_device=False, stacked=()):
+    """The synthetic net. Coordinates are nm. ``shared_metal`` puts both
+    risers on one Metal1 pad; ``stacked`` names the risers (0, 1) widened to
+    carry two Via2 cuts."""
     ly = kdb.Layout()
     ly.dbu = 0.001
     array = ly.create_cell("mos_array")
@@ -58,19 +60,21 @@ def _layout(shared_metal=False, third_device=False):
         wrap = ly.create_cell(f"dev_{k}")
         wrap.insert(kdb.CellInstArray(array.cell_index(), kdb.Trans()))
         top.insert(kdb.CellInstArray(wrap.cell_index(), kdb.Trans(dx, 0)))
-    _box(top, "metal1", 0, 0, 1000, 1000)
-    _box(top, "metal1", 8000, 0, 9000, 1000)
+    if shared_metal:
+        _box(top, "metal1", 0, 0, 9000, 1000)
+    else:
+        _box(top, "metal1", 0, 0, 1000, 1000)
+        _box(top, "metal1", 8000, 0, 9000, 1000)
     _box(top, "contact", 200, 200, 420, 420)
     _box(top, "contact", 8200, 200, 8420, 420)
     _box(top, "via1", 80, 580, 340, 840)
     _box(top, "via1", 8080, 580, 8340, 840)
-    _box(top, "metal2", 0, 0, 420, 20420)
-    _box(top, "metal2", 8000, 0, 8420, 20420)
-    if shared_metal:
-        _box(top, "metal2", 0, 10000, 8420, 10420)
+    for k, dx in enumerate((0, 8000)):
+        _box(top, "metal2", dx, 0, dx + (940 if k in stacked else 420), 20420)
+        _box(top, "via2", dx + 80, 20140, dx + 340, 20400)
+        if k in stacked:
+            _box(top, "via2", dx + 600, 20140, dx + 860, 20400)
     _box(top, "metal3", 0, 20000, 10000, 20420)
-    _box(top, "via2", 80, 20140, 340, 20400)
-    _box(top, "via2", 8080, 20140, 8340, 20400)
     top.shapes(ly.layer(*st.LABEL_LAYER)).insert(kdb.Text("vdd", kdb.Trans(210, 15000)))
     return ly
 
@@ -91,15 +95,32 @@ def test_two_taps_resolve_their_terminals(tmp_path):
     assert pin["fed_terminals"] == [["X$1", 2, "vdd__t0", "sd"]]
     assert far["fed_terminals"] == [["X$2", 0, "vdd__t1", "sd"]]
     assert pin["riser_width_um"] == far["riser_width_um"] == 0.42
-    assert (pin["via1_cuts"], pin["contact_cuts"], far["via1_cuts"]) == (1, 1, 1)
+    assert (pin["via2_cuts"], pin["via1_cuts"], pin["contact_cuts"], far["via2_cuts"], far["via1_cuts"]) == (1, 1, 1, 1, 1)
     assert pin["cells"] == ["rcosc_top"] and far["x"] == 8.21
     assert net["rail_width_um"] == 0.42 and net["rail_box"] == [0.0, 20.0, 10.0, 20.42]
     assert out["device_count"] == 2 and len(out["gds_sha256"]) == len(out["deck_sha256"]) == 64
 
 
+def test_two_via2_cuts_on_one_riser_are_one_tap_of_two_cuts(tmp_path):
+    out = _build(tmp_path, _layout(stacked=(0, 1)))
+    net = out["nets"]["vdd"]
+    assert [t["id"] for t in net["taps"]] == ["vdd_t00", "vdd_t01"]
+    pin, far = net["taps"]
+    assert pin["pin_riser"] and not far["pin_riser"]
+    assert pin["via2_cuts"] == far["via2_cuts"] == 2
+    assert (pin["x"], pin["y"]) == (0.47, 20.27), "a tap sits at the centre of the box around all its cuts"
+    assert pin["riser_width_um"] == far["riser_width_um"] == 0.94
+    assert (pin["via1_cuts"], pin["contact_cuts"], far["via1_cuts"], far["contact_cuts"]) == (1, 1, 1, 1)
+    assert pin["fed_terminals"] == [["X$1", 2, "vdd__t0", "sd"]]
+    assert far["fed_terminals"] == [["X$2", 0, "vdd__t1", "sd"]]
+    one = _build(tmp_path, _layout(stacked=(1,)))["nets"]["vdd"]["taps"]
+    assert [t["via2_cuts"] for t in one] == [1, 2] and one[0]["x"] == 0.21
+
+
 def test_taps_sharing_metal_are_refused(tmp_path):
-    with pytest.raises(st.TapError, match="share metal"):
-        _build(tmp_path, _layout(shared_metal=True))
+    for stacked in ((), (0,), (0, 1)):
+        with pytest.raises(st.TapError, match=r"two taps share metal \[\('metal1', 0\)"):
+            _build(tmp_path, _layout(shared_metal=True, stacked=stacked))
 
 
 def test_an_unfed_supply_terminal_is_refused(tmp_path):

@@ -7,8 +7,8 @@ tap map they were built from (``layout/power/rcosc_top.supply-taps.json``).
 Each tap's current is measured; everything else is Kirchhoff's current law on
 the tap map, so no number here depends on a metal-resistance split:
 
-- a tap's Via2 (one cut), its riser and its Via1 cuts (``n`` in parallel)
-  carry the tap's own current;
+- a tap's Via2 (``via2_cuts`` cuts), its riser and its Via1 cuts (``n`` in
+  parallel) carry the tap's own current;
 - the pin's Via2, with the whole block fed through the Metal2 pin alone,
   carries every tap's current but the pin tap's own (that one joins the pin
   riser below the Via2); the pin riser above the Via2 carries the block total;
@@ -23,6 +23,12 @@ contact/via current, via size 0.26 um), unidirectional column: at 85 deg C
 The block's ratified range ends at 85 deg C, so 85 deg C is the grade and the
 125 deg C ratio is reported beside it. The limits buy a T0.1 life above
 100 k hours; nothing here models lifetime.
+
+A via of more than one cut is rated as its cuts sharing its current equally:
+the per-via limit is multiplied by the cut count, the same for a tap's Via2,
+the pin's Via2 and each Via1 cut. That is an assumption about the metal
+around the cuts, not a statement of the tables; no derating of a via array is
+applied, and whether the manual prescribes one is not checked here.
 
 Checks asserted per cell: the taps of each net sum to the measured total
 ``iq_run`` within SUM_TOL_FRAC.
@@ -77,9 +83,11 @@ def load_envelopes(*results: Path) -> tuple:
 
 
 def element(name, kind, size, current_a, note=""):
+    """One rated element: ``size`` is a width in um or, for a via, a cut count
+    by which the per-via limit is multiplied (the cuts share the current)."""
     lim = LIMITS[GRADE_C]
-    cap = lim["via_ma"] if kind == "via" else lim["metal_ma_per_um"] * size
-    cap125 = LIMITS["125"]["via_ma"] if kind == "via" else LIMITS["125"]["metal_ma_per_um"] * size
+    cap = lim["via_ma"] * size if kind == "via" else lim["metal_ma_per_um"] * size
+    cap125 = LIMITS["125"]["via_ma"] * size if kind == "via" else LIMITS["125"]["metal_ma_per_um"] * size
     ma = current_a * 1e3
     return {"name": name, "kind": kind, "size": size, "note": note, "current_ua": current_a * 1e6,
             "limit_ma": cap, "ratio": ma / cap if cap else float("nan"),
@@ -94,7 +102,7 @@ def net_elements(net, n, meas):
     pin = next(t for t in taps if t["pin_riser"])
     i_pin = cur[pin["id"]]
     w = n["rail_width_um"]
-    els = [element(f"{net} pin Via2 (block fed through the pin)", "via", 1, total - i_pin,
+    els = [element(f"{net} pin Via2 (block fed through the pin)", "via", pin["via2_cuts"], total - i_pin,
                    "the whole block less the pin tap's own current"),
            element(f"{net} pin riser, Via2 up to the pin", "metal", pin["riser_width_um"], total,
                    f"{pin['riser_width_um']:g} um wide"),
@@ -141,7 +149,9 @@ def report(env: dict, m: dict, sources: dict = None) -> tuple:
          "A ratio above 1 is over the limit.", ""]
     if sources:
         L += ["Cells by results directory: " + "; ".join(f"`{d}` ({n})" for d, n in sources.items()) + ".", ""]
-    L += [_geometry(m) + " A tap's contacts carry at most its own current. Table 14.4 rates a COMP contact as a via "
+    L += [_geometry(m) + " A via of more than one cut is rated as its cuts sharing its current equally (the per-via "
+          "limit times the cut count); no derating of a via array is applied. A tap's contacts carry at most its own "
+          "current. Table 14.4 rates a COMP contact as a via "
           "(0.58 mA at 85 deg C) and a POLY2 contact lower (0.43 mA); the tap map counts a tap's contacts but does "
           "not say which are POLY2, so contacts are not graded here. The Metal1 between a tap's Via1 cuts and its "
           "contacts lies inside the sub-cells; its width is not graded here either.", ""]

@@ -9,7 +9,8 @@ a strap may land; this bench says what the metal it lands on carries.
 
 - **Geometry**: `layout/power/supply_taps.py` reads the committed GDS and the
   extraction of it and resolves each supply net into its taps (`layout/power/rcosc_top.supply-taps.json`):
-  the rail, and per Via2 on the rail the riser under it and the device
+  the rail, and per riser under the rail (one Metal2 polygon, under one or
+  more Via2 cuts: the tap's `via2_cuts`) the riser and the device
   terminals that riser alone feeds. It fails unless every tap's metal is its
   own, the taps and the rail are the whole net, and every supply terminal of
   the deck is fed by exactly one tap. So a tap's current is the sum of its
@@ -37,9 +38,12 @@ The tech LEF's `DCCURRENTDENSITY AVERAGE 0.67` on Metal1 to Metal4 is the
 it as mA/um² times the 0.54 um thickness, 0.15 mA for a 0.42 um wire, which
 is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 - **What is rated, and what is not.** `em_report.py` rates, per tap, its
-  Via2 (one cut), its Metal2 riser at its narrowest width and each Via1 cut
+  Via2 (every cut: a via of `n` cuts gets `n` times the per-via limit, its
+  cuts taken to share its current equally; no derating of a via array is
+  applied), its Metal2 riser at its narrowest width and each Via1 cut
   under the riser; per net, every rail segment between two taps and the pin
-  path. The tracer follows each tap's metal down to the contacts that feed its
+  path, the pin's Via2 by the pin tap's cut count. The tracer follows each
+  tap's metal down to the contacts that feed its
   terminals, inside the sub-cells, so it knows which tap carries each
   terminal's current; it does not rate what that metal is below the riser.
   Not rated, and no claim is made about them: the width of the Metal1 (and
@@ -49,7 +53,7 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
   map counts a tap's contacts but does not say which are COMP contacts, which
   Table 14.4 rates as a via (0.58 mA at 85 C), and which are POLY2 contacts,
   which it rates lower (0.43 mA at 85 C, 0.21 at 110 C, 0.14 at 125 C). The
-  contact wording is #662.
+  contact wording was corrected in #664.
 
 ## The taps of the committed layout
 
