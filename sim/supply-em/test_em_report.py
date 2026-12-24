@@ -91,6 +91,54 @@ def test_sum_check_and_verdict(tmp_path):
     assert fails and verdict["sum_check_fails"], "a cell whose taps do not sum to the total is reported, never bounded once"
 
 
+def _envelope(proc, cells):
+    return json.dumps({"corners": [{"process": proc, "temperature_c": t,
+                                    "measurements": [{"name": k, "value": v} for k, v in m.items()]} for t, m in cells.items()]})
+
+
+def _write_cells(root, code, proc, cells):
+    d = root / f"request_{code}_v36_{proc}"
+    d.mkdir(parents=True)
+    (d / "report.json").write_text(_envelope(proc, cells))
+    return d
+
+
+def test_cells_from_two_directories_join_and_a_duplicate_is_refused(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    for root, code, proc in ((a, "c4D", "ff"), (a, "c80", "ff"), (b, "cFF", "ff"), (b, "c4D", "tt")):
+        _write_cells(root, code, proc, {85: _cell(), 27: _cell()})
+    env, per_dir = rpt.load_envelopes(a, b)
+    assert list(per_dir.values()) == [4, 4], "each directory is credited with the cells read from it"
+    assert sorted(env) == [("0x4D", "ff", "27"), ("0x4D", "ff", "85"), ("0x4D", "tt", "27"), ("0x4D", "tt", "85"),
+                           ("0x80", "ff", "27"), ("0x80", "ff", "85"), ("0xFF", "ff", "27"), ("0xFF", "ff", "85")]
+    _write_cells(tmp_path / "dup", "c4D", "ff", {85: _cell()})
+    with pytest.raises(AssertionError, match="reported under two directories"):
+        rpt.load_envelopes(a, tmp_path / "dup")
+
+
+def _cell_both_nets(ladder=0):
+    """A cell of the whole map whose two nets sum to the measured total."""
+    m = _cell(vss_t08=0, vss_t09=0, vdd_t01=10 + ladder, vss_t04=10 + ladder)
+    m["iq_run"] = sum(m[f"i_{t['id']}"] for t in MAP["nets"]["vdd"]["taps"])
+    return m
+
+
+def test_report_states_its_directories_and_the_pin_by_code(tmp_path):
+    a, b = tmp_path / "first" / "art", tmp_path / "second" / "art"
+    _write_cells(a, "c4D", "ff", {85: _cell_both_nets(), 27: _cell_both_nets()})
+    _write_cells(b, "cFF", "ff", {85: _cell_both_nets(890), 27: _cell_both_nets(890)})
+    out, js = tmp_path / "table.md", tmp_path / "verdict.json"
+    rpt.main([str(a), str(out), "--also", str(b), "--json", str(js)])
+    text = out.read_text()
+    assert f"Cells by results directory: `{a}` (2); `{b}` (2)." in text
+    assert "so its Via2 ratio bounds them" not in text and "contacts are not graded here" in text
+    v = json.loads(js.read_text())
+    assert v["sources"] == {str(a): 2, str(b): 2}
+    assert v["pin_via2_ratio85_by_code"] == {"0x4D": pytest.approx(70 / 580), "0xFF": pytest.approx(960 / 580)}
+    line = [l for l in text.splitlines() if l.startswith("- Pin Via2, the block fed through the pin")]
+    assert len(line) == 1 and "0x4D 0.12, 0xFF 1.66. Inside through 0x4D among the codes measured; over from 0xFF." in line[0]
+
+
 def _main_fails(tmp_path, env):
     art = tmp_path / "art" / "request_c4D_v36_ff"
     art.mkdir(parents=True)

@@ -27,7 +27,11 @@ The block's ratified range ends at 85 deg C, so 85 deg C is the grade and the
 Checks asserted per cell: the taps of each net sum to the measured total
 ``iq_run`` within SUM_TOL_FRAC.
 
-Usage: python3 -I em_report.py RESULTS_DIR OUT_MD [--map M] [--json OUT]
+The cells may come from several results directories (``--also``), as when a
+fleet's capacity refusal split one set of requests over two runs; a cell
+reported under two directories is refused.
+
+Usage: python3 -I em_report.py RESULTS_DIR OUT_MD [--also DIR ...] [--map M] [--json OUT]
 """
 import argparse
 import json
@@ -47,21 +51,29 @@ WINDOW = ("DR-0009 / DR-0044 `iq_run` window: 20 whole oscillation periods (clk 
           "charge integrated on 1 nF")
 
 
-def load_envelopes(results: Path) -> dict:
-    """``{(code, process, T): measurements}`` from ``request_*/report.json``."""
-    out, skipped = {}, []
-    for rep in sorted(results.glob("request_*/report.json")):
-        _, code, _v, proc = rep.parent.name.split("_")          # request_cFF_v36_ff
-        for c in json.loads(rep.read_text())["corners"]:
-            m = {x["name"]: x["value"] for x in c["measurements"]}
-            key = ("0x" + code[1:], proc, f"{float(c['temperature_c']):g}")
-            if any(v is None for v in m.values()):
-                skipped.append(key)
-                continue
-            out[key] = m
+def load_envelopes(*results: Path) -> tuple:
+    """``({(code, process, T): measurements}, {directory: cells read there})``
+    from ``request_*/report.json`` under every results directory."""
+    out, skipped, dup, per_dir = {}, [], [], {}
+    for d in results:
+        n0 = len(out)
+        for rep in sorted(d.glob("request_*/report.json")):
+            _, code, _v, proc = rep.parent.name.split("_")          # request_cFF_v36_ff
+            for c in json.loads(rep.read_text())["corners"]:
+                m = {x["name"]: x["value"] for x in c["measurements"]}
+                key = ("0x" + code[1:], proc, f"{float(c['temperature_c']):g}")
+                if any(v is None for v in m.values()):
+                    skipped.append(key)
+                    continue
+                if key in out:
+                    dup.append((key, str(rep.parent)))
+                    continue
+                out[key] = m
+        per_dir[str(d)] = len(out) - n0
+    assert not dup, f"a cell is reported under two directories; pass one of each: {dup}"
     if skipped:
         print(f"load_envelopes: {len(skipped)} corner(s) with a failed measurement skipped: {skipped}")
-    return out
+    return out, per_dir
 
 
 def element(name, kind, size, current_a, note=""):
@@ -118,7 +130,7 @@ def _ua(a: float) -> str:
     return f"{0.0 if abs(v) < 0.05 else v:.1f}"
 
 
-def report(env: dict, m: dict) -> tuple:
+def report(env: dict, m: dict, sources: dict = None) -> tuple:
     nets = m["nets"]
     keys = sorted(env, key=lambda k: (k[1], k[2], int(k[0], 16)))
     graded = [k for k in keys if k[1] == "ff" and k[2] == GRADE_C]
@@ -126,8 +138,13 @@ def report(env: dict, m: dict) -> tuple:
          f"Source: the extraction of the committed GDS (`gds_sha256 {m['gds_sha256'][:12]}…`), probed per tap.",
          WINDOW + ".", "",
          f"Limits: {LIMIT_SOURCE}. Grade: {GRADE_C} deg C, the top of the block's ratified range. "
-         "A ratio above 1 is over the limit.", "",
-         _geometry(m) + " A tap's contacts carry at most its own current, so its Via2 ratio bounds them.", ""]
+         "A ratio above 1 is over the limit.", ""]
+    if sources:
+        L += ["Cells by results directory: " + "; ".join(f"`{d}` ({n})" for d, n in sources.items()) + ".", ""]
+    L += [_geometry(m) + " A tap's contacts carry at most its own current. Table 14.4 rates a COMP contact as a via "
+          "(0.58 mA at 85 deg C) and a POLY2 contact lower (0.43 mA); the tap map counts a tap's contacts but does "
+          "not say which are POLY2, so contacts are not graded here. The Metal1 between a tap's Via1 cuts and its "
+          "contacts lies inside the sub-cells; its width is not graded here either.", ""]
     fails, worst, residue = [], {}, (0.0, None)
     for k in keys:
         sums = {}
@@ -140,7 +157,8 @@ def report(env: dict, m: dict) -> tuple:
             fails.append((k, sums))
         els = [e for net, n in nets.items() for e in net_elements(net, n, env[k])[0]]
         for e in els:
-            if e["ratio"] > worst.get(e["name"], (0, None))[0]:
+            prev = worst.get(e["name"])
+            if prev is None or e["ratio"] > prev[0]:
                 worst[e["name"]] = (e["ratio"], k)
     L += ["## Checks", "",
           f"Sum check: the taps of each net reproduce the measured total `iq_run` within "
@@ -176,7 +194,17 @@ def report(env: dict, m: dict) -> tuple:
     top = max(worst.items(), key=lambda kv: kv[1][0])
     L += [f"- Worst 85 deg C ratio: {top[1][0]:.2f} on {top[0]} at {top[1][1][0]} / {top[1][1][1]} / {top[1][1][2]} C.",
           f"- Worst 125 deg C ratio at the graded corner: "
-          f"{max(e['ratio125'] for k in graded for e in per_code[k]):.2f}.", ""]
+          f"{max(e['ratio125'] for k in graded for e in per_code[k]):.2f}."]
+    pin = {k[0]: max(e["ratio"] for e in per_code[k] if e["name"].endswith(" pin Via2 (block fed through the pin)"))
+           for k in graded}
+    codes_ = list(pin)
+    inside = [c for c in codes_ if pin[c] <= 1]
+    over_ = [c for c in codes_ if pin[c] > 1]
+    L += ["- Pin Via2, the block fed through the pin, at the graded corner by trim code (the larger of the two nets): "
+          + ", ".join(f"{c} {pin[c]:.2f}" for c in codes_) + ". "
+          + (f"Inside through {inside[-1]} among the codes measured; over from {over_[0]}." if over_
+             else f"Inside at every code measured, through {inside[-1]}."
+             if inside else "No code measured."), ""]
     L += ["## Tap currents, every cell (uA)", "",
           "| code | die | T (C) | " + " | ".join([x for net in nets for x in [t["id"] for t in nets[net]["taps"]] + [f"sum {net}"]])
           + " | total `iq_run` |",
@@ -189,6 +217,8 @@ def report(env: dict, m: dict) -> tuple:
         row.append(_ua(env[k]["iq_run"]))
         L.append("| " + " | ".join(row) + " |")
     verdict = {"limits": LIMITS, "limit_source": LIMIT_SOURCE, "grade_c": GRADE_C,
+               "sources": sources or {},
+               "pin_via2_ratio85_by_code": pin,
                "worst_ratio": {n: {"ratio85": r, "cell": list(k)} for n, (r, k) in worst.items()},
                "over_limit_at_graded_corner": over,
                "cells": {"|".join(k): {"iq_run_ua": env[k]["iq_run"] * 1e6,
@@ -202,13 +232,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("results")
     ap.add_argument("out_md")
+    ap.add_argument("--also", action="append", default=[], metavar="DIR",
+                    help="another results directory whose cells join the report (repeatable)")
     ap.add_argument("--map", default=str(MAP))
     ap.add_argument("--json", default="")
     a = ap.parse_args(argv)
-    env = load_envelopes(Path(a.results))
+    env, sources = load_envelopes(*[Path(d) for d in (a.results, *a.also)])
     assert env, f"no envelopes with report.json under {a.results}"
     m = json.loads(Path(a.map).read_text())
-    L, verdict, fails = report(env, m)
+    L, verdict, fails = report(env, m, sources)
     Path(a.out_md).write_text("\n".join(L) + "\n")
     if a.json:
         Path(a.json).write_text(json.dumps(verdict, indent=1, sort_keys=True) + "\n")
