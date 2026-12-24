@@ -527,7 +527,7 @@ def test_engine_pin_set_emits_key_and_strip_restores_bytes(tmp_path, no_exec):
 
 
 def test_engine_pin_validation(tmp_path, no_exec):
-    ext = ext_fixture(tmp_path)
+    ext_fixture(tmp_path)
     for unset in ("unspecified", ""):
         out = tmp_path / f"u_{unset or 'empty'}"
         prov = prepare.generate(out, SCH, None, CORNER, {"engine_version_expected": unset})

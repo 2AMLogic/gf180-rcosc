@@ -14,8 +14,6 @@ Run:  python3 -I -m pytest -p no:cacheprovider sim/temperature sim/waveform
 import bisect
 import csv
 import json
-import math
-import shutil
 import socket
 import subprocess
 import sys

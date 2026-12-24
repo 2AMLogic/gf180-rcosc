@@ -45,7 +45,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "mc-groundwork"))
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-from calib_control import TARGET_HZ, calibration_search, set_code  # noqa: E402
+from calib_control import calibration_search, set_code  # noqa: E402
 from mismatch_inject import inject  # noqa: E402
 from _request_builder import build_request  # noqa: E402
 from harness.bench import INTEG_LINES  # noqa: E402

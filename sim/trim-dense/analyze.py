@@ -369,7 +369,7 @@ def analyse_campaign(bench_dir: Path, reports_dir: Path, manifest=None, syntheti
     curves = []
     version_errors: list[str] = []
     for (variant, corner), ents in groups.items():
-        entries, extras = [], []
+        entries = []
         for e in sorted(ents, key=lambda x: x["code"]):
             rp = probe[e["tag"]]
             if not rp.exists():

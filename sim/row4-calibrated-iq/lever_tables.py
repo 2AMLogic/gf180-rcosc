@@ -20,7 +20,6 @@ row 4 (S2) = the three 27 C points inside (-2.9, +2.0) %, its span max(e) - min(
 window; row 5 (S3) = all nine points inside (-10.8, +8.8) %; S1 = |e at 27 C / 3.3 V|.
 """
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -214,7 +213,6 @@ def lever(canddir: Path, outdir: Path, ctlnew: Path | None) -> dict:
             "s1_resid_abs_pct_max": {"lever": max(residL), "w25r75": max(abs(e_pct(d["fcal"])) for d in Bd.values())},
         }
         summary["procs"][proc] = p
-        sp = p["row4_span_pt"]
         L += [
             f"## {proc}", "",
             f"- dice: {p['dice']}; matched control dice: {p['matched_control_dice']} "

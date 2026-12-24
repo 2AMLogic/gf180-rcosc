@@ -47,7 +47,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -163,7 +162,6 @@ def predict_steps(beta: list[float], comp_beta: list[float], W_target: float) ->
     W_new = -sum(new_beta) / 255.0
     # carry period steps in units of W: carry_b = (sum_{k<b}|beta_k| - |beta_b|)/W
     for b in range(1, 8):
-        lo, hi = (1 << b) - 1, 1 << b
         dT = -abs(new_beta[b]) + sum(abs(new_beta[k]) for k in range(b))
         out[f"carry{b}_dT_over_W"] = dT / W_new
     out["W_s"] = W_new
