@@ -32,8 +32,11 @@ def _cell(**taps):
     return m
 
 
-def _one_net_map():
+def _one_net_map(two_cuts=()):
     vdd = json.loads(json.dumps(MAP["nets"]["vdd"]))
+    for t in vdd["taps"]:
+        if t["id"] in two_cuts:
+            t["via2_cuts"] = 2
     return {"nets": {"vdd": vdd}, "gds_sha256": "0" * 64}
 
 
@@ -44,6 +47,43 @@ def test_element_arithmetic():
     v = rpt.element("v", "via", 1, 2.9e-4)
     assert v["limit_ma"] == 0.58 and v["ratio"] == pytest.approx(0.29 / 0.58) and v["ratio125"] == pytest.approx(0.29 / 0.18)
     assert v["current_ua"] == pytest.approx(290.0)
+    v2 = rpt.element("v", "via", 2, 2.9e-4)
+    assert v2["limit_ma"] == pytest.approx(1.16) and v2["ratio"] == pytest.approx(0.29 / 1.16)
+    assert v2["ratio125"] == pytest.approx(0.29 / 0.36) and v2["current_ua"] == pytest.approx(290.0)
+
+
+def test_a_two_cut_via_is_rated_by_its_cuts_at_the_pin_and_at_a_tap():
+    m = _one_net_map(two_cuts=("vdd_t00", "vdd_t01"))
+    net = m["nets"]["vdd"]
+    cells = {"0x4D": _cell(vdd_t00=100, vdd_t01=200, vdd_t02=100, vdd_t03=100),
+             "0xFF": _cell(vdd_t00=100, vdd_t01=900, vdd_t02=100, vdd_t03=100)}
+    env = {("0x4D", "ff", "85"): cells["0x4D"], ("0xFF", "ff", "85"): cells["0xFF"]}
+    stacked = {e["name"]: e for e in rpt.net_elements("vdd", net, cells["0xFF"])[0]}
+    plain = {e["name"]: e for e in rpt.net_elements("vdd", _one_net_map()["nets"]["vdd"], cells["0xFF"])[0]}
+    pin, ladder = "vdd pin Via2 (block fed through the pin)", "vdd_t01 (rcosc_trim_bank): Via2"
+    own = "vdd_t00 (rcosc_bias; pin riser): Via2"
+    assert stacked[pin]["size"] == 2 and stacked[pin]["current_ua"] == plain[pin]["current_ua"] == pytest.approx(1140)
+    assert stacked[pin]["limit_ma"] == pytest.approx(1.16)
+    assert stacked[pin]["ratio"] == pytest.approx(plain[pin]["ratio"] / 2) == pytest.approx(1.14 / 1.16)
+    assert stacked[pin]["ratio125"] == pytest.approx(plain[pin]["ratio125"] / 2) == pytest.approx(1.14 / 0.36)
+    assert stacked[ladder]["ratio"] == pytest.approx(0.9 / 1.16) and plain[ladder]["ratio"] == pytest.approx(0.9 / 0.58)
+    assert stacked[own]["size"] == 2 and stacked[own]["ratio"] == pytest.approx(plain[own]["ratio"] / 2)
+    for name in ("vdd_t02 (rcosc_trim_bank): Via2", "vdd pin riser, Via2 up to the pin", "vdd_t01 (rcosc_trim_bank): riser"):
+        assert stacked[name] == plain[name], f"{name} is not a stacked Via2"
+    lines, verdict, fails = rpt.report(env, m)
+    _, plain_verdict, _ = rpt.report(env, _one_net_map())
+    assert not fails
+    over, over0 = verdict["over_limit_at_graded_corner"], plain_verdict["over_limit_at_graded_corner"]
+    assert {pin, ladder} <= set(over0) and set(over) == set(over0) - {pin, ladder}, "only the two stacked Via2 come inside"
+    stacked_names = (pin, ladder, own)
+    assert {n: r for n, r in verdict["worst_ratio"].items() if n not in stacked_names} == \
+           {n: r for n, r in plain_verdict["worst_ratio"].items() if n not in stacked_names}
+    assert verdict["pin_via2_ratio85_by_code"] == pytest.approx(
+        {c: r / 2 for c, r in plain_verdict["pin_via2_ratio85_by_code"].items()})
+    assert verdict["pin_via2_ratio85_by_code"]["0xFF"] == pytest.approx(1.14 / 1.16)
+    text = "\n".join(lines)
+    assert "Via2 cuts on a rail: 1, 2" in text and "| vdd pin Via2 (block fed through the pin) | 2 cut(s) |" in text
+    assert "cuts sharing its current equally" in text
 
 
 def test_pin_and_rail_currents_follow_the_current_law():

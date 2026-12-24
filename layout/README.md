@@ -711,7 +711,7 @@ extraction whose report pins that GDS,
 
 | | |
 |---|---|
-| What a tap is | One Via2 on the rail, the Metal2 riser under it, and every device terminal that riser alone feeds |
+| What a tap is | One Metal2 riser under the rail with every Via2 cut on the rail above it (`via2_cuts`; one cut in the committed layout), and every device terminal that riser alone feeds |
 | `power/supply_taps.py` | Traces each supply from its label, splits the net at the rail and assigns the deck's supply terminals to taps by the contacts under each tap's metal. It needs the `klayout` module only. It fails unless every tap's metal is its own, the taps and the rail are the whole net, and every supply terminal of the deck is fed by exactly one tap |
 | `power/rcosc_top.supply-taps.json` | The result for `vdd` (8 taps, 62 terminals) and `vss` (10 taps, 31 terminals), with each riser's box and narrowest width and its Via1 and contact counts |
 | Check | `power/supply_taps.py --check` regenerates the map and compares byte for byte; `.github/workflows/offline-suites.yml` runs it (`supply-taps-offline`) with `power/test_supply_taps.py` |

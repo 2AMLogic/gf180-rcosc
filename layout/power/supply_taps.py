@@ -3,11 +3,16 @@
 terminal of a supply net (issue #658).
 
 The supplies of ``rcosc_top`` are Metal3 rails, and every connection from a
-rail down to the cells is one Metal2 riser under one Via2. This tool traces
-each supply net from its pin label and splits it into its **taps**: the rail,
-and per Via2 on the rail the riser under it and everything reachable from
-that riser without passing through the rail again. It then says which device
-terminals of a flat extraction each tap feeds, so a per-terminal current
+rail down to the cells is one Metal2 riser under one or more Via2 cuts. This
+tool traces each supply net from its pin label and splits it into its
+**taps**: the rail, and per riser under the rail (the Metal2 polygon that the
+Via2 cuts on the rail land on) the riser and everything reachable from it
+without passing through the rail again. A tap's ``via2_cuts`` is the number
+of Via2 polygons on the rail above it: two cuts on one riser are one tap of
+two cuts, and two risers are two taps however many cuts each has. A cut is
+one Via2 polygon, so cuts that touch are one polygon and count as one cut,
+which can only under-count. It then says which device terminals of a flat
+extraction each tap feeds, so a per-terminal current
 measurement can be summed per riser and per via by Kirchhoff's current law,
 with no assumption about how metal resistance splits a current.
 
@@ -178,6 +183,14 @@ def um(box, dbu: float) -> list:
     return [round(box.left * dbu, 4), round(box.bottom * dbu, 4), round(box.right * dbu, 4), round(box.top * dbu, 4)]
 
 
+def cuts_box(cuts: list):
+    """The box around every Via2 cut of one tap."""
+    b = cuts[0].bbox()
+    for c in cuts[1:]:
+        b += c.bbox()
+    return b
+
+
 def narrowest_width(poly, dbu: float) -> float:
     """The smallest horizontal cross-section of a vertical polygon, in um,
     sampled between consecutive vertex rows: a column with a wide foot is as
@@ -223,7 +236,7 @@ def trace_net(regions: dict, dbu: float, label: tuple, name: str) -> dict:
         raise TapError(f"{name}: no {RAIL_LAYER} on the net")
     rail = max(rail_ids, key=lambda i: regions[RAIL_LAYER][i].area())
     rail_poly = regions[RAIL_LAYER][rail]
-    taps = []
+    cuts = defaultdict(list)
     for v in regions["via2"]:
         if not overlaps(rail_poly, v):
             continue
@@ -232,7 +245,8 @@ def trace_net(regions: dict, dbu: float, label: tuple, name: str) -> dict:
             raise TapError(f"{name}: a Via2 on the rail lands on {len(under)} Metal2 polygons")
         if ("metal2", under[0]) not in net_polys:
             raise TapError(f"{name}: a Via2 on the rail lands on metal that is not on the net")
-        taps.append({"via2": v, "riser": under[0], "down": reach(adj, {("metal2", under[0])}, {(RAIL_LAYER, rail)})})
+        cuts[under[0]].append(v)
+    taps = [{"via2": vs, "riser": r, "down": reach(adj, {("metal2", r)}, {(RAIL_LAYER, rail)})} for r, vs in cuts.items()]
     if len(taps) < 2:
         raise TapError(f"{name}: {len(taps)} taps; a rail needs at least two to be a rail")
     for i, t in enumerate(taps):
@@ -243,7 +257,12 @@ def trace_net(regions: dict, dbu: float, label: tuple, name: str) -> dict:
     covered = {(RAIL_LAYER, rail)} | set().union(*(t["down"] for t in taps))
     if covered != net_polys:
         raise TapError(f"{name}: {len(net_polys - covered)} polygon(s) on the net belong to neither the rail nor a tap")
-    taps.sort(key=lambda t: (t["via2"].bbox().center().x, t["via2"].bbox().center().y))
+
+    def at(t):
+        c = cuts_box(t["via2"]).center()
+        return (c.x, c.y)
+
+    taps.sort(key=at)
     return {"label_riser": on_label[0], "rail": rail, "taps": taps}
 
 
@@ -351,7 +370,7 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
                     raise TapError(f"{net}: terminal {dname}[{h[0]}] is fed by {len(owners)} taps, want 1")
         taps = []
         for k, t in enumerate(tr["taps"]):
-            vb, riser = t["via2"].bbox(), regions["metal2"][t["riser"]]
+            vb, riser = cuts_box(t["via2"]), regions["metal2"][t["riser"]]
             rb = riser.bbox()
             if rb.height() <= rb.width():
                 raise TapError(f"{net}: the riser under tap {k} is not a vertical run")
@@ -362,7 +381,7 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
             taps.append({
                 "id": f"{net}_t{k:02d}", "x": round(vb.center().x * dbu, 4), "y": round(vb.center().y * dbu, 4),
                 "riser_box": um(rb, dbu), "riser_width_um": narrowest_width(riser, dbu),
-                "via2_cuts": 1, "via1_cuts": len(via1),
+                "via2_cuts": len(t["via2"]), "via1_cuts": len(via1),
                 "contact_cuts": sum(1 for c in regions["contact"] if any(overlaps(c, m) for m in down_m1)),
                 "pin_riser": t["riser"] == tr["label_riser"],
                 "above_rail": any(l == ABOVE_RAIL for l, _ in t["down"]),
