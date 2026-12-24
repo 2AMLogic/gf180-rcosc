@@ -1,0 +1,117 @@
+"""Offline tests for sim/supply-em/gen_tap_iq_requests.py (issue #658).
+
+A hand-written flat deck and a tap map are turned into the probed deck, and
+the requests, without the PDK, ``klt`` or a simulator.
+
+Run (CI: .github/workflows/offline-suites.yml, supply-em-offline):
+
+    python3 -I -m pytest -p no:cacheprovider sim/supply-em/test_gen_tap_iq_requests.py
+"""
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+_spec = importlib.util.spec_from_file_location("gen_tap_iq_requests", HERE / "gen_tap_iq_requests.py")
+gen = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gen)
+
+DECK = """* cell rcosc_top
+.SUBCKT rcosc_top vdd vss clk
+* device instance $1 r0 *1 0,0 nfet
+X$1 a__t0 vdd__t0 vss__t0 vsubs nfet_03v3 L=0.5U W=2U
+* device instance $2 r0 *1 0,0 nfet
+X$2 vdd__t0 vdd__t1 vss__t1 vsubs nfet_03v3 L=0.5U W=2U
+Rvdd_t0 vdd__t0 vdd 1.0
+Rvdd_t1 vdd__t1 vdd 1.0
+Rvss_t0 vss__t0 vss 1.0
+Rvss_t1 vss__t1 vss 1.0
+.ENDS rcosc_top
+"""
+MAP = {"nets": {
+    "vdd": {"taps": [
+        {"id": "vdd_t00", "fed_terminals": [["X$1", 1, "vdd__t0", "sd"], ["X$2", 0, "vdd__t0", "sd"]]},
+        {"id": "vdd_t01", "fed_terminals": [["X$2", 1, "vdd__t1", "bulk"]]}]},
+    "vss": {"taps": [
+        {"id": "vss_t00", "fed_terminals": [["X$1", 2, "vss__t0", "sd"]]},
+        {"id": "vss_t01", "fed_terminals": []}]}}}
+
+
+def _load(tmp_path, m=MAP):
+    p = tmp_path / "map.json"
+    p.write_text(json.dumps(m))
+    return gen.load_map(p)
+
+
+def test_every_arm_keeps_its_own_node_and_the_tap_sums_them():
+    text, pins = gen.probed_dut(DECK, MAP)
+    lines = text.splitlines()
+    assert pins == ["pq_vdd_t00", "pq_vdd_t01", "pq_vss_t00"], "an empty tap gets no pin"
+    assert lines[1].endswith("clk pq_vdd_t00 pq_vdd_t01 pq_vss_t00")
+    assert "X$1 a__t0 Vvdd_t00_0_n Vvss_t00_0_n vsubs nfet_03v3 L=0.5U W=2U" in lines
+    assert "X$2 Vvdd_t00_0_n Vvdd_t01_0_n vss__t1 vsubs nfet_03v3 L=0.5U W=2U" in lines
+    src = [l for l in lines if l.startswith("V")]
+    assert src == ["Vvdd_t00_0 Vvdd_t00_0_n vdd__t0 0", "Vvdd_t01_0 Vvdd_t01_0_n vdd__t1 0",
+                   "Vvss_t00_0 Vvss_t00_0_n vss__t0 0"]
+    b = {l.split()[0]: l for l in lines if l.startswith("Bint_")}
+    assert b["Bint_vdd_t00"].endswith("I=-(i(Vvdd_t00_0))")
+    assert b["Bint_vss_t00"].endswith("I=(i(Vvss_t00_0))"), "a return current integrates positive"
+    assert ".ic v(pq_vdd_t01)=0" in lines and "Rint_vss_t00 pq_vss_t00 0 1e15" in lines
+    assert lines.index("Vvdd_t00_0 Vvdd_t00_0_n vdd__t0 0") < lines.index(".ENDS rcosc_top")
+    assert "Rvdd_t0 vdd__t0 vdd 1.0" in lines, "no parasitic is edited"
+
+
+def test_an_arm_under_two_taps_is_refused(tmp_path):
+    bad = json.loads(json.dumps(MAP))
+    bad["nets"]["vdd"]["taps"][1]["fed_terminals"] = [["X$2", 1, "vdd__t0", "bulk"]]
+    with pytest.raises(AssertionError, match="under two taps"):
+        _load(tmp_path, bad)
+    ghost = json.loads(json.dumps(MAP))
+    ghost["nets"]["vss"]["taps"][0]["fed_terminals"].append(["X$9", 0, "vss__t9", "sd"])
+    with pytest.raises(AssertionError, match="rewrote 4 terminals, the map wants 5"):
+        gen.probed_dut(DECK, ghost)
+
+
+def test_generate_writes_one_request_per_code_and_process(tmp_path, monkeypatch):
+    deck = tmp_path / "deck.spice"
+    deck.write_text(DECK)
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    names = gen.generate(tmp_path / "run", map_path=_map_at(tmp_path), deck=deck, codes=(0x4D, 0xFF), procs=("ff",))
+    assert names == ["request_c4D_v36_ff.json", "request_cFF_v36_ff.json"]
+    run = tmp_path / "run"
+    r = json.loads((run / "request_c4D_v36_ff.json").read_text())
+    assert r["netlist"] == "tb_c4D_v36.spice" and r["analysis"] == {"kind": "tran", "args": "200p 4000n"}
+    assert [p["name"] for p in r["corners"]["process"]] == ["ff"]
+    assert r["corners"]["temperature_c"] == [85.0, 27.0] and r["batch"] == {"capacity_wait_s": 600}
+    assert 2 * r["options"]["timeout_s"] + 120 < 3600, "the job bound stays under the fleet's whole-job ceiling"
+    want = ["f_ta", "f_tb", "fosc", "q_a", "q_b", "iq_run"] + [f"{n}_{t}" for t in ("vdd_t00", "vdd_t01", "vss_t00")
+                                                              for n in ("q", "q", "i")]
+    got = [m["name"] for m in r["measurements"]]
+    assert got[:6] == want[:6] and got[6::3] == ["q_vdd_t00_a", "q_vdd_t01_a", "q_vss_t00_a"]
+    assert got[8::3] == ["i_vdd_t00", "i_vdd_t01", "i_vss_t00"]
+    tb = (run / "tb_c4D_v36.spice").read_text()
+    assert "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 pq_vdd_t00 pq_vdd_t01 pq_vss_t00 rcosc_top" in tb
+    assert "VT0 t0 0 DC 3.6" in tb and "VT1 t1 0 DC 0" in tb and "I=-i(VDD)" in tb
+    rec = (run / "dut.txt").read_text()
+    assert f"source_dut_sha256: {gen.hashlib.sha256(deck.read_bytes()).hexdigest()}" in rec
+
+
+def _map_at(tmp_path):
+    p = tmp_path / "map.json"
+    m = json.loads(json.dumps(MAP))
+    m["deck_sha256"] = gen.hashlib.sha256(DECK.encode()).hexdigest()
+    m["gds_sha256"] = "0" * 64
+    p.write_text(json.dumps(m))
+    return p
+
+
+def test_generate_refuses_a_map_built_from_another_deck(tmp_path, monkeypatch):
+    deck = tmp_path / "deck.spice"
+    deck.write_text(DECK)
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    m = _map_at(tmp_path)
+    m.write_text(m.read_text().replace(gen.hashlib.sha256(DECK.encode()).hexdigest(), "0" * 64))
+    with pytest.raises(AssertionError, match="not built from this deck"):
+        gen.generate(tmp_path / "run", map_path=m, deck=deck)

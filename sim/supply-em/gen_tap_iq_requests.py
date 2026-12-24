@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Per-tap supply-current requests for the electromigration check (issue #658).
+
+The tap map (``layout/power/rcosc_top.supply-taps.json``, from
+``layout/power/supply_taps.py``) says which device terminals of a flat
+extraction each supply tap feeds. This generator writes a PROBED COPY of that
+extraction in which every tap's current is measured directly:
+
+  - each star arm the map puts under a tap (``vdd__tK``, one arm per terminal
+    copy) gets its own 0 V source into that tap's integrator node, and the
+    terminals on the arm are re-terminated onto the source. No two arms share
+    a node, so every star resistor keeps its own current and the parasitic
+    network is not perturbed: a 0 V source is an ideal short;
+  - each tap's charge is integrated on 1 nF inside the subckt (the #347
+    scheme), on the same clk-edge 5 -> 25 window as the total, and exposed as
+    pin ``pq_<tap>``. The total is the DR-0044 ``iq_run`` integrator on
+    ``-i(VDD)``;
+  - one ``klt sim`` request per trim code and process (its units are the
+    temperatures), on the batch backend with ``capacity_wait_s: 600``.
+
+Sign: a tap's integrator accumulates the current the tap delivers to its
+devices on ``vdd`` and the current its devices return on ``vss``, both
+positive.
+
+Launches nothing. Usage:
+
+    python3 -I gen_tap_iq_requests.py OUTDIR [--map M] [--deck D] [--codes 0x00,...]
+"""
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+sys.path.insert(0, str(REPO / "sim"))
+sys.path.insert(0, str(REPO / "sim" / "pvt"))
+sys.path.insert(0, str(REPO / "sim" / "row45-rerun"))
+from _request_builder import build_request  # noqa: E402
+from harness.bench import INTEG_LINES, STAT_PARAMS, fosc_meas, iq_run_measurements, trim_pin_sources  # noqa: E402
+from pvt_sweep import process_sections  # noqa: E402
+
+# the extraction of the committed layout: its report pins the GDS sha256
+DUT = REPO / "sim" / "pvt-postlayout" / "results" / "20261219T162816Z-klt-pex" / "rcosc_top.pex.spice"
+MAP = REPO / "layout" / "power" / "rcosc_top.supply-taps.json"
+VDD = 3.6            # the worst supply the specification grades
+CODES = (0x00, 0x4D, 0x80, 0xA3, 0xBC, 0xC0, 0xE0, 0xF0, 0xFF)
+PROCS = ("ff", "tt")
+TEMPS = (85.0, 27.0)
+# 2 units x TIMEOUT_S + the fleet's 120 s overhead stays under its 3600 s whole-job ceiling
+TIMEOUT_S = 1700
+DEV_COMMENT = re.compile(r"\* device instance (\S+) ")
+
+
+def load_map(path=MAP):
+    m = json.loads(Path(path).read_text())
+    taps = [t for net in m["nets"].values() for t in net["taps"]]
+    assert len({t["id"] for t in taps}) == len(taps), "tap ids repeat"
+    arm_owner = {}
+    for t in taps:
+        for dev, idx, arm, _ in t["fed_terminals"]:
+            assert arm_owner.setdefault(arm, t["id"]) == t["id"], f"{arm} is under two taps"
+    return m
+
+
+def probed_dut(text, m):
+    """The probed copy: one 0 V source per (tap, arm) and one integrator per tap."""
+    rewrite, sources, pins = {}, {}, []
+    for net, n in m["nets"].items():
+        for t in n["taps"]:
+            arms = sorted({arm for _, _, arm, _ in t["fed_terminals"]})
+            if not arms:
+                continue
+            pins.append(f"pq_{t['id']}")
+            sources[t["id"]] = [(f"V{t['id']}_{j}", arm) for j, arm in enumerate(arms)]
+            for dev, idx, arm, _ in t["fed_terminals"]:
+                node = f"V{t['id']}_{arms.index(arm)}_n"
+                rewrite.setdefault(dev, []).append((idx, node))
+    out, dev, inserted, nterm = [], None, False, 0
+    for raw in text.splitlines():
+        d = DEV_COMMENT.match(raw)
+        if d:
+            dev = d.group(1) if d.group(1).startswith("$") else None
+            out.append(raw)
+            continue
+        if dev and raw.strip() and not raw.startswith("*") and re.match(r"^[XMRC]\S+\s", raw):
+            toks = raw.split()
+            for idx, node in rewrite.get(toks[0], []):
+                toks[1 + idx] = node
+                nterm += 1
+            raw = " ".join(toks)
+            dev = None
+        if raw.startswith(".SUBCKT") and pins:
+            raw += " " + " ".join(pins)
+        if not inserted and raw.startswith(".ENDS") and sources:
+            out += ["* per-tap supply probes (analysis only, issue #658): every star arm under a tap is",
+                    "* re-terminated through its own 0 V source (an ideal short; no two arms share a node,",
+                    "* so the parasitic star keeps every arm's own current). Each tap's charge is integrated",
+                    "* on 1 nF over the same edge-5-to-25 window as the total; v(pq_<tap>) is the pin."]
+            for net, n in m["nets"].items():
+                sign = "-" if net == "vdd" else ""
+                for t in n["taps"]:
+                    srcs = sources.get(t["id"], [])
+                    if not srcs:
+                        continue
+                    out += [f"{name} {name}_n {arm} 0" for name, arm in srcs]
+                    out += [f"Bint_{t['id']} 0 pq_{t['id']} I=" + sign + "(" + "+".join(f"i({name})" for name, _ in srcs) + ")",
+                            f"Cint_{t['id']} pq_{t['id']} 0 1n", f"Rint_{t['id']} pq_{t['id']} 0 1e15",
+                            f".ic v(pq_{t['id']})=0"]
+            inserted = True
+        out.append(raw)
+    want = sum(len(t["fed_terminals"]) for n in m["nets"].values() for t in n["taps"])
+    assert inserted and nterm == want, f"probed DUT: rewrote {nterm} terminals, the map wants {want}"
+    return "\n".join(out) + "\n", pins
+
+
+def tap_ids(m):
+    return [f"pq_{t['id']}" for net in m["nets"] for t in net["taps"] if t["fed_terminals"]]
+
+
+def bench_lines(code, pins, dut="rcosc_top_probed.spice"):
+    """The DR-0044 integrator bench for the total, plus the probed DUT's tap pins."""
+    L = [f"* #658 per-tap supply current, code 0x{code:02X}, VDD={VDD:g} V (generated by gen_tap_iq_requests.py)",
+         STAT_PARAMS,
+         f'.include "{dut}"',
+         "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 " + " ".join(pins) + " rcosc_top",
+         f"VDD vdd 0 DC {VDD:g}",
+         *trim_pin_sources(code, VDD)]
+    return "\n".join(L) + "\n" + INTEG_LINES + "* tap integrators are inside the probed DUT; pins pq_<tap> expose v(pq_<tap>)\n"
+
+
+def make_request(tag, netlist, pins, proc, temps=TEMPS):
+    """One request per (code, process): its units are the temperatures."""
+    r = build_request(netlist, netlist_source="extracted",
+                      corners={"process": [{"name": proc, "sections": process_sections(proc)}],
+                               "temperature_c": list(temps)},
+                      capacity_wait_s=600, timeout_s=TIMEOUT_S)
+    m = VDD / 2
+
+    def meas(name, expr, unit):
+        return {"name": name, "spice": f".meas tran {expr}", "unit": unit}
+
+    ms = fosc_meas(VDD) + iq_run_measurements(VDD)
+    for pq in pins:
+        t = pq[3:]
+        ms += [meas(f"q_{t}_a", f"q_{t}_a FIND v({pq}) WHEN v(clk)={m:.4f} RISE=5", "V"),
+               meas(f"q_{t}_b", f"q_{t}_b FIND v({pq}) WHEN v(clk)={m:.4f} RISE=25", "V"),
+               meas(f"i_{t}", f"i_{t} PARAM='(q_{t}_b-q_{t}_a)*1n/(f_tb-f_ta)'", "A")]
+    r["measurements"] = ms
+    r["analysis"] = {"kind": "tran", "args": "200p 4000n"}
+    return r
+
+
+def generate(out: Path, map_path=MAP, deck=DUT, codes=CODES, procs=PROCS, temps=TEMPS):
+    """Write the probed deck, its record and one request and bench per (code, process)."""
+    m = load_map(map_path)
+    assert hashlib.sha256(Path(deck).read_bytes()).hexdigest() == m["deck_sha256"], \
+        "the tap map was not built from this deck; rerun layout/power/supply_taps.py"
+    probed, pins = probed_dut(Path(deck).read_text(), m)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "rcosc_top_probed.spice").write_text(probed)
+    (out / "dut.txt").write_text(
+        f"source_dut: {Path(deck).relative_to(REPO)}\nsource_dut_sha256: {m['deck_sha256']}\n"
+        f"gds_sha256: {m['gds_sha256']}\n"
+        f"probed_dut: rcosc_top_probed.spice\nprobed_dut_sha256: {hashlib.sha256(probed.encode()).hexdigest()}\n"
+        f"tap_map: {Path(map_path).relative_to(REPO)}\ntap_map_sha256: {hashlib.sha256(Path(map_path).read_bytes()).hexdigest()}\n")
+    names = []
+    for code in codes:
+        netlist = f"tb_c{code:02X}_v36.spice"
+        (out / netlist).write_text(bench_lines(code, pins))
+        for proc in procs:
+            tag = f"c{code:02X}_v36_{proc}"
+            (out / f"request_{tag}.json").write_text(json.dumps(make_request(tag, netlist, pins, proc, temps), indent=2) + "\n")
+            names.append(f"request_{tag}.json")
+    return names
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("outdir")
+    ap.add_argument("--map", default=str(MAP))
+    ap.add_argument("--deck", default=str(DUT))
+    ap.add_argument("--codes", default=",".join(f"0x{c:02X}" for c in CODES))
+    a = ap.parse_args()
+    for n in generate(Path(a.outdir), Path(a.map), Path(a.deck), [int(c, 16) for c in a.codes.split(",")]):
+        print(n)

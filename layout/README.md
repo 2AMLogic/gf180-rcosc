@@ -675,17 +675,19 @@ chip supply strap lands.
   that moves a rail, or puts another net's track under an entry, cannot pass
   silently. The label entry stays too, which is the supply's Metal2 `PORT`
   in the pins table.
-- **What this does not say: how much current a rail carries.** The nominal
-  gf180mcu tech LEF gives Metal3 0.09 ohm per square on 0.54 um, so the rails
-  are 217 ohm (`vdd`) and 151 ohm (`vss`) from end to end, and
-  `DCCURRENTDENSITY AVERAGE 0.67` mA/um^2, which rates one 0.42 x 0.54 um
-  cross-section at 0.15 mA and one via at 0.18 mA. Every tap from a rail
-  down to the cells is a single Via2 (eight on `vdd`, ten on `vss`), on a
-  0.42 um wide Metal2 riser at each of the four sub-cells, and the committed
-  stage attribution measures stages that draw 59 to 253 uA (the trim bank)
-  and 90 to 219 uA (comparator-H) over its 33 cells. The landing geometry
-  therefore states where a strap may land, not that one strap feeds the
-  block within those limits. That question is #658.
+- **What a rail and its taps may carry ([#658](https://github.com/2AMLogic/gf180-rcosc/issues/658),
+  "Supply taps" below).** The nominal gf180mcu tech LEF gives Metal3 0.09 ohm
+  per square on 0.54 um, so the rails are 217 ohm (`vdd`) and 151 ohm (`vss`)
+  from end to end. Against the gf180mcu design manual's limits at 85 C, the
+  top of the block's range (2.09 mA per um of width, 0.58 mA per via), one
+  0.42 um rail or riser may carry 0.88 mA and one Via2 0.58 mA.
+  Measured on the extraction of this GDS at `ff` / 3.6 V / 85 C, no tap is
+  over that limit at any code measured (the largest is comparator-H's 218 uA
+  through one Via2, 0.37 of the limit). The one element over it is the single
+  Via2 under each supply pin when the whole block is fed through that pin:
+  0.85 of the limit at trim `0xC0`, 1.23 at `0xF0`. A strap on the rail takes
+  that current off the pin. The landing geometry states where a strap may
+  land; what the metal carries is `sim/supply-em/README.md`.
 - **The descriptor is not `klt socket-check` clean, by design.** That verb's
   `pins` check expects a text label at every entry, so it reports the two
   strap entries as `wrong_layer`; its `outline` check passes. `check_lef.py`
@@ -693,6 +695,39 @@ chip supply strap lands.
   pin name, drawn metal under every entry, an outline equal to the bounding
   box. Filed as
   [klayout-tools#10916](https://github.com/2AMLogic/klayout-tools/issues/10916).
+
+### Supply taps (`layout/power/`)
+
+**Status (issue #658): `power/rcosc_top.supply-taps.json` is the committed
+GDS resolved into supply taps, checked against the GDS and the extraction of
+it.** It answers what the strap `PORT` tables cannot: which riser under the
+rail feeds which device, so that a measured current can be followed to one
+via. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
+extraction whose report pins that GDS,
+`sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.pex.spice`.
+
+| | |
+|---|---|
+| What a tap is | One Via2 on the rail, the Metal2 riser under it, and every device terminal that riser alone feeds |
+| `power/supply_taps.py` | Traces each supply from its label, splits the net at the rail and assigns the deck's supply terminals to taps by the contacts under each tap's metal. It needs the `klayout` module only. It fails unless every tap's metal is its own, the taps and the rail are the whole net, and every supply terminal of the deck is fed by exactly one tap |
+| `power/rcosc_top.supply-taps.json` | The result for `vdd` (8 taps, 62 terminals) and `vss` (10 taps, 31 terminals), with each riser's box and narrowest width and its Via1 and contact counts |
+| Check | `power/supply_taps.py --check` regenerates the map and compares byte for byte; `.github/workflows/offline-suites.yml` runs it (`supply-taps-offline`) with `power/test_supply_taps.py` |
+
+Two facts the trace corrects, both read from the GDS:
+
+- **Every riser is 0.42 um wide at its narrowest.** The four latch risers
+  with a supply on them are 2.18 um (`vdd`) or 2.03 um (`vss`) wide in a
+  bounding box, but only a 0.42 um tall foot at the device is that wide; the
+  column above it, up to the rail, is 0.42 um.
+- **The trim bank is tapped twice on `vdd`.** Its `p` pad feeds RFIX's supply
+  end and nothing else; its `vdd` pad feeds the switches and inverters. The
+  trim bank's return leaves through the discharge switch's source, at
+  `vss_t04`, not through its own `vss` pad.
+
+The limits, the currents measured on every tap and the verdict are in
+[`sim/supply-em/README.md`](../sim/supply-em/README.md). The tech LEF's
+`DCCURRENTDENSITY AVERAGE 0.67` is mA per um of width at 125 C, the manual's
+Table 14.3 unidirectional column, not a density per um².
 
 ### Orientations
 
@@ -794,7 +829,9 @@ committed GDS. Not shown:
 - that a router or a PDN generator accepts the abstract: no place-and-route
   run has put an instance through one with it;
 - any timing: the block has no Liberty view;
-- the current-carrying adequacy of the supply rails and their taps (#658);
+- a lifetime for the supply rails and their taps: #658 compares their
+  currents with the design manual's limits, which buy a T0.1 above 100 k
+  hours at an 85 C junction; nothing models lifetime;
 - the keep-away beside a particular neighbour: that is the neighbour's
   overhang in the formula, and a DRC of the assembled chip;
 - a silicon-level effect of any orientation, for any block placed on this

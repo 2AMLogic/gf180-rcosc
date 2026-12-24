@@ -1,0 +1,2894 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/supply-em/results/20261224T043910Z-tap-iq-w25r20/tb_c4D_v36.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 2,
+  "passed": 2,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "dc_homotopy_recovery": 2
+    },
+    "by_severity": {
+      "info": 2
+    },
+    "corners_with_diagnostics": 2
+  },
+  "metrics": {
+    "sim__corner__count": 2,
+    "sim__corner__passed_count": 2,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "8687f58c9a1f2fd320fcf8b2723513ac6e438e766939852586a8c1f3cfb44d36",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/supply-em/results/20261224T043910Z-tap-iq-w25r20/tb_c4D_v36.spice",
+        "scope": "repo",
+        "sha256": "8687f58c9a1f2fd320fcf8b2723513ac6e438e766939852586a8c1f3cfb44d36"
+      },
+      {
+        "path": "sim/supply-em/results/20261224T043910Z-tap-iq-w25r20/rcosc_top_probed.spice",
+        "scope": "repo",
+        "sha256": "88f65642a4a21b63d9b352f5a41d7c6d65bac5e94abf450173f83077e49b1fe6"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:ed3b6d4902f10f24a859806867c7f6fb94bc53b344b4666f6b234c677e3ec233",
+    "netlist_source": "extracted",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-6af8e3b7e719",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "c7i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 23,
+      "client_submitted_at": "2026-12-24T04:50:16.714519Z",
+      "client_launched_at": "2026-12-24T04:53:17.559491Z",
+      "client_status_terminal_at": "2026-12-24T04:53:51.218117Z",
+      "client_collected_at": "2026-12-24T04:53:52.064828Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 84.205,
+        "attempts": 2
+      },
+      "requested_max_workers": null,
+      "worker_max_workers": 8,
+      "runner_netlist_closure": [
+        {
+          "sha256": "8687f58c9a1f2fd320fcf8b2723513ac6e438e766939852586a8c1f3cfb44d36"
+        },
+        {
+          "sha256": "88f65642a4a21b63d9b352f5a41d7c6d65bac5e94abf450173f83077e49b1fe6"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.11.dev996+gb83f9a0a2bd5",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "options.ngspice_init"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "gf180mcuC",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set measureprec=8"
+          ],
+          "sha256": "sha256:50411651e3a1ae2db37a7212db27323737473e006ac772db8c486b20d1c37ce4"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "corner_ids": [
+        "tt/novdd/85C",
+        "tt/novdd/27C"
+      ],
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 2,
+        "job_unit_count": 2,
+        "per_unit_timeout_s": 1700,
+        "overhead_s": 120.0,
+        "job_bound_s": 3520.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 2,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 2,
+    "measurements_declared": 60,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"tt/novdd/85C\",\"f_ta\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"f_tb\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"fosc\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t00\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t01\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t02\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t03\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t04\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t05\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t06\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t07\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vss_t00\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vss_t01\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vss_t02\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vss_t03\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vss_t04\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vss_t05\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vss_t06\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vss_t07\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vss_t08\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"i_vss_t09\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"iq_run\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t00_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t00_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t01_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t01_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t02_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t02_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t03_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t03_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t04_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t04_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t05_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t05_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t06_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t06_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t07_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t07_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t00_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t00_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t01_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t01_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t02_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t02_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t03_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t03_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t04_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t04_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t05_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t05_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t06_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t06_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t07_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t07_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t08_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t08_b\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t09_a\"]/observation",
+      "measurement:[0,\"tt/novdd/85C\",\"q_vss_t09_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"f_ta\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"f_tb\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"fosc\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t00\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t01\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t02\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t03\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t04\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t05\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t06\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t07\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vss_t00\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vss_t01\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vss_t02\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vss_t03\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vss_t04\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vss_t05\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vss_t06\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vss_t07\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vss_t08\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"i_vss_t09\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"iq_run\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t00_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t00_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t01_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t01_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t02_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t02_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t03_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t03_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t04_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t04_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t05_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t05_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t06_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t06_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t07_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t07_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t00_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t00_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t01_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t01_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t02_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t02_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t03_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t03_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t04_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t04_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t05_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t05_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t06_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t06_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t07_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t07_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t08_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t08_b\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t09_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"q_vss_t09_b\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"f_ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"f_tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t00\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t01\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t02\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t03\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t04\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t05\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t06\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vdd_t07\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vss_t00\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vss_t01\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vss_t02\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vss_t03\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vss_t04\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vss_t05\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vss_t06\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vss_t07\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vss_t08\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"i_vss_t09\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"iq_run\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t00_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t00_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t01_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t01_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t02_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t02_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t03_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t03_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t04_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t04_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t05_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t05_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t06_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t06_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t07_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vdd_t07_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t00_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t00_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t01_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t01_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t02_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t02_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t03_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t03_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t04_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t04_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t05_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t05_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t06_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t06_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t07_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t07_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t08_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t08_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t09_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/85C\",\"q_vss_t09_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"f_ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"f_tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t00\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t01\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t02\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t03\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t04\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t05\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t06\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vdd_t07\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vss_t00\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vss_t01\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vss_t02\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vss_t03\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vss_t04\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vss_t05\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vss_t06\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vss_t07\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vss_t08\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"i_vss_t09\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"iq_run\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t00_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t00_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t01_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t01_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t02_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t02_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t03_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t03_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t04_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t04_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t05_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t05_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t06_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t06_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t07_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vdd_t07_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t00_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t00_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t01_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t01_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t02_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t02_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t03_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t03_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t04_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t04_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t05_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t05_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t06_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t06_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t07_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t07_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t08_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t08_b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t09_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"q_vss_t09_b\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.11.dev996+gb83f9a0a2bd5",
+    "klt_git_commit": "b83f9a0a2bd558137907667a8c30c77c927b092c",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@b83f9a0a2bd558137907667a8c30c77c927b092c",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuC",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:17:56Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:8687f58c9a1f2fd320fcf8b2723513ac6e438e766939852586a8c1f3cfb44d36",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "f_ta",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 1.46297172e-07,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 1.46297172e-07
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 1.76702635e-07
+      }
+    },
+    {
+      "name": "f_tb",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 8.36715019e-07,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 8.36715019e-07
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 8.86638907e-07
+      }
+    },
+    {
+      "name": "fosc",
+      "unit": "Hz",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 28967965.0,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 28171542.7
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 28967965.0
+      }
+    },
+    {
+      "name": "q_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.052893392,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.052893392
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0572639286
+      }
+    },
+    {
+      "name": "q_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.28944951,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.276864859
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.28944951
+      }
+    },
+    {
+      "name": "iq_run",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.000342627467,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.000309324849
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.000342627467
+      }
+    },
+    {
+      "name": "q_vdd_t00_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00840571542,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00840571542
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.00921374037
+      }
+    },
+    {
+      "name": "q_vdd_t00_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0480968368,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0462551015
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0480968368
+      }
+    },
+    {
+      "name": "i_vdd_t00",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 5.74885507e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 5.21756144e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 5.74885507e-05
+      }
+    },
+    {
+      "name": "q_vdd_t01_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00452692083,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00452692083
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.00512485821
+      }
+    },
+    {
+      "name": "q_vdd_t01_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0264767779,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0264767779
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0266527576
+      }
+    },
+    {
+      "name": "i_vdd_t01",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 3.17921345e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 3.03237069e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 3.17921345e-05
+      }
+    },
+    {
+      "name": "q_vdd_t02_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 2.93264485e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 2.93264485e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 3.22220591e-05
+      }
+    },
+    {
+      "name": "q_vdd_t02_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 2.78920741e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 2.78920741e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 3.04201336e-05
+      }
+    },
+    {
+      "name": "i_vdd_t02",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": -2.07754533e-09,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": -2.53815112e-09
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": -2.07754533e-09
+      }
+    },
+    {
+      "name": "q_vdd_t03_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0218506454,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0218506454
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0234457712
+      }
+    },
+    {
+      "name": "q_vdd_t03_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.12113001,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.114008539
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.12113001
+      }
+    },
+    {
+      "name": "i_vdd_t03",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.000143796058,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.000127564644
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.000143796058
+      }
+    },
+    {
+      "name": "q_vdd_t04_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.012396214,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.012396214
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0133515979
+      }
+    },
+    {
+      "name": "q_vdd_t04_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0717524074,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0674766896
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0717524074
+      }
+    },
+    {
+      "name": "i_vdd_t04",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 8.59714065e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 7.62393667e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 8.59714065e-05
+      }
+    },
+    {
+      "name": "q_vdd_t05_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00259020458,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00259020458
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.00279146639
+      }
+    },
+    {
+      "name": "q_vdd_t05_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0089963634,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0089963634
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0092037772
+      }
+    },
+    {
+      "name": "i_vdd_t05",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 9.27866923e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 9.03223441e-06
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 9.27866923e-06
+      }
+    },
+    {
+      "name": "q_vdd_t06_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00307322995,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00307322995
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.00328264724
+      }
+    },
+    {
+      "name": "q_vdd_t06_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0129502814,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0129502814
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0132184679
+      }
+    },
+    {
+      "name": "i_vdd_t06",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 1.4305904e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 1.39953699e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 1.4305904e-05
+      }
+    },
+    {
+      "name": "q_vdd_t07_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 9.49253059e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 8.66815909e-06
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 9.49253059e-06
+      }
+    },
+    {
+      "name": "q_vdd_t07_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 9.73026005e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 8.914737e-06
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 9.73026005e-06
+      }
+    },
+    {
+      "name": "i_vdd_t07",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 3.44326934e-10,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 3.44326934e-10
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 3.47324011e-10
+      }
+    },
+    {
+      "name": "q_vss_t00_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00840068173,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00840068173
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.00920823301
+      }
+    },
+    {
+      "name": "q_vss_t00_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0480954113,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0462535645
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0480954113
+      }
+    },
+    {
+      "name": "i_vss_t00",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 5.74937768e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 5.2181207e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 5.74937768e-05
+      }
+    },
+    {
+      "name": "q_vss_t01_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": -8.60203509e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": -1.00002875e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": -8.60203509e-06
+      }
+    },
+    {
+      "name": "q_vss_t01_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": -3.58436158e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": -4.03967144e-06
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": -3.58436158e-06
+      }
+    },
+    {
+      "name": "i_vss_t01",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 7.26758953e-09,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 7.26758953e-09
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 8.39598754e-09
+      }
+    },
+    {
+      "name": "q_vss_t02_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0217650364,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0217650364
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0233580943
+      }
+    },
+    {
+      "name": "q_vss_t02_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.121041611,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.113918433
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.121041611
+      }
+    },
+    {
+      "name": "i_vss_t02",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.000143792016,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.000127561223
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.000143792016
+      }
+    },
+    {
+      "name": "q_vss_t03_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0123745732,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0123745732
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0133260584
+      }
+    },
+    {
+      "name": "q_vss_t03_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0717145349,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0674308207
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0717145349
+      }
+    },
+    {
+      "name": "i_vss_t03",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 8.59478965e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 7.62107311e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 8.59478965e-05
+      }
+    },
+    {
+      "name": "q_vss_t04_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00497663814,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00497663814
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.00562916708
+      }
+    },
+    {
+      "name": "q_vss_t04_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0269327276,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0269327276
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0271644305
+      }
+    },
+    {
+      "name": "i_vss_t04",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 3.18011615e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 3.03340796e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 3.18011615e-05
+      }
+    },
+    {
+      "name": "q_vss_t05_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00251435926,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00251435926
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.00284196331
+      }
+    },
+    {
+      "name": "q_vss_t05_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00887830148,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00887830148
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.00924375148
+      }
+    },
+    {
+      "name": "i_vss_t05",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 9.21752277e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 9.01741244e-06
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 9.21752277e-06
+      }
+    },
+    {
+      "name": "q_vss_t06_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.000211527052,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 8.07482626e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.000211527052
+      }
+    },
+    {
+      "name": "q_vss_t06_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.000247558376,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 8.41131536e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.000247558376
+      }
+    },
+    {
+      "name": "i_vss_t06",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 5.21877065e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 4.73970853e-09
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 5.21877065e-08
+      }
+    },
+    {
+      "name": "q_vss_t07_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00190418778,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00190418778
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.00193134659
+      }
+    },
+    {
+      "name": "q_vss_t07_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0114807016,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.0114807016
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.0115816323
+      }
+    },
+    {
+      "name": "i_vss_t07",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 1.38706059e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 1.35931719e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 1.38706059e-05
+      }
+    },
+    {
+      "name": "q_vss_t08_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00102670565,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00102670565
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.00120480043
+      }
+    },
+    {
+      "name": "q_vss_t08_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00132576872,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 0.00132576872
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.00148922931
+      }
+    },
+    {
+      "name": "i_vss_t08",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 4.33162425e-07,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 4.00640016e-07
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": 4.33162425e-07
+      }
+    },
+    {
+      "name": "q_vss_t09_a",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": -0.000237301664,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": -0.00026774306
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": -0.000237301664
+      }
+    },
+    {
+      "name": "q_vss_t09_b",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": -0.000235100969,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": -0.000265210363
+      },
+      "max": {
+        "corner_id": "tt/novdd/85C",
+        "value": -0.000235100969
+      }
+    },
+    {
+      "name": "i_vss_t09",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/85C",
+        "value": 3.187483e-09,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/85C",
+        "value": 3.187483e-09
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 3.56749865e-09
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/novdd/85C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 85.0,
+      "status": "pass",
+      "runtime_s": 10.504,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "f_ta",
+          "value": 1.46297172e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "f_tb",
+          "value": 8.36715019e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 28967965.0,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_a",
+          "value": 0.052893392,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_b",
+          "value": 0.28944951,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "iq_run",
+          "value": 0.000342627467,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t00_a",
+          "value": 0.00840571542,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t00_b",
+          "value": 0.0480968368,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t00",
+          "value": 5.74885507e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t01_a",
+          "value": 0.00452692083,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t01_b",
+          "value": 0.0264767779,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t01",
+          "value": 3.17921345e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t02_a",
+          "value": 2.93264485e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t02_b",
+          "value": 2.78920741e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t02",
+          "value": -2.07754533e-09,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t03_a",
+          "value": 0.0218506454,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t03_b",
+          "value": 0.12113001,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t03",
+          "value": 0.000143796058,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t04_a",
+          "value": 0.012396214,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t04_b",
+          "value": 0.0717524074,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t04",
+          "value": 8.59714065e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t05_a",
+          "value": 0.00259020458,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t05_b",
+          "value": 0.0089963634,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t05",
+          "value": 9.27866923e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t06_a",
+          "value": 0.00307322995,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t06_b",
+          "value": 0.0129502814,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t06",
+          "value": 1.4305904e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t07_a",
+          "value": 9.49253059e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t07_b",
+          "value": 9.73026005e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t07",
+          "value": 3.44326934e-10,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t00_a",
+          "value": 0.00840068173,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t00_b",
+          "value": 0.0480954113,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t00",
+          "value": 5.74937768e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t01_a",
+          "value": -8.60203509e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t01_b",
+          "value": -3.58436158e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t01",
+          "value": 7.26758953e-09,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t02_a",
+          "value": 0.0217650364,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t02_b",
+          "value": 0.121041611,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t02",
+          "value": 0.000143792016,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t03_a",
+          "value": 0.0123745732,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t03_b",
+          "value": 0.0717145349,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t03",
+          "value": 8.59478965e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t04_a",
+          "value": 0.00497663814,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t04_b",
+          "value": 0.0269327276,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t04",
+          "value": 3.18011615e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t05_a",
+          "value": 0.00251435926,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t05_b",
+          "value": 0.00887830148,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t05",
+          "value": 9.21752277e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t06_a",
+          "value": 0.000211527052,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t06_b",
+          "value": 0.000247558376,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t06",
+          "value": 5.21877065e-08,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t07_a",
+          "value": 0.00190418778,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t07_b",
+          "value": 0.0114807016,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t07",
+          "value": 1.38706059e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t08_a",
+          "value": 0.00102670565,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t08_b",
+          "value": 0.00132576872,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t08",
+          "value": 4.33162425e-07,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t09_a",
+          "value": -0.000237301664,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t09_b",
+          "value": -0.000235100969,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t09",
+          "value": 3.187483e-09,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-658/sim/supply-em/results/20261224T043910Z-tap-iq-w25r20/art/request_c4D_v36_tt/tt_novdd_85C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-658/sim/supply-em/results/20261224T043910Z-tap-iq-w25r20/art/request_c4D_v36_tt/tt_novdd_85C/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 10.839,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "f_ta",
+          "value": 1.76702635e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "f_tb",
+          "value": 8.86638907e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 28171542.7,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_a",
+          "value": 0.0572639286,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_b",
+          "value": 0.276864859,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "iq_run",
+          "value": 0.000309324849,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t00_a",
+          "value": 0.00921374037,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t00_b",
+          "value": 0.0462551015,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t00",
+          "value": 5.21756144e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t01_a",
+          "value": 0.00512485821,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t01_b",
+          "value": 0.0266527576,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t01",
+          "value": 3.03237069e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t02_a",
+          "value": 3.22220591e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t02_b",
+          "value": 3.04201336e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t02",
+          "value": -2.53815112e-09,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t03_a",
+          "value": 0.0234457712,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t03_b",
+          "value": 0.114008539,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t03",
+          "value": 0.000127564644,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t04_a",
+          "value": 0.0133515979,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t04_b",
+          "value": 0.0674766896,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t04",
+          "value": 7.62393667e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t05_a",
+          "value": 0.00279146639,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t05_b",
+          "value": 0.0092037772,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t05",
+          "value": 9.03223441e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t06_a",
+          "value": 0.00328264724,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t06_b",
+          "value": 0.0132184679,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t06",
+          "value": 1.39953699e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t07_a",
+          "value": 8.66815909e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vdd_t07_b",
+          "value": 8.914737e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vdd_t07",
+          "value": 3.47324011e-10,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t00_a",
+          "value": 0.00920823301,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t00_b",
+          "value": 0.0462535645,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t00",
+          "value": 5.2181207e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t01_a",
+          "value": -1.00002875e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t01_b",
+          "value": -4.03967144e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t01",
+          "value": 8.39598754e-09,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t02_a",
+          "value": 0.0233580943,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t02_b",
+          "value": 0.113918433,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t02",
+          "value": 0.000127561223,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t03_a",
+          "value": 0.0133260584,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t03_b",
+          "value": 0.0674308207,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t03",
+          "value": 7.62107311e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t04_a",
+          "value": 0.00562916708,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t04_b",
+          "value": 0.0271644305,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t04",
+          "value": 3.03340796e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t05_a",
+          "value": 0.00284196331,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t05_b",
+          "value": 0.00924375148,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t05",
+          "value": 9.01741244e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t06_a",
+          "value": 8.07482626e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t06_b",
+          "value": 8.41131536e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t06",
+          "value": 4.73970853e-09,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t07_a",
+          "value": 0.00193134659,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t07_b",
+          "value": 0.0115816323,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t07",
+          "value": 1.35931719e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t08_a",
+          "value": 0.00120480043,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t08_b",
+          "value": 0.00148922931,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t08",
+          "value": 4.00640016e-07,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t09_a",
+          "value": -0.00026774306,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "q_vss_t09_b",
+          "value": -0.000265210363,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_vss_t09",
+          "value": 3.56749865e-09,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-658/sim/supply-em/results/20261224T043910Z-tap-iq-w25r20/art/request_c4D_v36_tt/tt_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-658/sim/supply-em/results/20261224T043910Z-tap-iq-w25r20/art/request_c4D_v36_tt/tt_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-6af8e3b7e719",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ]
+}
