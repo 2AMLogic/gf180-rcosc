@@ -33,7 +33,6 @@ Usage:  python3 gen_requests.py [--out DIR]
 """
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 

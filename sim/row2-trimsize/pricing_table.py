@@ -58,7 +58,6 @@ def main() -> int:
         return 1
 
     if args.mode == "calib":
-        scan: dict[tuple[str, str], float] = {}   # (sizing, proc) -> {code: f}
         curves: dict[tuple[str, str], dict[int, float]] = {}
         for p in files:
             parts = p.stem.split("_")   # report_<sizing...>_<calib...>_<proc>_cXX

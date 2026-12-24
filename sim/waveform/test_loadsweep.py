@@ -10,7 +10,6 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import analyze  # noqa: E402
 import loadsweep as ls  # noqa: E402
 import prepare  # noqa: E402
 from test_harness import CAL_RUN, NS, P, pwl_clock  # noqa: E402

@@ -15,7 +15,6 @@ sim/row2-trimsize/README.md.  `ctrl` returns the text unchanged.
 """
 import importlib.util
 import re
-import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent

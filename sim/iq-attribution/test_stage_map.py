@@ -1,5 +1,4 @@
 """Offline tests for the device-to-stage map builder (issue #347). Synthetic fixtures; no PDK, no simulator."""
-import json
 import pytest
 import sys
 from pathlib import Path

@@ -5,7 +5,6 @@ simulator or cloud operation is invoked.
 Run:  python3 -I -m pytest -p no:cacheprovider sim/waveform
 """
 import json
-import math
 import random
 import shutil
 import subprocess
@@ -251,7 +250,7 @@ def test_missing_or_bad_reports_fail_explicitly(tmp_path):
 
 
 def test_artifacts_root_override(tmp_path):
-    wf = write_wf(tmp_path, "tt_27", steady())
+    write_wf(tmp_path, "tt_27", steady())
     rep = write_report(tmp_path, [corner("tt", 27.0, "/elsewhere/tt_27/waveform.raw.json")])
     rows, _ = analyze.analyse_report(rep, VDD, P, artifacts_root=tmp_path)
     assert rows[0]["status"] == "OK", rows[0]

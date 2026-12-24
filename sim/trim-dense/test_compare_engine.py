@@ -180,7 +180,7 @@ def benches(tmp_path, no_exec):
     """(frozen bench/prov, pinned A/B bench/prov) over the same inputs."""
     ext = ext_fixture(tmp_path)
     frozen = tmp_path / "frozen"
-    prov_f = prepare.generate(frozen, SCH, ext, CORNER)
+    prepare.generate(frozen, SCH, ext, CORNER)
     ab = tmp_path / "ab"
     prov_a = prepare.generate(ab, SCH, ext, CORNER, {"engine_version_expected": "47"})
     return frozen, prov_a, ab, tmp_path / "frozen" / "provenance.json", tmp_path / "ab" / "provenance.json"
