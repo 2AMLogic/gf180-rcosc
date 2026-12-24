@@ -681,10 +681,11 @@ decision records) are narrative and are checked for existence only.
 pin values. The declarations are the single source of pin identity —
 `KLT_VERSION_EXPECTED` / `KLAYOUT_VERSION_EXPECTED` and the `ERC_KLT` line in
 `layout/run_checks.sh`, the grader install line in
-`.github/workflows/signoff.yml`, and `KLT_NETLIST_VERSION_EXPECTED` in
-`design/regen-netlist.sh`
+`.github/workflows/signoff.yml`, `KLT_NETLIST_VERSION_EXPECTED` in
+`design/regen-netlist.sh`, and — since issue #656 — the LEF abstract's
+`LEF_KLT_VERSION` in `layout/views/lef-abstract.sh`
 — and the guard reads them at run time. Any version mention in klt context
-in tracked prose (or in the comments of the two pin-owning scripts) fails
+in tracked prose (or in the comments of the three pin-owning scripts) fails
 unless `signoff/pin-restatements.json` exempts it with a reason; a mention
 naming a value no declaration pins fails as a stale restatement. Dated
 history, report quotations and provenance statements are the legitimate
