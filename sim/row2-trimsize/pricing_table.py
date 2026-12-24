@@ -25,7 +25,6 @@ import json
 from pathlib import Path
 
 TARGET_HZ = 48.0e6
-RAILS = (0x00, 0xFF)
 
 
 def read_corners(path: Path) -> list[dict]:

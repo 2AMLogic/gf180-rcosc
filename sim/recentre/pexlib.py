@@ -124,12 +124,6 @@ def variant(cards: list[str], drop: set[str], *, tie_substrate: bool = False,
     return out
 
 
-def mim_law_f(w_um: float, l_um: float) -> float:
-    """The deck's own two-term MiM law for cap_mim_1f0_m4m5_noshield
-    (layout/lvs_ref/rcosc_top.spice header): 9.87e-16 F/um^2, 3.3e-16 F/um."""
-    return 9.87e-16 * w_um * l_um + 3.3e-16 * 2.0 * (w_um + l_um)
-
-
 #: The trim ladder the DR-0023 P3 transform re-scales as one: RFIX + R0..R7 (nine
 #: `ppolyf_u_1k` cards). The bias divider (rcosc_bias RBA/RBB/RBC at 100u, RZ at 32u, all 2u
 #: wide) is the only other `ppolyf_u_1k` group in the extraction and is never touched. The
