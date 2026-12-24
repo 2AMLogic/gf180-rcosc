@@ -50,6 +50,13 @@ name: Offline suites
 #     when the committed LEF abstract of rcosc_top no longer matches the GDS,
 #     its socket descriptor, its generation report, or the facts
 #     layout/README.md restates.
+#   - supply-em-offline: sim/supply-em per-tap supply-current request
+#     generator and electromigration report (issue #658).
+#   - supply-taps-offline: a job of its own for the same reason as
+#     lef-abstract-offline (layout/power/supply_taps.py and its tests,
+#     issue #658): it needs the `klayout` wheel, and it fails when the
+#     committed tap map of rcosc_top no longer matches the committed GDS and
+#     the extraction of it.
 # PDK-free, simulator-free,
 # cloud-free: python3 + pytest only (plus the `klayout` wheel in that one
 # job). Fixtures are synthetic (built in memory /
@@ -131,6 +138,8 @@ jobs:
             tests: sim/row4-w25r75/test_compare_dut.py
           - name: row4-stage-tables-offline
             tests: sim/row4-layout-gap/test_stage_tables.py
+          - name: supply-em-offline
+            tests: sim/supply-em/test_gen_tap_iq_requests.py sim/supply-em/test_em_report.py
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -155,3 +164,18 @@ jobs:
         run: python3 -B -I layout/views/check_lef.py
       - name: Checker tests (offline fixtures, not evidence)
         run: python3 -B -I -m pytest -p no:cacheprovider layout/views/test_check_lef.py
+
+  supply-taps-offline:
+    name: supply-taps-offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install pytest and the klayout module (the geometry pin's klayout)
+        run: python3 -m pip install pytest "klayout==0.30.12"
+      - name: Committed tap map matches the GDS and the extraction of it
+        run: python3 -B -I layout/power/supply_taps.py --deck sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.pex.spice --out layout/power/rcosc_top.supply-taps.json --check
+      - name: Tracer tests (offline fixtures, not evidence)
+        run: python3 -B -I -m pytest -p no:cacheprovider layout/power/test_supply_taps.py

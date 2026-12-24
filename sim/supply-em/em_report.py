@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Electromigration report: every supply rail segment, riser and via of
+``rcosc_top`` against the gf180mcu limits (issue #658).
+
+Input: the ``klt sim`` envelopes written for ``gen_tap_iq_requests.py`` and the
+tap map they were built from (``layout/power/rcosc_top.supply-taps.json``).
+Each tap's current is measured; everything else is Kirchhoff's current law on
+the tap map, so no number here depends on a metal-resistance split:
+
+- a tap's Via2 (one cut), its riser and its Via1 cuts (``n`` in parallel)
+  carry the tap's own current;
+- the pin's Via2, with the whole block fed through the Metal2 pin alone,
+  carries every tap's current but the pin tap's own (that one joins the pin
+  riser below the Via2); the pin riser above the Via2 carries the block total;
+- a rail segment between two neighbouring taps carries the current of every
+  tap on its far side from the feed. A single feed at one end is the worst
+  case for every segment, whatever a floorplan's straps do elsewhere.
+
+Limits: the gf180mcu design manual, section 14.2, Table 14.3 (maximum line
+current per drawn width, Metal1 to Top Metal) and Table 14.4 (maximum
+contact/via current, via size 0.26 um), unidirectional column: at 85 deg C
+2.09 mA/um and 0.58 mA per via, at 125 deg C 0.67 mA/um and 0.18 mA per via.
+The block's ratified range ends at 85 deg C, so 85 deg C is the grade and the
+125 deg C ratio is reported beside it. The limits buy a T0.1 life above
+100 k hours; nothing here models lifetime.
+
+Checks asserted per cell: the taps of each net sum to the measured total
+``iq_run`` within SUM_TOL_FRAC.
+
+Usage: python3 -I em_report.py RESULTS_DIR OUT_MD [--map M] [--json OUT]
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+MAP = REPO / "layout" / "power" / "rcosc_top.supply-taps.json"
+SUM_TOL_FRAC = 0.02
+GRADE_C = "85"
+LIMITS = {"85": {"metal_ma_per_um": 2.09, "via_ma": 0.58},
+          "125": {"metal_ma_per_um": 0.67, "via_ma": 0.18}}
+LIMIT_SOURCE = ("gf180mcu design manual section 14.2, Tables 14.3 and 14.4, unidirectional column "
+                "(85 deg C: 2.09 mA/um, 0.58 mA per via; 125 deg C: 0.67 mA/um, 0.18 mA per via)")
+WINDOW = ("DR-0009 / DR-0044 `iq_run` window: 20 whole oscillation periods (clk rising edges 5 -> 25), "
+          "charge integrated on 1 nF")
+
+
+def load_envelopes(results: Path) -> dict:
+    """``{(code, process, T): measurements}`` from ``request_*/report.json``."""
+    out, skipped = {}, []
+    for rep in sorted(results.glob("request_*/report.json")):
+        _, code, _v, proc = rep.parent.name.split("_")          # request_cFF_v36_ff
+        for c in json.loads(rep.read_text())["corners"]:
+            m = {x["name"]: x["value"] for x in c["measurements"]}
+            key = ("0x" + code[1:], proc, f"{float(c['temperature_c']):g}")
+            if any(v is None for v in m.values()):
+                skipped.append(key)
+                continue
+            out[key] = m
+    if skipped:
+        print(f"load_envelopes: {len(skipped)} corner(s) with a failed measurement skipped: {skipped}")
+    return out
+
+
+def element(name, kind, size, current_a, note=""):
+    lim = LIMITS[GRADE_C]
+    cap = lim["via_ma"] if kind == "via" else lim["metal_ma_per_um"] * size
+    cap125 = LIMITS["125"]["via_ma"] if kind == "via" else LIMITS["125"]["metal_ma_per_um"] * size
+    ma = current_a * 1e3
+    return {"name": name, "kind": kind, "size": size, "note": note, "current_ua": current_a * 1e6,
+            "limit_ma": cap, "ratio": ma / cap if cap else float("nan"),
+            "ratio125": ma / cap125 if cap125 else float("nan")}
+
+
+def net_elements(net, n, meas):
+    """Every rated element of one supply net at one cell."""
+    taps = n["taps"]
+    cur = {t["id"]: meas[f"i_{t['id']}"] for t in taps}
+    total = sum(cur.values())
+    pin = next(t for t in taps if t["pin_riser"])
+    i_pin = cur[pin["id"]]
+    w = n["rail_width_um"]
+    els = [element(f"{net} pin Via2 (block fed through the pin)", "via", 1, total - i_pin,
+                   "the whole block less the pin tap's own current"),
+           element(f"{net} pin riser, Via2 up to the pin", "metal", pin["riser_width_um"], total,
+                   f"{pin['riser_width_um']:g} um wide"),
+           element(f"{net} pin riser, below the Via2", "metal", pin["riser_width_um"], i_pin)]
+    xs = sorted(taps, key=lambda t: t["x"])
+    p = xs.index(pin)
+    for k in range(1, len(xs)):
+        seg = sum(cur[t["id"]] for t in xs[k:]) if k > p else sum(cur[t["id"]] for t in xs[:k])
+        els.append(element(f"{net} rail x {xs[k - 1]['x']:g} to {xs[k]['x']:g}", "metal", w, seg, f"{w:g} um wide"))
+    for t in xs:
+        role = ", ".join(c.rsplit("/", 1)[-1] for c in t["cells"]) or "timing capacitor"
+        lab = f"{t['id']} ({role}{'; pin riser' if t['pin_riser'] else ''})"
+        els.append(element(f"{lab}: Via2", "via", t["via2_cuts"], cur[t["id"]]))
+        els.append(element(f"{lab}: riser", "metal", t["riser_width_um"], cur[t["id"]],
+                           f"{t['riser_width_um']:g} um at its narrowest"))
+        if t["via1_cuts"]:
+            els.append(element(f"{lab}: Via1 per cut", "via", 1, cur[t["id"]] / t["via1_cuts"],
+                               f"{t['via1_cuts']} in parallel"))
+    return els, cur, total
+
+
+def _geometry(m: dict) -> str:
+    taps = [t for n in m["nets"].values() for t in n["taps"]]
+    widths = sorted({t["riser_width_um"] for t in taps})
+    cuts = sorted({t["via2_cuts"] for t in taps})
+    return (f"{len(taps)} taps; riser width at its narrowest {', '.join(f'{w:g} um' for w in widths)}; "
+            f"Via2 cuts on a rail: {', '.join(str(c) for c in cuts)}; rail width "
+            f"{', '.join(f'{n['rail_width_um']:g}' for n in m['nets'].values())} um.")
+
+
+def _ua(a: float) -> str:
+    v = a * 1e6
+    return f"{0.0 if abs(v) < 0.05 else v:.1f}"
+
+
+def report(env: dict, m: dict) -> tuple:
+    nets = m["nets"]
+    keys = sorted(env, key=lambda k: (k[1], k[2], int(k[0], 16)))
+    graded = [k for k in keys if k[1] == "ff" and k[2] == GRADE_C]
+    L = [f"# Supply electromigration check, rcosc_top (issue #658)", "",
+         f"Source: the extraction of the committed GDS (`gds_sha256 {m['gds_sha256'][:12]}…`), probed per tap.",
+         WINDOW + ".", "",
+         f"Limits: {LIMIT_SOURCE}. Grade: {GRADE_C} deg C, the top of the block's ratified range. "
+         "A ratio above 1 is over the limit.", "",
+         _geometry(m) + " A tap's contacts carry at most its own current, so its Via2 ratio bounds them.", ""]
+    fails, worst, residue = [], {}, (0.0, None)
+    for k in keys:
+        sums = {}
+        for net, n in nets.items():
+            _, cur, total = net_elements(net, n, env[k])
+            sums[net] = (total - env[k]["iq_run"]) / env[k]["iq_run"]
+            if abs(sums[net]) > residue[0]:
+                residue = (abs(sums[net]), f"{k[0]} / {k[1]} / {k[2]} C, {net}")
+        if any(abs(v) > SUM_TOL_FRAC for v in sums.values()):
+            fails.append((k, sums))
+        els = [e for net, n in nets.items() for e in net_elements(net, n, env[k])[0]]
+        for e in els:
+            if e["ratio"] > worst.get(e["name"], (0, None))[0]:
+                worst[e["name"]] = (e["ratio"], k)
+    L += ["## Checks", "",
+          f"Sum check: the taps of each net reproduce the measured total `iq_run` within "
+          f"{SUM_TOL_FRAC:.0%} at {len(keys) - len(fails)}/{len(keys)} cells"
+          + (f"; FAILING: {fails}" if fails else f"; the largest residue is {residue[0]:.3%} ({residue[1]})"), "",
+          "## The graded corner: ff, 3.6 V, 85 deg C, by trim code (uA)", ""]
+    codes = [k[0] for k in graded]
+    L += ["| element | size | " + " | ".join(codes) + " |", "|---|---|" + "---|" * len(codes)]
+    per_code = {k: [e for net, n in nets.items() for e in net_elements(net, n, env[k])[0]] for k in graded}
+    names = [e["name"] for e in per_code[graded[0]]]
+    for i, name in enumerate(names):
+        e0 = per_code[graded[0]][i]
+        size = f"{e0['size']:g} um" if e0["kind"] == "metal" else f"{e0['size']:g} cut(s)"
+        L.append(f"| {name} | {size} | " + " | ".join(_ua(per_code[k][i]["current_ua"] * 1e-6) for k in graded) + " |")
+    L += ["", "## Ratio to the limit at the graded corner", "",
+          f"`85` is the grade; `125` is reported, not graded. `max` is over the codes and the other "
+          "corners (tt, 27 deg C) too, with the cell it occurred in.", "",
+          "| element | " + " | ".join(f"{c} 85 / 125" for c in codes) + " | max 85 (cell) |", "|---|" + "---|" * (len(codes) + 1)]
+    over = {}
+    for i, name in enumerate(names):
+        cells = " | ".join(f"{per_code[k][i]['ratio']:.2f} / {per_code[k][i]['ratio125']:.2f}" for k in graded)
+        r, k = worst[name]
+        L.append(f"| {name} | {cells} | {r:.2f} ({k[0]} {k[1]} {k[2]} C) |")
+        for k in graded:
+            if per_code[k][i]["ratio"] > 1:
+                over.setdefault(name, []).append(k[0])
+    L += ["", "## Verdict", ""]
+    if over:
+        for name, cs in over.items():
+            L.append(f"- **Over the 85 deg C limit**: {name}: at {', '.join(cs)}.")
+    else:
+        L.append("- Every element is within the 85 deg C limit at every code measured.")
+    top = max(worst.items(), key=lambda kv: kv[1][0])
+    L += [f"- Worst 85 deg C ratio: {top[1][0]:.2f} on {top[0]} at {top[1][1][0]} / {top[1][1][1]} / {top[1][1][2]} C.",
+          f"- Worst 125 deg C ratio at the graded corner: "
+          f"{max(e['ratio125'] for k in graded for e in per_code[k]):.2f}.", ""]
+    L += ["## Tap currents, every cell (uA)", "",
+          "| code | die | T (C) | " + " | ".join([x for net in nets for x in [t["id"] for t in nets[net]["taps"]] + [f"sum {net}"]])
+          + " | total `iq_run` |",
+          "|---|" + "---|" * (sum(len(nets[net]["taps"]) for net in nets) + 2 * len(nets) + 3)]
+    for k in keys:
+        row = [k[0], k[1], k[2]]
+        for net in nets:
+            _, cur, total = net_elements(net, nets[net], env[k])
+            row += [_ua(cur[t["id"]]) for t in nets[net]["taps"]] + [_ua(total)]
+        row.append(_ua(env[k]["iq_run"]))
+        L.append("| " + " | ".join(row) + " |")
+    verdict = {"limits": LIMITS, "limit_source": LIMIT_SOURCE, "grade_c": GRADE_C,
+               "worst_ratio": {n: {"ratio85": r, "cell": list(k)} for n, (r, k) in worst.items()},
+               "over_limit_at_graded_corner": over,
+               "cells": {"|".join(k): {"iq_run_ua": env[k]["iq_run"] * 1e6,
+                                       "taps_ua": {net: {t["id"]: env[k][f"i_{t['id']}"] * 1e6 for t in n["taps"]}
+                                                   for net, n in nets.items()}} for k in keys},
+               "sum_check_fails": [[list(k), v] for k, v in fails]}
+    return L, verdict, fails
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("results")
+    ap.add_argument("out_md")
+    ap.add_argument("--map", default=str(MAP))
+    ap.add_argument("--json", default="")
+    a = ap.parse_args(argv)
+    env = load_envelopes(Path(a.results))
+    assert env, f"no envelopes with report.json under {a.results}"
+    m = json.loads(Path(a.map).read_text())
+    L, verdict, fails = report(env, m)
+    Path(a.out_md).write_text("\n".join(L) + "\n")
+    if a.json:
+        Path(a.json).write_text(json.dumps(verdict, indent=1, sort_keys=True) + "\n")
+    print("\n".join(L[:4]))
+    assert not fails, f"sum check FAILED: {fails}"
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(HERE))
+    main()
