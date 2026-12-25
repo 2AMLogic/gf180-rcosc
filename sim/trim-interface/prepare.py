@@ -144,7 +144,7 @@ def case_id(proc: str, temp_c: float, vdd: float, pin: int, bg: int, mfrac: floa
     return f"{proc}_T{temp_c:g}_V{vdd:g}_pin{pin}_bg{bg}_m{mfrac:.2f}"
 
 
-def sweep_points(vdd: float, step_frac: float) -> int:
+def sweep_points(step_frac: float) -> int:
     n = round(1.0 / step_frac)
     if abs(n * step_frac - 1.0) > 1e-9:
         raise PrepareError("step_frac must divide 1 exactly (endpoint-inclusive sweep)")
@@ -173,7 +173,7 @@ def _cfg_from(cfg: dict | None) -> dict:
     out["m_fracs"] = tuple(out["m_fracs"])
     out["backgrounds"] = tuple(out["backgrounds"])
     out["leak_fracs"] = tuple(out["leak_fracs"])
-    sweep_points(1.0, out["step_frac"])
+    sweep_points(out["step_frac"])
     if not 0 < out["sel_low"] < out["sel_high"] < 1:
         raise PrepareError("need 0 < sel_low < sel_high < 1")
     if out["margin_frac"] < 0:
@@ -242,7 +242,7 @@ def generate(out: Path, cfg: dict | None = None) -> dict:
                                  "vdd_v": vdd, "pin": pin, "background": bg, "m_frac": mf,
                                  "sweep": {"source": "VTIN", "start_v": 0.0, "stop_v": vdd,
                                            "step_v": cfg["step_frac"] * vdd,
-                                           "points": sweep_points(vdd, cfg["step_frac"]), "endpoints_included": True},
+                                           "points": sweep_points(cfg["step_frac"]), "endpoints_included": True},
                                  "cases": ids})
     expected = [c["id"] for c in all_cases(cfg)]
     if len(seen) != len(set(seen)) or set(seen) != set(expected):

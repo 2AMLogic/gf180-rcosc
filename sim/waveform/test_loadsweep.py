@@ -193,7 +193,7 @@ def test_reports_end_to_end_synthetic_label_and_failures(tmp_path, pts, swept):
         elif pt["id"] != "ff_v36_c05000f":  # report missing
             _report(rdir, pt, wf)
     # vdd in the waveform differs per point, so analyse with the manifest vdd
-    rows, metas = ls.analyse_points(tmp_path, pts, rdir, P)
+    rows, metas = ls.analyse_points(pts, rdir, P)
     assert "unreadable" in rows["ff_v36_c05000f"]["status"]
     assert "does not match" in rows["ss_v30_c02000f"]["status"]
     assert "no waveform artifact" in rows["tt_v33_c01000f"]["status"]

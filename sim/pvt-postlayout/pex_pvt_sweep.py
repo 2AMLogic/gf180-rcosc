@@ -228,7 +228,7 @@ def reorder_extracted_header(extracted_text: str, pin_order: list[str]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def run_extract(runid: str, out_dir: Path) -> tuple[Path, dict]:
+def run_extract(out_dir: Path) -> tuple[Path, dict]:
     """`klt extract --parasitics` against `layout/cells/rcosc_top.gds`,
     using the same deck-option / pin-list selections
     `layout/run_checks.sh` uses for the (non-parasitic) LVS extraction of
@@ -888,7 +888,7 @@ def main() -> None:
     pins, top_block_lines, _all_lines = extract_rcosc_top_block(schematic_text)
     print(f"== schematic rcosc_top pin order: {pins} ==", flush=True)
 
-    extracted_spice, extract_report = run_extract(runid, res_dir)
+    extracted_spice, extract_report = run_extract(res_dir)
     raw_extracted_text = extracted_spice.read_text()
     stripped_text, n_stripped = strip_capacitor_model_annotations(raw_extracted_text)
     if n_stripped:

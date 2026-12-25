@@ -146,7 +146,7 @@ def _crossings(y, level, eps=0.0):
 def analyse_sweep(x, tb, ip, iin, vdd: float, mfrac: float, p: Params = Params()) -> dict:
     """Analyse one case.  Raises AnalysisError (explicit failure) for any
     invalid, unresolved, ambiguous or nonmonotone response."""
-    n = prepare.sweep_points(vdd, p.step_frac)
+    n = prepare.sweep_points(p.step_frac)
     if len(x) != n:
         raise AnalysisError(f"expected {n} sweep points (0..VDD step {p.step_frac:g} VDD), got {len(x)}")
     tol = 1e-4 * vdd  # grid-match tolerance, absolute volts
