@@ -35,7 +35,9 @@ PDK, xschem, or ngspice):
     ``status == "pass"`` alone, so this re-reads the report and holds it to
     the committed inputs, the full corner subset on both legs, clean batch
     jobs, a biased extracted netlist and a fresh grade whose re-hashed
-    inputs are all ``verified`` (``verify_post_layout_citation``).
+    inputs are all ``verified`` (``verify_post_layout_citation``). While the
+    citation is withdrawn (``ITEM7_WITHDRAWN``), this instead requires that
+    the manifest does not cite item 7 and that it does not grade met.
 
 Run from anywhere inside the repository:
 
@@ -174,6 +176,13 @@ ITEM11_LVS_FILE = "layout/reports/rcosc_top.lvs.json"
 # batch fleet, against the inputs this repo commits, with a biased
 # extracted netlist -- is what ``verify_post_layout_citation`` holds this
 # repo's item-7 claim to.
+#
+# Withdrawn since issue #677: the layout was rebuilt on the manufacturing
+# grid and the campaign has not been rerun on it, so the last report pins the
+# previous GDS. While True the manifest must not cite item 7 and the item
+# must not grade met. To re-cite: add the manifest entry, set this False and
+# re-point PINNED_ARTIFACTS["7"] at the new report.
+ITEM7_WITHDRAWN = True
 ITEM7_REPORT = PINNED_ARTIFACTS["7"][0]
 ITEM7_EXTRACTED = ITEM7_REPORT.with_name("rcosc_top.pex.spice")
 ITEM7_KLT_PEX = REPO_ROOT / "sim" / "pvt-postlayout" / "klt-pex"
@@ -338,12 +347,10 @@ def verify_pins(manifest: dict) -> list[str]:
     problems = []
     evidence = manifest.get("evidence", {})
     for item, (envelope_path, artifact_path) in PINNED_ARTIFACTS.items():
+        if item == "7" and ITEM7_WITHDRAWN:
+            continue
         label = f"item {item} citation"
         entry = evidence.get(item)
-        # Item 7 may be uncited (no current `klt pex` report);
-        # verify_post_layout_citation then requires that it not grade met.
-        if item == "7" and entry is None:
-            continue
         if not isinstance(entry, dict) or "content_hash" not in entry:
             problems.append(
                 f"{label} is expected to carry a content_hash pin "
@@ -657,15 +664,21 @@ def verify_post_layout_citation(
     """
     label = "item 7 citation"
     problems: list[str] = []
+    if ITEM7_WITHDRAWN:
+        if "7" in (manifest.get("evidence") or {}):
+            problems.append(
+                f"{label} is withdrawn (ITEM7_WITHDRAWN) but the manifest "
+                "cites it -- to re-cite, set ITEM7_WITHDRAWN = False so the "
+                "report is verified"
+            )
+        if any(
+            str(it.get("id")) == "7" and it.get("status") == "met"
+            for it in fresh.get("items", [])
+        ):
+            problems.append(f"{label} is withdrawn but item 7 grades met")
+        return problems
     entry = (manifest.get("evidence") or {}).get("7")
     expected_report = ITEM7_REPORT.relative_to(REPO_ROOT).as_posix()
-    item7 = next(
-        (it for it in fresh.get("items", []) if str(it.get("id")) == "7"), None
-    )
-    if entry is None:
-        if not item7 or item7.get("status") == "met":
-            problems.append(f"{label} is absent but item 7 does not grade unmet")
-        return problems
     if not isinstance(entry, dict) or "content_hash" not in entry:
         problems.append(
             f"{label} is expected to be one `klt pex` report citation "
@@ -965,8 +978,11 @@ def verify_post_layout_citation(
             "re-state the claim, or re-run with the bodies tied"
         )
 
-    citation = (item7 or {}).get("citation") or {}
-    if not item7 or item7.get("status") != "met" or citation.get("kind") != "pex":
+    row = next(
+        (it for it in fresh.get("items", []) if str(it.get("id")) == "7"), None
+    )
+    citation = (row or {}).get("citation") or {}
+    if not row or row.get("status") != "met" or citation.get("kind") != "pex":
         problems.append(
             "item 7 does not grade met on a `pex` citation (re-grade per "
             "signoff/README.md's refresh contract)"
@@ -1152,13 +1168,13 @@ def main() -> None:
     tier = fresh["tier"] or f"below T1 ({t1_met}/{t1_total} T1 items met)"
     print(f"OK: fresh klt signoff grade == committed signoff/signoff-report.json")
     print(f"OK: every pinned citation's content_hash matches the current artifact bytes")
-    if "7" in manifest["evidence"]:
-        print(
-            "OK: item 7's cited klt pex report compares the full corner subset on "
-            "both legs, on a biased extraction, from verified inputs"
-        )
+    if ITEM7_WITHDRAWN:
+        print("OK: item 7's citation is withdrawn and the item does not grade met")
     else:
-        print("OK: item 7 is uncited and does not grade met")
+        print(
+            "OK: item 7's cited klt pex report compares the full corner subset "
+            "on both legs, on a biased extraction, from verified inputs"
+        )
     print(f"OK: items {', '.join(ARTIFACT_BOUND_ITEMS)} that grade met are bound to their audited artifact (input_verified)")
     print(f"OK: every path the committed inventories list exists")
     print(f"OK: signoff workflow keeps both triggers, its ref group, and cancel-in-progress: false")

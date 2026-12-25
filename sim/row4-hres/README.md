@@ -12,6 +12,15 @@ grid. Layout: `layout/cells/rcosc_top.gds`, sha256 `2971d9196458...`.
 | `results/20261225T194100Z-probe-tt-cA3` | one local operating point, `tt` / 0xA3 / 27 C / 3.3 V |
 | `results/20261225T200200Z-stage` | row 4 stage set at the previous codes (tt 0xA3, ff 0x4D, ss 0xBC): **1 of 9 requests ran** (`ss`, 3.6 V); the other 8 were cancelled while waiting for capacity |
 
+**The layout has moved since these runs.** Merging the manufacturing-grid
+snap ([#677](https://github.com/2AMLogic/gf180-rcosc/issues/677)) changed the
+committed GDS to sha256 `6714db219fee...`. Every simulated result here is of
+`2971d9196458...`. `results/20261225T214700Z-extract-as-drawn` is the
+as-drawn extraction of the merged GDS (the current deck of
+`layout/power/rcosc_top.supply-taps.json`, not simulated). The P3 DUT in
+`results/20261225T180538Z-extract` predates the snap too, so re-extract it
+before finishing.
+
 ## Measured (P3 model)
 
 Previous values are the DR-0056 baseline (`sim/row4-layout-gap/results/20261210T025143Z-stage-w2.5r20`).

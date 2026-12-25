@@ -46,6 +46,15 @@ import klayout_tools.gen as ktgen
 
 DBU_UM = 0.001
 
+#: gf180mcu's manufacturing grid (issue #677): every vertex of every shape this
+#: module draws or places is a multiple of this, i.e. of 5 database units. The
+#: database unit (1 nm) is only the file's resolution -- the PDK deck reports
+#: any vertex off this grid (`*_OFFGRID`; `*.ongrid.*` on a current curated
+#: deck), and layout/check_grid.py guards it. `_um_to_dbu` is the one place
+#: the snap happens, so a caller may pass any float coordinate.
+MANUFACTURING_GRID_UM = 0.005
+_GRID_DBU = int(round(MANUFACTURING_GRID_UM / DBU_UM))
+
 # gf180mcu layer roles used directly by this module (mirrors
 # klayout_tools.gen._PDK_ROLE_LAYERS["gf180mcu"] / decks/gf180mcu.py).
 METAL1 = (34, 0)
@@ -110,13 +119,26 @@ MIM_KEEPOUT_UM = 2.0
 
 
 def _um_to_dbu(value_um: float) -> int:
-    return int(round(value_um / DBU_UM))
+    """Micrometres to database units, snapped to the manufacturing grid.
+
+    Every hand-drawn shape, pin label and instance placement goes through
+    here (issue #677), so the row cursor, the channel tracks and the device
+    ports may be any float: what reaches the GDS is on `MANUFACTURING_GRID_UM`.
+    The sizes this module draws with (`WIRE_WIDTH_UM`, `VIA_SIZE_UM`, the
+    MiM margins and the channel pitch) are whole multiples of the grid, so a
+    snapped centre keeps every shape's own width."""
+    return int(round(value_um / MANUFACTURING_GRID_UM)) * _GRID_DBU
+
+
+def snap_um(value_um: float) -> float:
+    """`value_um` rounded to the nearest multiple of `MANUFACTURING_GRID_UM`."""
+    return _um_to_dbu(value_um) * DBU_UM
 
 
 def _hres_length_dbu(length_um: float) -> int:
     """A high-sheet resistor's body length in database units. Half-nm ties
-    round up (XR1 is 1496.5 nm), matching the value the previous geometry
-    extracted."""
+    round up. Callers pass lengths already snapped to the manufacturing grid
+    (`snap_um`, issue #677)."""
     return math.floor(length_um / DBU_UM + 0.5 + 1e-6)
 
 
@@ -259,7 +281,8 @@ class Composer:
         sab_x0, sab_x1 = head - sab_len, head + length + sab_len
         sab_h = width + 2 * _um_to_dbu(HRES_SAB_EXT_WID_UM)
         min_h = math.ceil(SAB_MIN_AREA_UM2 / DBU_UM**2 / (sab_x1 - sab_x0))
-        sab_h = max(sab_h, min_h + (min_h - width) % 2)  # stay centred
+        sab_h = max(sab_h, min_h)
+        sab_h += (width - sab_h) % (2 * _GRID_DBU)  # stay centred, on grid
         sab_y0 = (width - sab_h) // 2
         box(SAB, sab_x0, sab_y0, sab_x1, sab_y0 + sab_h)
 

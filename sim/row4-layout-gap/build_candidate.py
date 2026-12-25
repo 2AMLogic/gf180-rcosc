@@ -60,6 +60,8 @@ def main():
         shutil.copy(REPO / "layout" / f, src / "layout" / f)
     text, rf = edit_netlist((REPO / "design/netlist/rcosc_top.spice").read_text(), k, p)
     (src / "design/netlist/rcosc_top.spice").write_text(text)
+    # The copied build_cells.py draws every resistor at its r_length snapped to the 5 nm grid
+    # (issue #677), so the candidate's own RFIX length needs no layout-side edit here.
     r = subprocess.run([sys.executable, str(src / "layout/build_cells.py")], capture_output=True, text=True)
     (a.out / "build_cells.log").write_text(r.stdout + r.stderr)
     if r.returncode:

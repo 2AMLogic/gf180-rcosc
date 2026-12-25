@@ -45,6 +45,7 @@ _PATCHED = (
     "ITEM11_ERC_ENVELOPE",
     "ITEM11_ERC_ARTIFACT",
     "ITEM11_ERC_SPEC",
+    "ITEM7_WITHDRAWN",
     "ITEM7_REPORT",
     "ITEM7_EXTRACTED",
     "ITEM7_REQUESTS",
@@ -299,6 +300,7 @@ class Fixture:
         vr.ITEM11_ERC_ENVELOPE = r / ERC
         vr.ITEM11_ERC_ARTIFACT = r / GDS
         vr.ITEM11_ERC_SPEC = r / SPEC
+        vr.ITEM7_WITHDRAWN = False
         vr.ITEM7_REPORT = r / PEX
         vr.ITEM7_EXTRACTED = r / PEXNET
         vr.ITEM7_REQUESTS = {r / req: Decimal(vdd) for req, _, vdd in PEXREQUESTS}
@@ -761,15 +763,34 @@ class PostLayoutTests(Base):
         self.fx.manifest["evidence"]["7"]["file"] = PEX.replace("20261219T162816Z", "20261014T1000Z")
         self.assertOneProblem(self.check(), "expects")
 
-    def test_manifest_without_item7_cannot_grade_met(self):
+    def test_manifest_without_item7_rejected(self):
         del self.fx.manifest["evidence"]["7"]
-        self.assertOneProblem(self.check(), "absent but item 7 does not grade unmet")
+        self.assertOneProblem(self.check(), "expected to be one `klt pex` report citation")
 
-    def test_manifest_without_item7_accepted_when_unmet(self):
+
+class WithdrawnPostLayoutTests(Base):
+    """Item 7 withdrawn: no citation, no `met`, and no pin to go stale."""
+
+    def setUp(self):
+        super().setUp()
+        vr.ITEM7_WITHDRAWN = True
         del self.fx.manifest["evidence"]["7"]
-        self.fx.fresh["items"][-1]["status"] = "unmet"
+        self.fx.fresh["items"][-1] = {"id": 7, "status": "unmet"}
+
+    def check(self):
+        return vr.verify_post_layout_citation(self.fx.manifest, self.fx.fresh)
+
+    def test_withdrawn_state_has_no_problems(self):
         self.assertEqual(self.check(), [])
         self.assertEqual(vr.verify_pins(self.fx.manifest), [])
+
+    def test_citation_while_withdrawn_rejected(self):
+        self.fx.manifest["evidence"]["7"] = {"file": PEX}
+        self.assertOneProblem(self.check(), "withdrawn", "manifest cites it")
+
+    def test_met_while_withdrawn_rejected(self):
+        self.fx.fresh["items"][-1]["status"] = "met"
+        self.assertOneProblem(self.check(), "withdrawn", "grades met")
 
 
 if __name__ == "__main__":

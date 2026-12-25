@@ -36,6 +36,28 @@ length). `klt gen res_array` at the geometry pin draws the P+ doped
 the PDK's LVS derivation does not look at Pplus, so LVS cannot tell the two
 apart (issue #676). `layout/check_hres.py` checks the drawn shape.
 
+## Manufacturing grid (issue #677)
+
+Every vertex of every committed cell is on gf180mcu's 0.005 um
+manufacturing grid. Two places enforce it, and `layout/check_grid.py`
+(run by `layout/run_checks.sh` and CI) fails on any vertex that is not:
+
+* `gen_lib._um_to_dbu` snaps every drawn shape and instance placement;
+* `_res_params` snaps each resistor's `r_length`/`r_width` before they
+  are drawn.
+
+The snap is what keeps the row on grid: `Row` advances its cursor by each
+block's width, so one off-grid resistor length shifted every later block,
+its terminals and its routing in `rcosc_trim_bank`, and then everything
+placed after the trim bank in `rcosc_top` -- 4820 off-grid markers on the
+committed `2452839b...` GDS.
+
+A snapped length is not the schematic's `r_length`: the LVS reference is
+still written from the schematic value and `layout/run_checks.sh` compares
+the two under `options.parameter_tolerance`, so every delta is listed with
+both values in `layout/reports/*.lvs.json`. The deltas and their effect on
+the trim steps are tabulated in `layout/README.md`.
+
 ## Floorplan
 
 `rcosc_trim_bank` was issue #13's two-row planar cell while every shunt was
@@ -83,7 +105,7 @@ NETLIST_PATH = REPO_ROOT / "design" / "netlist" / "rcosc_top.spice"
 sys.path.insert(0, str(LAYOUT_DIR))
 
 import gen_lib  # noqa: E402
-from gen_lib import Channel, Composer  # noqa: E402
+from gen_lib import Channel, Composer, MANUFACTURING_GRID_UM, snap_um  # noqa: E402
 from netlist_parse import Device, parse_subckt, parse_subckt_pins  # noqa: E402
 
 SHEET_RHO_OHM_SQ = 1000.0  # ppolyf_u_1k, DR-0003 sec 5.1/6.1
@@ -151,7 +173,15 @@ def _mos_params(d: Device) -> dict:
 
 class Row:
     """Places blocks left to right on one baseline, tracking the x cursor and
-    each block's own terminal-column x positions."""
+    each block's own terminal-column x positions.
+
+    The cursor, every block edge and `top_um` are kept on the manufacturing
+    grid (issue #677): the cursor advances by each block's width, so an
+    off-grid width would shift every later block, its terminal columns and
+    its routing off grid too. Snapping the cursor here is exact for every
+    block whose own width is on grid (`gen_lib.snap_um` is then a no-op on
+    it); a generated cell with off-grid vertices of its own is not fixed by
+    this and fails `layout/check_grid.py` instead."""
 
     def __init__(self, composer: Composer, y_um: float = 0.0, gap_um: float = ROW_GAP_UM):
         self.c = composer
@@ -167,14 +197,14 @@ class Row:
         # `bbox_um` is relative to the generated cell's own origin, and a pfet's
         # well pushes it negative -- offset the placement so the *occupied*
         # left edge lands on the cursor.
-        x0 = self.cursor_um - bx0
+        x0 = snap_um(self.cursor_um - bx0)
         placed = self.c.gen_and_place(generator, params, x0, self.y_um, label)
         occupied_left = self.cursor_um
         occupied_right = x0 + bx1
-        self.left_um[label] = occupied_left - COL_OFFSET_UM
-        self.right_um[label] = occupied_right + COL_OFFSET_UM
-        self.top_um = max(self.top_um, self.y_um + by1)
-        self.cursor_um = occupied_right + self.gap_um
+        self.left_um[label] = snap_um(occupied_left - COL_OFFSET_UM)
+        self.right_um[label] = snap_um(occupied_right + COL_OFFSET_UM)
+        self.top_um = max(self.top_um, snap_um(self.y_um + by1))
+        self.cursor_um = snap_um(occupied_right + self.gap_um)
         return placed
 
     def place_resistor(self, params: dict, label: str):
@@ -195,12 +225,12 @@ class Row:
         """Instantiate an already-built cell as a sub-cell of this row and
         return `{pin: (x, y)}` in the composing cell's coordinate frame."""
         bx0, _, bx1, by1 = Composer.peek_gds_bbox(str(gds_path), cell_name)
-        x0 = self.cursor_um - bx0
+        x0 = snap_um(self.cursor_um - bx0)
         self.c.place_gds(str(gds_path), cell_name, x0, self.y_um)
-        self.left_um[label] = self.cursor_um - COL_OFFSET_UM
-        self.right_um[label] = x0 + bx1 + COL_OFFSET_UM
-        self.top_um = max(self.top_um, self.y_um + by1)
-        self.cursor_um = x0 + bx1 + self.gap_um
+        self.left_um[label] = snap_um(self.cursor_um - COL_OFFSET_UM)
+        self.right_um[label] = snap_um(x0 + bx1 + COL_OFFSET_UM)
+        self.top_um = max(self.top_um, snap_um(self.y_um + by1))
+        self.cursor_um = snap_um(x0 + bx1 + self.gap_um)
         return {"__origin__": (x0, self.y_um)}
 
     def place_mim_cap(self, width_um: float, length_um: float, label: str) -> tuple:
@@ -210,10 +240,10 @@ class Row:
         x0 = self.cursor_um + margin
         bottom, top = self.c.add_mim_cap(x0, self.y_um + margin, width_um, length_um)
         occupied_right = top[0] + 0.21
-        self.left_um[label] = self.cursor_um - COL_OFFSET_UM
-        self.right_um[label] = occupied_right + COL_OFFSET_UM
-        self.top_um = max(self.top_um, self.y_um + 2 * margin + length_um)
-        self.cursor_um = occupied_right + self.gap_um
+        self.left_um[label] = snap_um(self.cursor_um - COL_OFFSET_UM)
+        self.right_um[label] = snap_um(occupied_right + COL_OFFSET_UM)
+        self.top_um = max(self.top_um, snap_um(self.y_um + 2 * margin + length_um))
+        self.cursor_um = snap_um(occupied_right + self.gap_um)
         return bottom, top
 
 
@@ -241,12 +271,84 @@ _BIAS_TRACKS = ["pb", "n2s", "ibias", "vl", "vh", "vdd", "vss"]
 _BIAS_PINS = ["vdd", "vss", "vh", "vl", "ibias", "pb"]
 
 
+def _drawn_res_length_um(d: Device) -> float:
+    """The length the layout draws a schematic resistor at: its
+    `r_length` snapped to the manufacturing grid (issue #677). The one
+    definition of a resistor's drawn length -- `_res_params` draws it and
+    `resistor_length_deltas` reports it against the schematic value."""
+    return snap_um(d.param_um("r_length"))
+
+
 def _res_params(d: Device) -> dict:
-    """`Composer.place_high_sheet_resistor` size for one schematic resistor."""
+    """`Composer.place_high_sheet_resistor` size for one schematic resistor.
+
+    Length and width are snapped to the manufacturing grid, so this
+    resistor's own vertices -- and, through `Row`'s cursor, every later block
+    in its cell -- stay on the 0.005 um grid. The LVS reference is
+    unaffected: it is written from the schematic value, and
+    `layout/run_checks.sh` compares the two under `options.parameter_tolerance`.
+    """
     return {
-        "length_um": d.param_um("r_length"),
-        "width_um": d.param_um("r_width"),
+        "length_um": _drawn_res_length_um(d),
+        "width_um": snap_um(d.param_um("r_width")),
     }
+
+
+def resistor_length_deltas(devices_by_cell: dict) -> list[dict]:
+    """One row per schematic resistor, in netlist order: its `r_length`
+    against the length the layout draws it at, and each length's resistance
+    (`sheet_rho * L / W`).
+
+    This is the issue #677 disclosure `layout/README.md` tabulates and
+    `--resistor-deltas` prints. `relative_delta` is the figure `klt lvs`
+    reports for the resistor in a `device.parameter_tolerated` entry, whose
+    reference value is `schematic_r_ohm` and layout value `drawn_r_ohm`.
+    """
+    rows = []
+    for cell_name, devices in devices_by_cell.items():
+        for d in devices.values():
+            if d.model != "ppolyf_u_1k":
+                continue
+            schematic_um = d.param_um("r_length")
+            drawn_um = _drawn_res_length_um(d)
+            width_um = d.param_um("r_width")
+            schematic_r = _res_r_ohm(schematic_um, width_um)
+            drawn_r = _res_r_ohm(drawn_um, width_um)
+            rows.append({
+                "cell": cell_name,
+                "resistor": d.name,
+                "schematic_length_um": schematic_um,
+                "drawn_length_um": drawn_um,
+                "delta_nm": (drawn_um - schematic_um) * 1000.0,
+                "schematic_r_ohm": schematic_r,
+                "drawn_r_ohm": drawn_r,
+                "relative_delta": drawn_r / schematic_r - 1.0,
+            })
+    return rows
+
+
+def _print_resistor_deltas(rows: list[dict]) -> None:
+    """`--resistor-deltas`: the disclosure table, as markdown."""
+    print(f"Resistor drawn length (on the {MANUFACTURING_GRID_UM} um grid) vs schematic r_length:")
+    print()
+    print("| cell | resistor | schematic r_length (um) | drawn (um) | delta (nm) "
+          "| R schematic (ohm) | R drawn (ohm) | R delta |")
+    print("|---|---|---|---|---|---|---|---|")
+    for r in rows:
+        print(
+            f"| {r['cell']} | {r['resistor']} | {r['schematic_length_um']:.4f} "
+            f"| {r['drawn_length_um']:.3f} | {r['delta_nm']:+.1f} "
+            f"| {r['schematic_r_ohm']:.2f} | {r['drawn_r_ohm']:.2f} "
+            f"| {r['relative_delta'] * 100:+.4f} % |"
+        )
+    trim = [r for r in rows if r["cell"] == "rcosc_trim_bank"]
+    if trim:
+        schematic = sum(r["schematic_r_ohm"] for r in trim)
+        drawn = sum(r["drawn_r_ohm"] for r in trim)
+        print()
+        print(f"Trim chain, every segment in series (RFIX + R0..R7): {schematic:.2f} ohm "
+              f"schematic, {drawn:.2f} ohm drawn, {(drawn / schematic - 1.0) * 100:+.5f} %.")
+        print("A trim step's size is R_i / R_chain, so step i moves by R_i's own R delta above.")
 
 
 def build_rcosc_bias(devices: dict) -> tuple[Composer, list[str]]:
@@ -1046,6 +1148,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="verify committed GDS/reference netlists are current")
     parser.add_argument("--cell", choices=CELL_ORDER, help="build only this cell")
+    parser.add_argument(
+        "--resistor-deltas",
+        action="store_true",
+        help="print each resistor's schematic r_length against its drawn length and exit (writes nothing)",
+    )
     args = parser.parse_args()
 
     if not NETLIST_PATH.exists():
@@ -1054,6 +1161,10 @@ def main() -> int:
 
     netlist_text = NETLIST_PATH.read_text()
     devices_by_cell = {name: parse_subckt(netlist_text, name) for name in CELL_ORDER}
+
+    if args.resistor_deltas:
+        _print_resistor_deltas(resistor_length_deltas(devices_by_cell))
+        return 0
 
     CELLS_DIR.mkdir(exist_ok=True)
     LVS_REF_DIR.mkdir(exist_ok=True)
