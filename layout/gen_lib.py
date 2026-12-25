@@ -44,6 +44,15 @@ import klayout_tools.gen as ktgen
 
 DBU_UM = 0.001
 
+#: gf180mcu's manufacturing grid (issue #677): every vertex of every shape this
+#: module draws or places is a multiple of this, i.e. of 5 database units. The
+#: database unit (1 nm) is only the file's resolution -- the PDK deck reports
+#: any vertex off this grid (`*_OFFGRID`; `*.ongrid.*` on a current curated
+#: deck), and layout/check_grid.py guards it. `_um_to_dbu` is the one place
+#: the snap happens, so a caller may pass any float coordinate.
+MANUFACTURING_GRID_UM = 0.005
+_GRID_DBU = int(round(MANUFACTURING_GRID_UM / DBU_UM))
+
 # gf180mcu layer roles used directly by this module (mirrors
 # klayout_tools.gen._PDK_ROLE_LAYERS["gf180mcu"] / decks/gf180mcu.py).
 METAL1 = (34, 0)
@@ -85,7 +94,20 @@ MIM_KEEPOUT_UM = 2.0
 
 
 def _um_to_dbu(value_um: float) -> int:
-    return int(round(value_um / DBU_UM))
+    """Micrometres to database units, snapped to the manufacturing grid.
+
+    Every hand-drawn shape, pin label and instance placement goes through
+    here (issue #677), so the row cursor, the channel tracks and the device
+    ports may be any float: what reaches the GDS is on `MANUFACTURING_GRID_UM`.
+    The sizes this module draws with (`WIRE_WIDTH_UM`, `VIA_SIZE_UM`, the
+    MiM margins and the channel pitch) are whole multiples of the grid, so a
+    snapped centre keeps every shape's own width."""
+    return int(round(value_um / MANUFACTURING_GRID_UM)) * _GRID_DBU
+
+
+def snap_um(value_um: float) -> float:
+    """`value_um` rounded to the nearest multiple of `MANUFACTURING_GRID_UM`."""
+    return _um_to_dbu(value_um) * DBU_UM
 
 
 @dataclass

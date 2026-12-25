@@ -14,7 +14,10 @@ items met, tier not yet awarded** — items 3 (DRC), 5 (corner verification)
 and 6 (Monte Carlo) are unmet, with reasons `check_failed`, `check_failed`
 and `negative_control_not_detected`. Item 3 cites the PDK-deck DRC report,
 which finds violations: the top cell is not DRC clean
-([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674)–[#678](https://github.com/2AMLogic/gf180-rcosc/issues/678)).
+([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674)–[#676](https://github.com/2AMLogic/gf180-rcosc/issues/676),
+[#678](https://github.com/2AMLogic/gf180-rcosc/issues/678); the off-grid
+vertices of [#677](https://github.com/2AMLogic/gf180-rcosc/issues/677) are fixed
+and guarded).
 The grade rests on the 2026-11-06
 campaigns and the 2026-12-19 post-layout run. Item 5, on
 [`sim/item5/results/20261106T051832Z/`](sim/item5/results/20261106T051832Z/summary.md)
@@ -35,7 +38,10 @@ legs on the batch fleet — and the extracted oscillator is **27.21–32.34 %
 slower at every point** at trim `0xA3` (39.36–71.78 MHz schematic against
 28.30–48.75 MHz extracted, mean −29.97 %). `met` there means the
 post-layout re-simulation exists and is pinned to the current layout; no
-spec row is claimed post-layout.
+spec row is claimed post-layout. Since the issue-#677 rebuild of the layout
+that report is of the previous GDS: the Spot fleet refused two reruns on
+2026-12-25 and never admitted a third, and `signoff/verify-report.py` fails on that one
+citation until it lands ([`signoff/README.md`](signoff/README.md), item 7).
 The design has moved since this grade — the current row-by-row position
 is in [`docs/ROADMAP.md`](docs/ROADMAP.md) (§ "Where it stands") and
 [`signoff/README.md`](signoff/README.md) (§ "Current verdict, and the
