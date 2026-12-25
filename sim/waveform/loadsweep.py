@@ -215,7 +215,7 @@ def compare(points: list[dict], rows: dict[str, dict]) -> dict:
     return {"points": out, "groups": groups}
 
 
-def analyse_points(man_dir: Path, points: list[dict], reports_dir: Path, p: analyze.Params,
+def analyse_points(points: list[dict], reports_dir: Path, p: analyze.Params,
                    artifacts_root: Path | None = None):
     rows, metas = {}, []
     for pt in points:
@@ -307,7 +307,7 @@ def main() -> int:
         man = json.loads(a_.manifest.read_text())
         pts = validate_manifest(man)
         p = analyze.Params(window_s=man["settings"]["window_ns"] * 1e-9, min_cycles=man["settings"]["min_cycles"])
-        rows, metas = analyse_points(a_.manifest.parent, pts, a_.reports_dir, p, a_.artifacts_root)
+        rows, metas = analyse_points(pts, a_.reports_dir, p, a_.artifacts_root)
         doc = write_results(a_.outdir, man, compare(pts, rows), metas, a_.synthetic, p)
     except (SweepError, prepare.PrepareError, OSError, ValueError) as e:
         sys.exit(f"loadsweep.py: {e}")

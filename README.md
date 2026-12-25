@@ -9,10 +9,13 @@ open-source xschem + ngspice flow.
 **Status: spec ratified; T1 not awarded.**
 <!-- current-t1-status:begin -->
 The graded T1 verdict in
-[`signoff/signoff-report.json`](signoff/signoff-report.json) is **9 of 11
-items met, tier not yet awarded** — items 5 (corner verification) and 6
-(Monte Carlo) are unmet, with reasons `check_failed` and
-`negative_control_not_detected`. The grade rests on the 2026-11-06
+[`signoff/signoff-report.json`](signoff/signoff-report.json) is **7 of 11
+items met, tier not yet awarded** — items 3 (DRC), 5 (corner verification),
+6 (Monte Carlo) and 7 (post-layout) are unmet, with reasons `check_failed`,
+`check_failed`, `negative_control_not_detected` and `stale_evidence`. Item 3 cites the PDK-deck DRC report,
+which finds violations: the top cell is not DRC clean
+([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674)–[#678](https://github.com/2AMLogic/gf180-rcosc/issues/678)).
+The grade rests on the 2026-11-06
 campaigns and the 2026-12-19 post-layout run. Item 5, on
 [`sim/item5/results/20261106T051832Z/`](sim/item5/results/20261106T051832Z/summary.md)
 (trim code `0xA9` held across corners): **post-trim accuracy** — rows 4
@@ -23,7 +26,7 @@ ratified 0.314 %/code, with both range ends passing (28.202 / 73.502 MHz
 against 28.8 / 67.2 MHz); row 8 draws 576.2 uA at `ff`/85 °C/3.6 V at the
 `tt` calibration code against the < 500 uA limit. Item 6's Monte Carlo
 campaign (`sim/mc/results/20261106T072000Z/`) reports
-`negative_control_not_detected`. Item 7 (post-layout) is met since
+`negative_control_not_detected`. Item 7 (post-layout) was met from
 2026-12-19 on the `klt pex` report
 [`sim/pvt-postlayout/results/20261219T162816Z-klt-pex/`](sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.klt-pex.json)
 ([issue #70](https://github.com/2AMLogic/gf180-rcosc/issues/70)): 27
@@ -44,8 +47,8 @@ none of it is re-graded, so this verdict stands as the record of truth.
 <!-- current-t1-status:end -->
 The target spec (frequency, trim math, PVT accuracy budget) is ratified —
 see below and [`spec/`](spec/README.md). Schematic capture, the PVT-corner
-campaign and DRC-clean/LVS-matched layout are committed (see the maturity
-ladder below).
+campaign and an LVS-matched layout are committed; the layout is **not** DRC
+clean under the PDK deck (see the maturity ladder below).
 
 **Built agent-native.** Every specification, decision record, testbench, and
 line of documentation here is produced by AI agents working from a ratified
@@ -130,11 +133,13 @@ would supersede them.
 Maturity ladder: spec ratified → schematic simulated across PVT → layout
 DRC/LVS-clean → post-layout re-verification → shuttle seat → measured
 silicon. **Current position: spec ratified, schematic simulated across
-PVT, layout DRC/LVS-clean — rebuilt for the comparator-H mirror-load
+PVT, layout LVS-clean but not DRC clean under the PDK deck
+([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674)–[#678](https://github.com/2AMLogic/gf180-rcosc/issues/678);
+its DRC-clean results are from the older curated deck only) — rebuilt for the comparator-H mirror-load
 change (L 1.0 → 0.7 µm,
 [DR-0039](spec/decision-records/0039-row5-comparator-h-mirror-load-l07-landed-in-schematic-and-netlist-layout-lvs-not-rebuilt.md),
 [DR-0042](spec/decision-records/0042-row5-comparator-h-mirror-load-l07-layout-rebuilt-drc-clean-lvs-match-extraction-reconfirm-and-mismatch-open.md))
-— with the graded T1 verdict at 9 of 11 items met (status block
+— with the graded T1 verdict at 7 of 11 items met (status block
 above). The post-grade design position, by ratified row
 ([`docs/ROADMAP.md`](docs/ROADMAP.md) § "Where it stands";
 [`signoff/README.md`](signoff/README.md) § "Current verdict, and the
@@ -164,7 +169,8 @@ row 2's nominal LSB step is 0.539 %/code against the ratified
 DR-0045) is `Status: proposed` — none is ratified and none of it is
 re-graded; the graded verdict in the status block above remains the
 verdict of record. The post-layout rung now carries graded evidence —
-item 7 is `met` on the `klt pex` report of 2026-12-19
+item 7 was `met` on the `klt pex` report of 2026-12-19
+(on the layout before the #675 redraw; it is unmet on the current one)
 ([issue #70](https://github.com/2AMLogic/gf180-rcosc/issues/70)), which
 finds the extracted oscillator 27.21–32.34 % slower than the schematic at
 every point at the fixed code — but no ratified accuracy row is claimed

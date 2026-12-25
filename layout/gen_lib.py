@@ -94,6 +94,8 @@ MIM_KEEPOUT_UM = 2.0
 # drawn boxes, the reported ports and the bbox then all move together and the
 # routing in `build_cells.py` follows. Editing shapes after generation would
 # not (ports would stay put). `layout/check_gate_geometry.py` guards the result.
+# This requires klayout-tools==0.4.0 internals (`ktgen._sd_pad_gate_offset_um`,
+# `_mos_unit_layout`, `_mos_finger_positions`); revisit it when the pin moves (#204).
 GATE_END_CAP_UM = 0.25
 #: Added between each gate and its source/drain segments: the generator's own
 #: 0.10um contact enclosure plus this is the contact-to-gate space.
@@ -473,9 +475,12 @@ class Composer:
         one, so a second read would both duplicate every shape and re-add the
         labels this method had just stripped.
 
-        **The sub-cell GDS is plain geometry**: :meth:`write` stores no PCell
-        context, so an imported cell is not re-drawn from generator parameters
-        and keeps everything drawn into it, including the resistor markers."""
+        **A sub-cell GDS written by** :meth:`write` **is plain geometry**: it
+        stores no PCell context, so an imported cell is not re-drawn from
+        generator parameters and keeps everything drawn into it, including the
+        resistor markers. This says nothing about GDS written by klt itself (the
+        temporary file `_generate_and_place` reads back): generated cells still
+        need the builders' final `patch_high_sheet_resistors()` call."""
         if cell_name not in self._imported:
             before = {c.name for c in self.layout.each_cell()}
             _read_keeping_cells_apart(self.layout, gds_path)

@@ -36,6 +36,11 @@ frequency, current and trim number in this file and under `sim/` describes an
 earlier layout. The one exception is a single-point probe,
 `sim/pvt-postlayout/results/20261225T194500Z-klt-pex-probe/`.
 
+**Not DRC clean under the PDK deck.** Every "DRC clean" in this file refers to
+the older curated deck, which lacks the rules `rcosc_top` still violates (#674,
+#676, #677, #678). See
+[`drc-crosscheck/2026-12-25-issue675/`](drc-crosscheck/2026-12-25-issue675/README.md).
+
 **Current with the issue #337 `w2.5r75` trim bank (adopted by the operator
 ruling of 2026-12-06, [DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md);
 landed in the schematic, netlist and layout by [DR-0054](../spec/decision-records/0054-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md)):**
