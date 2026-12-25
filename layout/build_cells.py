@@ -271,7 +271,8 @@ def _add_implants_and_taps(
             vss_feed = p.port_abs("U0_S")
 
     c.add_implant(gen_lib.NPLUS, well.comp_um, gen_lib.TAP_IMPLANT_MARGIN_UM)
-    assert vss_feed is not None, "no NMOS source on vss to feed the substrate taps"
+    if vss_feed is None:
+        raise ValueError("no NMOS source on vss to feed the substrate taps")
     c.add_tap_strap(taps["nfet"], vss_feed[0], vss_feed[1])
     wx0, wy0, wx1, wy1 = well.comp_um
     # Feed from inside the island's bottom Metal1 arm.

@@ -279,13 +279,13 @@ def instances(layout, top, layer_of, dbu: float) -> tuple:
     region is what its Metal1 must overlap: a ``well_island``'s own Metal1,
     or the Comp of a substrate tap drawn in a cell's own shapes."""
     devices, wells = [], []
+    nwell = kdb.Region()
+    if layer_of.get("nwell") is not None:
+        nwell = kdb.Region(top.begin_shapes_rec(layer_of["nwell"]))
 
     def substrate_taps(cell, tr, path):
         own = {k: kdb.Region(cell.shapes(layer_of[k])).transformed(tr) if layer_of.get(k) is not None
                else kdb.Region() for k in ("comp", "pplus")}
-        nwell = kdb.Region()
-        if layer_of.get("nwell") is not None:
-            nwell = kdb.Region(top.begin_shapes_rec(layer_of["nwell"]))
         taps = (own["comp"] & own["pplus"]) - nwell
         if not taps.is_empty():
             wells.append(("/".join(path + ["substrate_taps"]), "/".join(path), taps))
