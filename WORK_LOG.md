@@ -11,6 +11,13 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-24
 
+- **PR #671**: refactor: remove nine unreferenced module-level names from sim/ scripts
+- **PR #670**: feat: measure the last 18 supply-tap cells as one batch job; the ladder tap and its return are over their 85 C via limit at trim 0xFF
+- **PR #668**: refactor: remove unused imports and dead local bindings from sim/ campaign scripts
+- **PR #666**: fix: trace a riser's Via2 cuts as one tap and rate a via by its cut count
+- **Issue #669** (closed): Remove nine unreferenced module-level functions and constants from sim/ scripts
+- **Issue #667** (closed): Remove unused imports and dead local bindings from sim/ campaign scripts
+- **Issue #662** (closed): sim/supply-em: the tap tracer refuses a stacked Via2 and the report rates any via as one cut
 - **PR #664**: feat: run the refused trim codes of the supply-tap set; the pin Via2 crosses at 0xE0, the 0xFF verdict stays open
 - **PR #663**: chore(loom): resync installed Loom to v0.20.176
 - **PR #661**: feat: trace the supply taps of rcosc_top and rate their currents
