@@ -704,7 +704,7 @@ it.** It answers what the strap `PORT` tables cannot: which riser under the
 rail feeds which device, so that a measured current can be followed to one
 via. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
 extraction whose report pins that GDS,
-`sim/pvt-postlayout/results/20261225T182600Z-klt-pex/rcosc_top.pex.spice`.
+`sim/row4-hres/results/20261225T203600Z-extract-as-drawn/rcosc_top.pex.spice`.
 
 | | |
 |---|---|
