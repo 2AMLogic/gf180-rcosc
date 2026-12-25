@@ -8,9 +8,11 @@ result.**
 
 It was written by the client-side extraction step of the same `klt pex`
 command as `../20261219T162816Z-klt-pex/COMMAND.txt`, with this directory's
-paths. Its first batch job, `klt-sim-42d1ba8774de`, was accepted by the fleet
-on 2026-12-25; no report had come back when this directory was committed, so
-the post-layout re-simulation is still owed and T1 item 7 stays withdrawn.
+paths and `--wait-for-capacity 600`. The first leg's launch
+(`klt-sim-42d1ba8774de`, schematic side of `request_v30`) was refused with
+`batch_no_capacity` after 6 launch attempts on 2026-12-25 (`stderr.txt`), so
+no job ran. The post-layout re-simulation is still owed and T1 item 7 stays
+withdrawn.
 
 It is committed because `layout/power/rcosc_top.supply-taps.json` is built
 from it.
