@@ -1,5 +1,10 @@
 # DRC cross-check of `rcosc_top` (2026-12-25, issue #672)
 
+**Update (issue #677):** the `*_OFFGRID` / `*.ongrid.*` rows below are
+resolved. [The rerun on the rebuilt GDS](../2026-12-25-grid/README.md)
+reports 0 grid markers on both decks and no other change; everything below
+describes the GDS as it stood, `2452839b…`.
+
 **Result: `rcosc_top` is not DRC clean.** The PDK's own deck and a current
 released curated deck both report violations on the committed GDS, and most of
 them are real layout defects. The committed item 3 report

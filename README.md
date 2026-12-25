@@ -12,11 +12,14 @@ The graded T1 verdict in
 [`signoff/signoff-report.json`](signoff/signoff-report.json) is **7 of 11
 items met, tier not yet awarded** — items 3 (DRC), 5 (corner verification),
 6 (Monte Carlo) and 7 (post-layout) are unmet, with reasons `check_failed`,
-`check_failed`, `negative_control_not_detected` and `stale_evidence`. Item 3 cites the PDK-deck DRC report,
+`check_failed`, `negative_control_not_detected` and `no_evidence`. Item 3 cites the PDK-deck DRC report,
 which finds violations: the top cell is not DRC clean
-([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674)–[#678](https://github.com/2AMLogic/gf180-rcosc/issues/678)).
+([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674)–[#676](https://github.com/2AMLogic/gf180-rcosc/issues/676),
+[#678](https://github.com/2AMLogic/gf180-rcosc/issues/678); the off-grid
+vertices of [#677](https://github.com/2AMLogic/gf180-rcosc/issues/677) are fixed
+and guarded).
 The grade rests on the 2026-11-06
-campaigns and the 2026-12-19 post-layout run. Item 5, on
+campaigns. Item 5, on
 [`sim/item5/results/20261106T051832Z/`](sim/item5/results/20261106T051832Z/summary.md)
 (trim code `0xA9` held across corners): **post-trim accuracy** — rows 4
 and 5 — fails with one code held across process corners (7/21 and 22/63
@@ -33,12 +36,12 @@ campaign (`sim/mc/results/20261106T072000Z/`) reports
 corner-endpoint points, schematic against parasitic-extracted netlist, both
 legs on the batch fleet — and the extracted oscillator is **27.21–32.34 %
 slower at every point** at trim `0xA3` (39.36–71.78 MHz schematic against
-28.30–48.75 MHz extracted, mean −29.97 %). `met` there means the
-post-layout re-simulation exists and is pinned to the current layout; no
-spec row is claimed post-layout.
-**Superseded in part (issue #675):** `rcosc_top.gds` has since been redrawn for
-the MOSFET gate rules. Item 7 is **not met** on the current layout until the
-27-point post-layout run is repeated; see `signoff/README.md`.
+28.30–48.75 MHz extracted, mean −29.97 %). That report is of
+the GDS before the issue-#677 rebuild, so the citation is withdrawn: the Spot
+fleet refused two reruns on 2026-12-25 and never admitted a third
+([`signoff/README.md`](signoff/README.md), item 7).
+`rcosc_top.gds` has been redrawn again since, for the MOSFET gate rules
+(issue #675); the rerun has to be of that layout.
 The design has moved since this grade — the current row-by-row position
 is in [`docs/ROADMAP.md`](docs/ROADMAP.md) (§ "Where it stands") and
 [`signoff/README.md`](signoff/README.md) (§ "Current verdict, and the
@@ -168,13 +171,12 @@ row 2's nominal LSB step is 0.539 %/code against the ratified
 `ff`/85 °C/3.6 V. Every record behind this paragraph (DR-0038 through
 DR-0045) is `Status: proposed` — none is ratified and none of it is
 re-graded; the graded verdict in the status block above remains the
-verdict of record. The post-layout rung now carries graded evidence —
-item 7 was `met` on the `klt pex` report of 2026-12-19
-(on the layout before the #675 redraw; it is unmet on the current one)
-([issue #70](https://github.com/2AMLogic/gf180-rcosc/issues/70)), which
-finds the extracted oscillator 27.21–32.34 % slower than the schematic at
-every point at the fixed code — but no ratified accuracy row is claimed
-post-layout and items 5 and 6 are still unmet, so the shuttle-seat rung is
+verdict of record. The post-layout rung has no graded evidence on the
+current GDS — item 7's citation of the `klt pex` report of 2026-12-19
+([issue #70](https://github.com/2AMLogic/gf180-rcosc/issues/70)), withdrawn since
+the #677 rebuild, found the extracted oscillator 27.21–32.34 % slower than the schematic at
+every point at the fixed code — no ratified accuracy row is claimed
+post-layout and items 5, 6 and 7 are unmet, so the shuttle-seat rung is
 not yet in reach; no silicon exists.**
 
 The comparator/bias-path PVT
