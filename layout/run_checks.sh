@@ -150,6 +150,11 @@ mkdir -p "$REPORTS_DIR"
 echo "== building layout/cells/*.gds from klt gen primitives =="
 "${PYTHON[@]}" "$LAYOUT_DIR/build_cells.py"
 
+# MOSFET gate end cap, contact-to-gate and gate-pad space (issue #675): the
+# pinned curated deck has no rule for any of the three.
+echo "== layout/cells/*.gds: gate geometry (PL.4 / CO.7 / PL.5) =="
+"${PYTHON[@]}" "$LAYOUT_DIR/check_gate_geometry.py"
+
 CELLS=(rcosc_bias rcosc_trim_bank rcosc_comparator rcosc_comparator_p rcosc_top)
 
 declare -A PINS=(

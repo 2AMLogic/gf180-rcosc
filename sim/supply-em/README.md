@@ -62,6 +62,14 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 
 ## The taps of the committed layout
 
+**Issue #675 redrew the GDS.** The tap map is rebuilt on the new extraction
+(`20261225T175000Z-klt-pex`, same 8 `vdd` and 10 `vss` taps), but the
+currents have **not** been re-measured: the 36-cell set request in
+`results/20261225T175900Z-tap-iq-gate675/` was refused by the batch fleet for
+capacity. Every current, ratio and verdict below, and the x positions in the
+table, are from the previous layout. To finish: run that directory's
+`klt sim request_units_v36.json`, then `em_report.py`.
+
 The deck is `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.pex.spice`,
 whose report pins the committed GDS by sha256. Every riser is 0.42 um wide at
 its narrowest and every Via2 on a rail is one 0.26 um cut. The latch devices'

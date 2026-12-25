@@ -39,6 +39,12 @@ python3 -I sim/row4-w25r75/tables.py iq IQDIR --calib CALIBDIR
   calibrated code, max of 9 cells: **tt 420.1 uA (0 cells >= 500 uA), ff 519.5 (1 cell, 3.6 V 85 C), ss 372.2 (0)**; at 0xFF tt 646.9 / ff 865.7 /
   ss 504.5 uA.
 
+**Gate-geometry redraw (issue #675), no results yet.** `results/20261225T174822Z-extract-gate675` is the settled DUT on the redrawn
+layout. `results/20261225T175800Z-calib` is its calibration scan as one 80-unit set request (`set_request.py`), refused by the batch fleet
+for capacity on every attempt; `stage` and `iq` depend on its codes and were not generated. Every number above and below describes an
+earlier layout. To finish: `sim/row4-w25r75/run.sh` on that directory (move its failed `batch_*` files aside first), then
+`set_request.py split` and `tables.py calib` on the split, then `gen.py stage` / `gen.py iq` with `ROW4_DUT` set to the new DUT.
+
 Reading and disposition: [0054](../../spec/decision-records/0054-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md).
 The rebuilt layout reads 5.1-9.4 % below the committed layout at the committed layout's codes (`ss` / 0xD4: 8.2 % below the text variant; its
 parasitics are the wider cell's own), the calibrated codes move up by 9-15, and the `ss` span lands at 5.37 pt: row 4 is not met on the bank's own

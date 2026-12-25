@@ -406,7 +406,25 @@ and a pilot (N = 40, DR-0043 extraction): 11 of 12 measurement verdicts detected
 `unratified_rows` (`met` once DR-0019 is ratified); this committed report is unchanged and the re-grade
 stays with #202.
 
-### met — item 7 (Post-layout verification): the `klt pex` report of 2026-12-19
+### unmet — item 7 (Post-layout verification): the cited report is stale since the gate-geometry redraw (issue #675)
+
+`layout/cells/rcosc_top.gds` was redrawn for the MOSFET gate rules (sha256
+`b52a8df8…`), so the 2026-12-19 report below describes the previous layout
+(`2452839b…`). The manifest pins item 7 to the current GDS, the grader reports
+it not met (the block grades 8 of 11), and `verify-report.py` fails until a new
+27-point report is cited. That run was submitted on 2026-12-25 and refused by
+the batch fleet for capacity on every attempt
+(`sim/pvt-postlayout/results/20261225T175000Z-klt-pex/`). One point was run
+locally as a probe, `tt` / 27 °C / 3.3 V at `0xA3`
+(`sim/pvt-postlayout/results/20261225T194500Z-klt-pex-probe/`): 36.6 MHz
+extracted against 52.78 MHz schematic, against 36.96 MHz on the previous
+layout. One point does not meet the item. To finish: run that directory's
+`COMMAND.txt`, re-pin, re-grade, and point `ITEM7_REPORT` in
+`verify-report.py` at it.
+
+The rest of this item's text describes the 2026-12-19 report.
+
+### Previous grade, item 7: the `klt pex` report of 2026-12-19
 
 Cited since 2026-12-19 (issue #70):
 `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.klt-pex.json`,

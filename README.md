@@ -33,6 +33,9 @@ slower at every point** at trim `0xA3` (39.36–71.78 MHz schematic against
 28.30–48.75 MHz extracted, mean −29.97 %). `met` there means the
 post-layout re-simulation exists and is pinned to the current layout; no
 spec row is claimed post-layout.
+**Superseded in part (issue #675):** `rcosc_top.gds` has since been redrawn for
+the MOSFET gate rules. Item 7 is **not met** on the current layout until the
+27-point post-layout run is repeated; see `signoff/README.md`.
 The design has moved since this grade — the current row-by-row position
 is in [`docs/ROADMAP.md`](docs/ROADMAP.md) (§ "Where it stands") and
 [`signoff/README.md`](signoff/README.md) (§ "Current verdict, and the

@@ -15,6 +15,27 @@ re-run against the bias re-spin as part of issue #44, and re-run against
 the trim re-spin as part of issue #50; the post-#57 pass against the new
 comparator cell is the pending follow-up in that series.
 
+**Current with the gate-geometry fix (issue #675).** All five cells are
+redrawn: gate poly now runs 0.25 um past COMP (`PL.4`, at least 0.22), a
+source/drain contact sits 0.15 um from a gate (`CO.7`, was 0.10) and the gate
+landing pad stands 0.10 um off COMP (`PL.5a/b`). The pinned generator has no
+parameter for any of the three, so `gen_lib.py` wraps its two MOS layout
+helpers under the pin; ports and footprint move with the boxes and the routing
+follows. `rcosc_top` grows from 1042.633 to 1051.133 um wide and 0.10 um taller.
+Gate W and L are unchanged. The GDS files now carry no PCell context (a reader
+with klt's PCell library loaded would otherwise redraw each cell with its own
+generator), and imported cells are renamed on a name clash.
+`check_gate_geometry.py` (run by `run_checks.sh` and the `Cell generator`
+workflow) guards the three dimensions, which the pinned curated deck has no rule
+for. PDK-deck result: [`drc-crosscheck/2026-12-25-issue675/`](drc-crosscheck/2026-12-25-issue675/README.md)
+-- `rcosc_top` is still not DRC clean (#674, #676, #677, #678).
+**Post-layout evidence has not been rerun on this GDS:** the 27-point `klt pex`
+grid, the trim calibration / stage / running-Iq runs and the supply-tap
+currents were refused by the batch fleet for capacity, so every post-layout
+frequency, current and trim number in this file and under `sim/` describes an
+earlier layout. The one exception is a single-point probe,
+`sim/pvt-postlayout/results/20261225T194500Z-klt-pex-probe/`.
+
 **Current with the issue #337 `w2.5r75` trim bank (adopted by the operator
 ruling of 2026-12-06, [DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md);
 landed in the schematic, netlist and layout by [DR-0054](../spec/decision-records/0054-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md)):**
@@ -86,6 +107,9 @@ unmodified builders).
 ```
 layout/
   gen_lib.py           Composer: klt gen -> place -> wire -> pin-label -> GDS
+  check_gate_geometry.py
+                         gate end cap / contact-to-gate / gate-pad space
+                         check on cells/*.gds (klayout module only)
   netlist_parse.py      tiny parser reading device geometry out of
                          design/netlist/rcosc_top.spice (never hand-retyped)
   build_cells.py        builds layout/cells/*.gds + layout/lvs_ref/*.spice
@@ -591,7 +615,7 @@ the committed GDS limits what the abstract can promise, that is filed as
 
 ### The frame and the header
 
-The GDS bounding box is x 0 to 1042.633 and y **-0.65** to 110.69. Its
+The GDS bounding box is x 0 to 1051.133 and y **-0.65** to 110.79. Its
 lower-left corner is not at the origin, because the n-wells of the bottom row
 come 0.65 um below the lowest diffusion. The LEF puts that corner at
 `ORIGIN 0 0` and records in `FOREIGN` the GDS point it sits on, so a LEF
@@ -604,7 +628,7 @@ merges a DEF through) lands the GDS content on the placed `SIZE` box.
 | `CLASS` | `BLOCK` |
 | `ORIGIN` | `0 0` |
 | `FOREIGN` | `rcosc_top 0.0000 -0.6500` |
-| `SIZE` | `1042.6330 BY 111.3400` |
+| `SIZE` | `1051.1330 BY 111.4400` |
 | `SYMMETRY` | `X Y` |
 
 `check_lef.py` reads this table and the strap and keep-away tables below. A
@@ -615,20 +639,20 @@ cannot go stale while the view is checked.
 
 | Pin | `DIRECTION` / `USE` | GDS label (um) | Metal2 `PORT`, LEF frame (um) | Metal3 `PORT`, LEF frame (um) |
 |---|---|---|---|---|
-| `clk` | `OUTPUT` / `SIGNAL` | (963.693, 110.48) | x 963.483 to 963.903, y 100.63 to 111.34 | none |
-| `t0` | `INPUT` / `SIGNAL` | (434.388, 110.48) | x 434.178 to 434.598, y 103.33 to 111.34 | none |
-| `t1` | `INPUT` / `SIGNAL` | (451.185, 110.48) | x 450.975 to 451.395, y 104.23 to 111.34 | none |
-| `t2` | `INPUT` / `SIGNAL` | (469.478, 110.48) | x 469.268 to 469.688, y 105.13 to 111.34 | none |
-| `t3` | `INPUT` / `SIGNAL` | (490.764, 110.48) | x 490.554 to 490.974, y 106.03 to 111.34 | none |
-| `t4` | `INPUT` / `SIGNAL` | (518.036, 110.48) | x 517.826 to 518.246, y 106.93 to 111.34 | none |
-| `t5` | `INPUT` / `SIGNAL` | (557.280, 110.48) | x 557.070 to 557.490, y 107.83 to 111.34 | none |
-| `t6` | `INPUT` / `SIGNAL` | (620.468, 110.48) | x 620.258 to 620.678, y 108.73 to 111.34 | none |
-| `t7` | `INPUT` / `SIGNAL` | (731.543, 110.48) | x 731.333 to 731.753, y 109.63 to 111.34 | none |
-| `vdd` | `INOUT` / `POWER` | (0.210, 110.48) | x 0 to 0.42, y 101.53 to 111.34 | the strap `PORT` below |
-| `vss` | `INOUT` / `GROUND` | (313.530, 110.48) | x 313.32 to 313.74, y 102.43 to 111.34 | the strap `PORT` below |
+| `clk` | `OUTPUT` / `SIGNAL` | (971.343, 110.58) | x 971.133 to 971.553, y 100.73 to 111.44 | none |
+| `t0` | `INPUT` / `SIGNAL` | (435.638, 110.58) | x 435.428 to 435.848, y 103.43 to 111.44 | none |
+| `t1` | `INPUT` / `SIGNAL` | (452.635, 110.58) | x 452.425 to 452.845, y 104.33 to 111.44 | none |
+| `t2` | `INPUT` / `SIGNAL` | (471.128, 110.58) | x 470.918 to 471.338, y 105.23 to 111.44 | none |
+| `t3` | `INPUT` / `SIGNAL` | (492.614, 110.58) | x 492.404 to 492.824, y 106.13 to 111.44 | none |
+| `t4` | `INPUT` / `SIGNAL` | (520.086, 110.58) | x 519.876 to 520.296, y 107.03 to 111.44 | none |
+| `t5` | `INPUT` / `SIGNAL` | (559.530, 110.58) | x 559.320 to 559.740, y 107.93 to 111.44 | none |
+| `t6` | `INPUT` / `SIGNAL` | (622.918, 110.58) | x 622.708 to 623.128, y 108.83 to 111.44 | none |
+| `t7` | `INPUT` / `SIGNAL` | (734.193, 110.58) | x 733.983 to 734.403, y 109.73 to 111.44 | none |
+| `vdd` | `INOUT` / `POWER` | (0.210, 110.58) | x 0 to 0.42, y 101.63 to 111.44 | the strap `PORT` below |
+| `vss` | `INOUT` / `GROUND` | (313.530, 110.58) | x 313.32 to 313.74, y 102.53 to 111.44 | the strap `PORT` below |
 
 - **Every pin is one column of metal that reaches the north edge.** Each
-  label sits on a 0.42 um wide vertical Metal2 riser ending at y 110.69 (GDS
+  label sits on a 0.42 um wide vertical Metal2 riser ending at y 110.79 (GDS
   frame). A Metal2 `PORT` is two overlapping `RECT`s, because the label point
   lies where two drawn Metal2 boxes meet (the riser and its top stub) and
   `klt lef-abstract` writes one `RECT` per drawn shape containing the
@@ -656,20 +680,20 @@ chip supply strap lands.
 
 | Pin | Strap `PORT` |
 |---|---|
-| `vdd` | `Metal3 RECT 0.0000 101.3200 1013.5630 101.7400` |
-| `vss` | `Metal3 RECT 313.3200 102.2200 1018.8430 102.6400` |
+| `vdd` | `Metal3 RECT 0.0000 101.4200 1022.0630 101.8400` |
+| `vss` | `Metal3 RECT 313.3200 102.3200 1027.3430 102.7400` |
 
 - **Where a strap can land: anywhere along either rail, as many as the
   floorplan wants.** Both are 0.42 um wide horizontal Metal3 tracks, the
   highest Metal3 track of their net. In the GDS frame `vdd` runs x 0 to
-  1013.563 at y 100.67 to 101.09 and `vss` x 313.32 to 1018.843 at y 101.57
-  to 101.99. Nothing is drawn above them: the block's only Metal4 and Metal5
-  is the timing MiM, at x 1018.4 to 1042.6 and y 0 to 12. A strap on Metal4 or
+  1022.063 at y 100.77 to 101.19 and `vss` x 313.32 to 1027.343 at y 101.67
+  to 102.09. Nothing is drawn above them: the block's only Metal4 and Metal5
+  is the timing MiM, at x 1026.9 to 1051.1 and y 0 to 12. A strap on Metal4 or
   Metal5 can drop its vias onto a rail at any x in the table.
 - **How the descriptor says it.** `klt lef-abstract` writes a `PORT` from
   the drawn shape that contains an entry's declared point. The strap entry's
   point is on the rail directly under the pin's own Metal2 riser, where that
-  riser's Via2 lands: (0.210, 100.88) for `vdd` and (313.530, 101.78) for
+  riser's Via2 lands: (0.210, 100.98) for `vdd` and (313.530, 101.88) for
   `vss`, both on 42/0. `check_lef.py` holds each strap entry under its pin's
   label riser and the resulting strap `PORT` to the table above, so a redraw
   that moves a rail, or puts another net's track under an entry, cannot pass
@@ -710,7 +734,8 @@ it.** It answers what the strap `PORT` tables cannot: which riser under the
 rail feeds which device, so that a measured current can be followed to one
 via. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
 extraction whose report pins that GDS,
-`sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.pex.spice`.
+`sim/pvt-postlayout/results/20261225T175000Z-klt-pex/rcosc_top.pex.spice`
+(extracted from this GDS; the currents below were measured on the previous one).
 
 | | |
 |---|---|
@@ -792,8 +817,8 @@ How far inside the `SIZE` box the nearest drawn shape of each layer stays:
 
 | Layer | West | East | South | North |
 |---|---|---|---|---|
-| N-well (21/0) | 398.93 | 27.71 | 0.00 | 21.21 |
-| Diffusion, COMP (22/0) | 316.13 | 28.36 | 0.65 | 50.69 |
+| N-well (21/0) | 399.93 | 27.71 | 0.00 | 21.21 |
+| Diffusion, COMP (22/0) | 316.13 | 28.36 | 0.65 | 50.79 |
 
 - Neither layer crosses the boundary.
 - **The n-well touches the south edge**: five well islands of the bottom row
