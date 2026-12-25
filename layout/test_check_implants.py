@@ -23,12 +23,23 @@ def _clear(layout: kdb.Layout, layer: tuple[int, int]) -> None:
         cell.shapes(layout.layer(*layer)).clear()
 
 
+#: (nmos, pmos, substrate_taps, nwell_taps) per committed cell. Pinned so that a
+#: transistor read as a tap (or the reverse) fails instead of shifting both.
+COUNTS = {
+    "rcosc_bias": (3, 2, 3, 3),
+    "rcosc_comparator": (4, 3, 4, 4),
+    "rcosc_comparator_p": (4, 5, 4, 6),
+    "rcosc_top": (32, 30, 32, 35),
+    "rcosc_trim_bank": (16, 16, 16, 17),
+}
+
+
 @pytest.mark.parametrize("path", sorted(ci.CELLS_DIR.glob("*.gds")), ids=lambda p: p.stem)
 def test_committed_cell_passes(path):
     errors, counts = ci.check(_load(path.stem))
     assert errors == []
-    assert counts["substrate_taps"] >= counts["nmos"] > 0
-    assert counts["nwell_taps"] >= counts["pmos"] > 0
+    keys = ("nmos", "pmos", "substrate_taps", "nwell_taps")
+    assert tuple(counts[k] for k in keys) == COUNTS[path.stem]
 
 
 @pytest.mark.parametrize(

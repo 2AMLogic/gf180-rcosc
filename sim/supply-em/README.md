@@ -62,10 +62,13 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 
 ## The taps of the committed layout
 
-The deck is `sim/pvt-postlayout/results/20261225T182200Z-extract/rcosc_top.pex.spice`,
+The deck is `sim/pvt-postlayout/results/20261225T213924Z-extract/rcosc_top.pex.spice`,
 extracted from the committed GDS. **The currents and verdict in this file were
 measured on the previous layout** (before issue #674 added implants and body
-taps, deck `20261219T162816Z-klt-pex`) and have not been re-measured. The
+taps, deck `20261219T162816Z-klt-pex`) and have not been re-measured. They are
+expected to hold, by argument and not by measurement: the terminals added to the
+tap map are MOS and resistor bulks, which draw only junction leakage, and no
+source or drain moved to a different riser. The
 rails, risers and Via1/Via2 cuts are unchanged; the contact counts below now
 include the body-tap contacts on each tap's Metal1, which carry no device
 supply current, and the `vss` taps also feed NMOS and resistor bulks. Every riser is 0.42 um wide at

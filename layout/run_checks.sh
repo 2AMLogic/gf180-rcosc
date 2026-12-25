@@ -155,6 +155,16 @@ echo "== building layout/cells/*.gds from klt gen primitives =="
 echo "== implants and body taps (check_implants.py) =="
 "${PYTHON[@]}" "$LAYOUT_DIR/check_implants.py"
 
+# Manufacturing grid (issue #677): every vertex of every rebuilt cell on
+# gf180mcu's 0.005 um grid. The pinned geometry build's curated deck below
+# (KLT_VERSION_EXPECTED) has no grid rule -- which is how 4820 off-grid
+# markers once sat under a `clean` DRC report -- so the grid is guarded
+# here, before any report is written. The checker fails on the previous
+# `2452839b...` cells and passes on the snapped ones; layout/test_check_grid.py
+# pins that.
+echo "== manufacturing grid (layout/check_grid.py) =="
+"${PYTHON[@]}" -I "$LAYOUT_DIR/check_grid.py"
+
 CELLS=(rcosc_bias rcosc_trim_bank rcosc_comparator rcosc_comparator_p rcosc_top)
 
 declare -A PINS=(
@@ -181,10 +191,17 @@ declare -A DECK_OPTIONS=(
 
 # Per-cell `klt lvs` options, each disclosed in the report it produces:
 #
-#   parameter_tolerance  absorbs the sub-0.1% grid-rounding deltas the 1nm
-#                        database unit introduces on the trim bank's short
-#                        segments (every tolerated delta is listed with both
-#                        original values in the JSON -- see layout/README.md)
+#   parameter_tolerance  absorbs the grid-rounding deltas the manufacturing
+#                        grid's 5 nm snap (issue #677) introduces on the trim
+#                        bank's short segments, drawn at their r_length
+#                        snapped to the grid while the reference keeps the
+#                        schematic value: worst case R0 at +0.24 %, then R1
+#                        at -0.10 %, the rest under 0.07 % (the 1 nm
+#                        database unit alone needed 0.001). Every tolerated
+#                        delta is listed with both original values in the
+#                        JSON -- see layout/README.md, and
+#                        `build_cells.py --resistor-deltas` regenerates the
+#                        table
 #   combine_devices      folds an 8-finger nfet -- the comparator's MTAIL
 #                        and (since issue #44's re-spin) the bias core's N2,
 #                        both extracting (correctly) as 8 parallel W=2u
@@ -204,10 +221,10 @@ declare -A DECK_OPTIONS=(
 #                        side flat, so the reference is flattened to meet it.
 declare -A LVS_OPTIONS=(
   [rcosc_bias]='{"combine_devices": ["nfet"]}'
-  [rcosc_trim_bank]='{"parameter_tolerance": 0.001}'
+  [rcosc_trim_bank]='{"parameter_tolerance": 0.003}'
   [rcosc_comparator]='{"combine_devices": ["nfet"]}'
   [rcosc_comparator_p]='{"combine_devices": ["pfet"]}'
-  [rcosc_top]='{"combine_devices": ["nfet", "pfet"], "flatten_reference": true, "parameter_tolerance": 0.001}'
+  [rcosc_top]='{"combine_devices": ["nfet", "pfet"], "flatten_reference": true, "parameter_tolerance": 0.003}'
 )
 
 for cell in "${CELLS[@]}"; do

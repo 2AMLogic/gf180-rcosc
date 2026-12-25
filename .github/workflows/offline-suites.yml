@@ -57,6 +57,13 @@ name: Offline suites
 #     issue #658): it needs the `klayout` wheel, and it fails when the
 #     committed tap map of rcosc_top no longer matches the committed GDS and
 #     the extraction of it.
+#   - manufacturing-grid-offline: also needs the `klayout` wheel (issue
+#     #677): layout/check_grid.py fails when any vertex of any committed cell
+#     GDS is off gf180mcu's 0.005 um manufacturing grid, which the pinned 0.4.0
+#     curated deck has no rule for. Its tests build synthetic GDS fixtures
+#     and, needing the geometry pin's `klayout-tools` as well, pin the
+#     resistor length disclosure table to the committed schematic and LVS
+#     tolerance.
 # PDK-free, simulator-free,
 # cloud-free: python3 + pytest only (plus the `klayout` wheel in that one
 # job). Fixtures are synthetic (built in memory /
@@ -176,6 +183,21 @@ jobs:
       - name: Install pytest and the klayout module (the geometry pin's klayout)
         run: python3 -m pip install pytest "klayout==0.30.12"
       - name: Committed tap map matches the GDS and the extraction of it
-        run: python3 -B -I layout/power/supply_taps.py --deck sim/pvt-postlayout/results/20261225T182200Z-extract/rcosc_top.pex.spice --out layout/power/rcosc_top.supply-taps.json --check
+        run: python3 -B -I layout/power/supply_taps.py --deck sim/pvt-postlayout/results/20261225T213924Z-extract/rcosc_top.pex.spice --out layout/power/rcosc_top.supply-taps.json --check
       - name: Tracer tests (offline fixtures, not evidence)
         run: python3 -B -I -m pytest -p no:cacheprovider layout/power/test_supply_taps.py
+
+  manufacturing-grid-offline:
+    name: manufacturing-grid-offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install pytest and the geometry pin (klayout reads the GDS; klayout_tools for the resistor disclosure test)
+        run: python3 -m pip install pytest "klayout-tools==0.4.0" "klayout==0.30.12"
+      - name: Every vertex of every committed cell is on the 0.005 um manufacturing grid
+        run: python3 -B -I layout/check_grid.py
+      - name: Checker tests (offline fixtures, not evidence)
+        run: python3 -B -I -m pytest -p no:cacheprovider layout/test_check_grid.py

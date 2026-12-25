@@ -17,8 +17,12 @@ comparator cell is the pending follow-up in that series.
 
 **Not DRC clean under the PDK deck (2026-12-25, issue #672).** Every "DRC
 clean" in this file refers to the older curated deck, which lacks the rules
-`rcosc_top` violates (#675-#678; #674 is fixed). See
-[`drc-crosscheck/2026-12-25-issue674/`](drc-crosscheck/2026-12-25-issue674/README.md).
+`rcosc_top` violates (#675, #676, #678; #674 is fixed). See
+[`drc-crosscheck/2026-12-25/`](drc-crosscheck/2026-12-25/README.md), and its
+[rerun on the grid-snapped GDS](drc-crosscheck/2026-12-25-grid/README.md)
+(issue #677), and the
+[run on the current GDS](drc-crosscheck/2026-12-25-merged/README.md) with both
+fixes in.
 
 **Current with the issue #337 `w2.5r75` trim bank (adopted by the operator
 ruling of 2026-12-06, [DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md);
@@ -163,7 +167,9 @@ is never regenerated here: `build_cells.py` consumes the committed
 `design/netlist/rcosc_top.spice`, so the run needs it *current*, not
 rewritten — see [design/README.md](../design/README.md) for regenerating
 deliberately), rebuilds all five GDS from `klt gen` primitives (plus, for
-`rcosc_top`, sub-cell instantiation of the other four), and re-runs
+`rcosc_top`, sub-cell instantiation of the other four), fails if any vertex
+of a rebuilt cell is off the manufacturing grid (`layout/check_grid.py`,
+issue #677), and re-runs
 `klt drc` / `klt extract` / `klt lvs` for each cell, asserting `status ==
 "clean"` / `"match"` and failing loudly otherwise — then the block-level
 `klt erc` supply-island check of the section below. `layout/build_cells.py
@@ -203,6 +209,11 @@ same pins:
 uv run --no-project --with "klayout-tools==0.4.0" --with "klayout==0.30.12" \
   python3 layout/build_cells.py --check
 ```
+
+`build_cells.py --resistor-deltas` (same pins) prints each resistor's drawn
+length against its schematic `r_length`, the manufacturing-grid section's
+table. `layout/check_grid.py` needs only the `klayout` module:
+`python3 -I layout/check_grid.py [CELL.gds ...]`.
 
 The separately pinned ERC build (below) is unaffected by this preflight.
 `layout/test_run_checks_preflight.py` exercises the preflight offline with
@@ -417,19 +428,18 @@ included for completeness — one worked as documented, needing no new issue):
   grid-tie rounding bug in the generator's own contact-size math
   (`1.4965 um = 1496.5 nm` sits exactly on a 1 nm grid boundary).
   `R1`'s schematic value is exactly `1.4965 um`
-  (`design/rcosc_trim_bank.sch`) — worked around in `build_cells.py`
-  (`_R1_LENGTH_NUDGE_UM`) by drawing it at `1.4966 um` instead (a 0.1 nm /
-  <0.007% resistance nudge, disclosed at the call site and in the LVS
-  reference's tolerated-parameter delta below), not a schematic change.
-  Issue #337's `RFIX` length `12.8985 um` (= 12898.5 nm, the same kind of
-  grid tie) reproduces it on the rebuilt trim bank (one `contact.width.1`
-  finding on the `rfix` block), so it gets the same nudge
-  (`_RFIX_LENGTH_NUDGE_UM`, `12.8986 um`, <0.001 %).
-  Issue #614 (the `w2.5r20` bank, DR-0055) shortens `RFIX` to `3.4396 um`; the
-  nudge constant follows it (`3.4397 um`, 0.1 nm, <0.003 %). The rebuilt trim
-  bank and top cell are DRC clean, LVS match (7 tolerated resistor deltas,
-  `rcosc_top` also flattened) and supply-ERC clean (62 disclosed floating-gate
-  findings, unchanged); the other three cells' GDS are byte-identical.
+  (`design/rcosc_trim_bank.sch`), so until issue #677 the build drew it at
+  `1.4966 um` and `RFIX` 0.1 nm long (`_R1_LENGTH_NUDGE_UM` /
+  `_RFIX_LENGTH_NUDGE_UM`: first `12.8986 um` for issue #337's
+  `12.8985 um`, then `3.4397 um` for issue #614's `3.4396 um`), each
+  disclosed in the LVS reference's tolerated-parameter delta below, never a
+  schematic change.
+  **Since issue #677 the nudges are gone.** Every resistor is drawn at its
+  `r_length` snapped to the 5 nm manufacturing grid, a whole number of
+  nanometres that can never sit on the half-nanometre tie, and the
+  [cross-check on the rebuilt GDS](drc-crosscheck/2026-12-25-grid/README.md)
+  shows `contact.width.1` firing on neither deck. The generator bug is
+  still open upstream; nothing this design draws now reaches it.
 - **(no issue filed, workaround only)** `klt lvs`'s `reference.form:
   "subckt-call"` normalizer (`klayout_tools.netlist_normalize`) only
   converts MOS device calls (anything carrying an `l`/`w` parameter) —
@@ -546,16 +556,18 @@ references above, so the hierarchy is verified against exactly what each
 cell was already verified against on its own.
 
 `rcosc_trim_bank`'s and `rcosc_top`'s LVS runs additionally opt into
-`options.parameter_tolerance: 0.001` (klt's disclosed, opt-in relative
-tolerance, `klayout_tools/lvs.py` issue #589) to absorb the sub-0.1% grid-
-rounding deltas the `--check`-verified GDS's 1 nm database unit introduces
-against the reference's directly-computed `sheet_rho * r_length/r_width`
-values, plus the deliberate 0.1 nm nudges on `R1` and, since issue #337,
-`RFIX` above) — every tolerated
-parameter difference is disclosed in each cell's `reports/*.lvs.json`
-`device.parameter_tolerated` entries (both original values), not silently
-absorbed. `rcosc_bias` and `rcosc_comparator` need no tolerance (`status:
-"match"`, 0 mismatches, 0 tolerated deltas).
+`options.parameter_tolerance: 0.003` (klt's disclosed, opt-in relative
+tolerance, `klayout_tools/lvs.py` issue #589). The reference is written from
+each resistor's schematic `r_length`; the layout draws that length snapped
+to the 5 nm manufacturing grid (issue #677, table in the manufacturing-grid
+section below); the tolerance is what lets the compare pass the difference.
+0.003 covers the worst case, `R0` at +0.24 %, and less than twice it. (Until
+issue #677 it was 0.001, for the 1 nm database unit's own rounding and the
+`R1`/`RFIX` nudges.) Every tolerated parameter difference is disclosed in
+each cell's `reports/*.lvs.json` `device.parameter_tolerated` entries (both
+original values; 8 per cell, `RFIX` and `R0`–`R6`), not silently absorbed.
+The other three cells need no tolerance (`status: "match"`, 0 mismatches,
+0 tolerated deltas).
 
 ## gf180mcu geometry notes
 
@@ -568,6 +580,78 @@ of `0.18 um`, which every segment's `r_width=2u` clears trivially). The
 only DRC issue any trim-bank segment length actually hit was `R1`'s
 half-nm-grid-tie generator bug above, unrelated to segment shortness (`R0`,
 shorter still, is clean).
+
+## Manufacturing grid (issue #677)
+
+**Every vertex of every committed cell is on gf180mcu's 0.005 um
+manufacturing grid, and `layout/check_grid.py` fails the build on any that
+is not.** The pinned curated deck `run_checks.sh` runs has no grid rule. The
+PDK's own deck and a current curated deck found 4820 off-grid markers on the
+previous `rcosc_top.gds` (`2452839b...`,
+[cross-check](drc-crosscheck/2026-12-25/README.md)); on the rebuilt GDS
+(`189dc35c...`) both report 0 and no other rule changes
+([cross-check](drc-crosscheck/2026-12-25-grid/README.md)).
+
+Where they came from, and what fixes each:
+
+| source | cause | fix |
+|---|---|---|
+| 7 `res_array` cells (`R0`–`R6`) with off-grid vertices of their own | `klt gen res_array` rounds the poly it draws (`r_length + 0.84 um`) to the 1 nm database unit | `_res_params` snaps `r_length` and `r_width` to the grid before the call |
+| 46 instance placements at off-grid offsets | `Row.place`/`place_cell` advance the cursor by each block's width, so the 7 off-grid resistors shifted every later block in `rcosc_trim_bank`, and everything after the trim bank in `rcosc_top` | `Row` keeps its cursor, block edges and `top_um` on the grid |
+| hand-drawn routing, vias, wells, MiM capacitor, labels | `_um_to_dbu` rounded to the 1 nm database unit | `_um_to_dbu` snaps to the grid; it is the one place every drawn shape and placement goes through |
+
+The three MOS-only cells were already on grid and are byte-identical.
+`rcosc_trim_bank` and `rcosc_top` grew 2 nm at their right edge.
+
+The checker needs only the `klayout` module. `run_checks.sh` runs it after
+the build and before any report; CI runs it on the committed cells
+(`manufacturing-grid-offline`). It counts every shape's vertices without
+merging, so it reports 5944 and 2526 on the previous cells where the decks
+reported 4820 and 2268, and 0 on these. `layout/test_check_grid.py` builds
+the cases it must catch, including an on-grid sub-cell placed 1 nm off and
+an off-grid shape a merge would swallow (KLayout's own `Region.grid_check`
+merges first and misses that one).
+
+### Drawn resistor length against the schematic
+
+The schematic is unchanged: `spec/` and `design/` are as DR-0052 and
+DR-0055 sized them. The drawn length is `r_length` snapped to the grid, so
+it differs from `r_length` by up to 2.5 nm. Regenerate the table with
+`build_cells.py --resistor-deltas`; `layout/test_check_grid.py` pins it to
+the committed netlist and to the LVS tolerance above. Lengths in um,
+resistance `1000 Ω/sq × L / 2 um`:
+
+| resistor | schematic `r_length` | drawn | delta | R schematic | R drawn | R delta |
+|---|---|---|---|---|---|---|
+| `RFIX` | 3.4396 | 3.440 | +0.4 nm | 1719.80 Ω | 1720.00 Ω | +0.0116 % |
+| `R0` | 0.7482 | 0.750 | +1.8 nm | 374.10 Ω | 375.00 Ω | +0.2406 % |
+| `R1` | 1.4965 | 1.495 | -1.5 nm | 748.25 Ω | 747.50 Ω | -0.1002 % |
+| `R2` | 2.9930 | 2.995 | +2.0 nm | 1496.50 Ω | 1497.50 Ω | +0.0668 % |
+| `R3` | 5.9859 | 5.985 | -0.9 nm | 2992.95 Ω | 2992.50 Ω | -0.0150 % |
+| `R4` | 11.9719 | 11.970 | -1.9 nm | 5985.95 Ω | 5985.00 Ω | -0.0159 % |
+| `R5` | 23.9438 | 23.945 | +1.2 nm | 11971.90 Ω | 11972.50 Ω | +0.0050 % |
+| `R6` | 47.8876 | 47.890 | +2.4 nm | 23943.80 Ω | 23945.00 Ω | +0.0050 % |
+| `R7` | 95.7751 | 95.775 | -0.1 nm | 47887.55 Ω | 47887.50 Ω | -0.0001 % |
+
+`RBA`, `RBB`, `RBC` (100 um) and `RZ` (32 um) are on grid as sized: no
+delta.
+
+**Effect on the trim steps and range.** A trim step's size is its segment's
+share of the chain, `R_i / R_chain`. With every segment in series the chain
+is 97120.80 Ω schematic against 97122.50 Ω drawn, +0.00175 %, so that is all
+the range endpoints move. Each step moves by its own segment's R delta in
+the last column: the LSB step (`R0`) grows by 0.24 %, from 0.3852 % to
+0.3861 % of the chain, the `R1` step shrinks by 0.10 %, and every other step
+moves by under 0.07 %. Where the period follows the chain resistance, that
+is a change of about 0.001 % of `fosc` in the LSB step.
+
+Against the previously drawn values (1 nm rounding plus the two nudges:
+`R0` 374.0, `R1` 748.5, `R2` 1496.5, `R3` 2993.0, `R4` 5986.0, `R5` 11972.0,
+`R6` 23944.0, `R7` 47887.5 and `RFIX` 1720.0 Ω, 97121.5 Ω in all), the snap
+moves the chain by +1.0 Ω and no segment by more than 1 Ω, so the
+post-layout evidence re-run on this GDS
+([`sim/pvt-postlayout`](../sim/pvt-postlayout/README.md)) is expected to
+reproduce the previous campaign's deltas, not shift them.
 
 
 ## LEF abstract and placement rules (`layout/views/`)
@@ -592,21 +676,21 @@ the committed GDS limits what the abstract can promise, that is filed as
 
 ### The frame and the header
 
-The GDS bounding box is x 0 to 1042.633 and y **-1.90** to 110.69. Its
-lower-left corner is not at the origin, because the bottom row's body taps
-(issue #674) and the n-wells around them lie below the device row. The LEF
-puts that corner at `ORIGIN 0 0` and records in `FOREIGN` the GDS point it
-sits on, so a LEF coordinate is the GDS coordinate with 1.90 added to *y*. A
-reader that honours `FOREIGN` (KLayout's LEF/DEF reader, the one `klt
-place-and-route` merges a DEF through) lands the GDS content on the placed
-`SIZE` box.
+The GDS bounding box is x 0 to 1042.635 and y **-1.90** to 110.69. Its
+lower-left corner is not at the origin, because the body taps of the bottom
+row (issue #674) and the n-wells around them lie below the device row. The LEF
+puts that corner at
+`ORIGIN 0 0` and records in `FOREIGN` the GDS point it sits on, so a LEF
+coordinate is the GDS coordinate with 1.90 added to *y*. A reader that
+honours `FOREIGN` (KLayout's LEF/DEF reader, the one `klt place-and-route`
+merges a DEF through) lands the GDS content on the placed `SIZE` box.
 
 | LEF statement | Value |
 |---|---|
 | `CLASS` | `BLOCK` |
 | `ORIGIN` | `0 0` |
 | `FOREIGN` | `rcosc_top 0.0000 -1.9000` |
-| `SIZE` | `1042.6330 BY 112.5900` |
+| `SIZE` | `1042.6350 BY 112.5900` |
 | `SYMMETRY` | `X Y` |
 
 `check_lef.py` reads this table and the strap and keep-away tables below. A
@@ -658,13 +742,13 @@ chip supply strap lands.
 
 | Pin | Strap `PORT` |
 |---|---|
-| `vdd` | `Metal3 RECT 0.0000 102.5700 1013.5630 102.9900` |
-| `vss` | `Metal3 RECT 313.3200 103.4700 1018.8430 103.8900` |
+| `vdd` | `Metal3 RECT 0.0000 102.5700 1013.5650 102.9900` |
+| `vss` | `Metal3 RECT 313.3200 103.4700 1018.8450 103.8900` |
 
 - **Where a strap can land: anywhere along either rail, as many as the
   floorplan wants.** Both are 0.42 um wide horizontal Metal3 tracks, the
   highest Metal3 track of their net. In the GDS frame `vdd` runs x 0 to
-  1013.563 at y 100.67 to 101.09 and `vss` x 313.32 to 1018.843 at y 101.57
+  1013.565 at y 100.67 to 101.09 and `vss` x 313.32 to 1018.845 at y 101.57
   to 101.99. Nothing is drawn above them: the block's only Metal4 and Metal5
   is the timing MiM, at x 1018.4 to 1042.6 and y 0 to 12. A strap on Metal4 or
   Metal5 can drop its vias onto a rail at any x in the table.
@@ -711,8 +795,8 @@ GDS resolved into supply taps, checked against the GDS and the extraction of
 it.** It answers what the strap `PORT` tables cannot: which riser under the
 rail feeds which device, so that a measured current can be followed to one
 via. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
-extraction of that GDS (no `klt pex` report yet; see that directory's README),
-`sim/pvt-postlayout/results/20261225T182200Z-extract/rcosc_top.pex.spice`.
+extraction of that GDS,
+`sim/pvt-postlayout/results/20261225T213924Z-extract/rcosc_top.pex.spice`.
 
 | | |
 |---|---|
