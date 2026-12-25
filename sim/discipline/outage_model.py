@@ -76,7 +76,6 @@ def run_loop_outage(pl, policy, c0, profile, jitter_ns, rng, lost=None, mode="fr
     jprev = rng.uniform(-jitter_ns, jitter_ns) * 1e-9 if jitter_ns else 0.0
     phase = 0.0
     span = 0            # counts accumulated since the last delivered observation (naive mode)
-    span_frames = 0
     for i, (T, V) in enumerate(profile):
         f = pl.f(code, T, V)
         jk = rng.uniform(-jitter_ns, jitter_ns) * 1e-9 if jitter_ns else 0.0   # drawn every frame
@@ -84,19 +83,19 @@ def run_loop_outage(pl, policy, c0, profile, jitter_ns, rng, lost=None, mode="fr
         phase += f * interval
         cnt = math.floor(phase); phase -= cnt          # free-running counter keeps counting
         errs.append((f / dm.F_TARGET - 1) * 100); codes.append(code)
-        span += cnt; span_frames += 1
+        span += cnt
         o = None
         if valid[i]:
             o = cnt - dm.N_NOM
             ref_state.append("tracking")
-            span = 0; span_frames = 0
+            span = 0
         elif lost[i]:
             ref_state.append("holdover")
         else:
             ref_state.append("reacquiring")     # SOF back, interval not yet fresh (baseline only)
             if mode == "naive_nominal":
                 o = span - dm.N_NOM             # WRONG by construction: multi-frame count as one frame
-                span = 0; span_frames = 0
+                span = 0
         obs.append(o)
         if o is not None:
             code = ctl.update(o)
