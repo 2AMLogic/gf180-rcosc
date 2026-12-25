@@ -19,12 +19,13 @@ generated label view of the tracker. Row numbers follow
 
 ## Where it stands
 
-Graded T1 verdict: **9 of 11 items met, tier not awarded**
+Graded T1 verdict: **8 of 11 items met, tier not awarded**
 ([`signoff/README.md`](../signoff/README.md), tracker [#5](https://github.com/2AMLogic/gf180-rcosc/issues/5)).
 
 | Item | State | Evidence or reason |
 |---|---|---|
-| 1 Design sources, 2 Layout, 3 DRC, 4 LVS | met | `signoff/*-envelope.json`, `layout/reports/rcosc_top.{drc,lvs}.json` |
+| 1 Design sources, 2 Layout, 4 LVS | met | `signoff/*-envelope.json`, `layout/reports/rcosc_top.lvs.json` |
+| 3 DRC | unmet, `check_failed` | cites `layout/reports/rcosc_top.drc-pdk.json`: the PDK deck finds violations on the current GDS ([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674)–[#678](https://github.com/2AMLogic/gf180-rcosc/issues/678)) |
 | 8 Characterization, 9 Testbenches, 10 Hygiene, 11 Power delivery | met | `signoff/` envelopes, `layout/reports/rcosc_top.erc.json` |
 | 5 Corner verification | unmet, `check_failed` | cites `sim/item5/results/20261106T051832Z/`, a campaign older than the current netlist |
 | 6 Monte Carlo | unmet, `negative_control_not_detected` | cites `sim/mc/results/20261106T072000Z/`; DR-0019 and DR-0022 are still `proposed` |
@@ -39,7 +40,7 @@ bank since November; every record below except DR-0052 is `proposed`.
     and landed, but reads 5.37 pt on its own rebuilt extraction (DR-0054).
   - The operator then ruled a search measured on rebuilt layouts (2026-12-09,
     [#337](https://github.com/2AMLogic/gf180-rcosc/issues/337)); it named
-    `w2.5r20` (DR-0055), which is landed DRC clean and LVS matched and reads
+    `w2.5r20` (DR-0055), which is landed LVS matched and DRC clean under the older curated deck only (see item 3), and reads
     4.43 pt on the P3 model (DR-0056).
   - The P3 model scales the nine ladder lengths by 0.70 (DR-0023, `proposed`).
     The layout as drawn does not carry that ladder. PR
