@@ -106,7 +106,7 @@ only: zero mean over whole periods.
 
 ```
 uv run --no-project --with klayout python3 -I layout/power/supply_taps.py \
-  --deck sim/pvt-postlayout/results/20261225T182200Z-extract/rcosc_top.pex.spice \
+  --deck sim/pvt-postlayout/results/20261225T213924Z-extract/rcosc_top.pex.spice \
   --out layout/power/rcosc_top.supply-taps.json [--check]
 python3 -I sim/supply-em/gen_tap_iq_requests.py sim/supply-em/results/<runid>
 cd sim/supply-em/results/<runid> && klt sim --batch-set request_*.json --backend batch \

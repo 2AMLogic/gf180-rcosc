@@ -151,3 +151,8 @@ def test_a_set_request_is_one_job_with_each_cell_a_unit_and_its_code_on_the_trim
         "both forms probe the same deck"
     with pytest.raises(AssertionError, match="listed twice"):
         gen.generate_set(tmp_path / "again", cells + [cells[0]], map_path=_map_at(tmp_path), deck=deck)
+
+
+def test_the_default_deck_is_the_one_the_committed_tap_map_was_built_from():
+    want = gen.load_map(gen.MAP)["deck_sha256"]
+    assert gen.hashlib.sha256(gen.DUT.read_bytes()).hexdigest() == want, "repoint DUT with the tap map"
