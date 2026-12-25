@@ -104,6 +104,16 @@ def test_off_grid_vertex_fails(tmp_path):
     assert report["example_um"] == [0.003, 0.0]
 
 
+def test_off_grid_hole_vertex_fails(tmp_path):
+    def ring(layout, top):
+        polygon = kdb.Polygon(kdb.Box(0, 0, 1000, 1000))
+        polygon.insert_hole(kdb.Box(201, 200, 800, 800))
+        top.shapes(layout.layer(34, 0)).insert(polygon)
+
+    report = check_grid.check_file(_write(tmp_path, "ring.gds", ring))
+    assert report["offgrid_vertices"] > 0
+
+
 def test_off_grid_sub_cell_placement_fails(tmp_path):
     """A sub-cell on grid in its own frame, placed 1 nm off: on grid in no
     frame a deck checks."""

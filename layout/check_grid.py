@@ -65,7 +65,11 @@ def offgrid_by_layer(
             while not it.at_end():
                 shape = it.shape()
                 if not shape.is_text():  # a pin label is not geometry
-                    for point in shape.polygon.transformed(it.trans()).each_point_hull():
+                    polygon = shape.polygon.transformed(it.trans())
+                    points = list(polygon.each_point_hull())
+                    for hole in range(polygon.holes()):
+                        points += polygon.each_point_hole(hole)
+                    for point in points:
                         if point.x % grid_dbu or point.y % grid_dbu:
                             out.setdefault((info.layer, info.datatype), []).append(point)
                 it.next()

@@ -135,26 +135,22 @@ unchanged manifest was graded under both builds:
 Today the machine grades this block (`klt signoff --manifest`, committed
 `signoff-report.json`):
 
-- **met, 8 of 11: item 1 (Design sources), item 2 (Layout), item 4 (LVS
-  clean), item 7 (Post-layout verification), item 8 (Characterization report),
-  item 9 (Testbenches shipped), item 10 (Repo hygiene), item 11 (Power
-  delivery, structural)**
+- **met, 7 of 11: item 1 (Design sources), item 2 (Layout), item 4 (LVS
+  clean), item 8 (Characterization report), item 9 (Testbenches shipped),
+  item 10 (Repo hygiene), item 11 (Power delivery, structural)**
 - **unmet: item 3 (DRC clean, `check_failed`), item 5 (`check_failed`), item 6
   (`negative_control_not_detected`)**
+- **`no_evidence`: item 7 (Post-layout verification), citation withdrawn**
 
 Item 3 has been `unmet` since 2026-12-25 (issue #679): the manifest now cites
 the PDK-deck DRC report, which finds violations (see the item-3 section).
 
-Item 7 turned `met` on 2026-12-19, when the first `klt pex` report was
-cited (issue #70); until then item 7 was `no_evidence`. `met` there means the post-layout re-simulation exists and is
-pinned to the current layout, not that any spec row passes post-layout (see
-the item-7 section). **Since issue #677 the second half does not hold: the
-layout was rebuilt on the manufacturing grid on 2026-12-25 and the cited
-report pins the previous GDS.** The grader still reads the item `met` (it
-checks the manifest pin against the report's own record), and
-`verify-report.py` fails on exactly that citation until the campaign is
-rerun on the current GDS; of three reruns that day the Spot fleet refused
-two and never admitted the third (see the item-7 section).
+Item 7 was `met` from 2026-12-19, when the first `klt pex` report was cited
+(issue #70), until issue #677 rebuilt the layout on the manufacturing grid on
+2026-12-25. That report pins the previous GDS, so the citation is withdrawn
+and the item reads `no_evidence` until the campaign is rerun on the current
+GDS; of three reruns that day the Spot fleet refused two and never admitted
+the third (see the item-7 section).
 
 The block therefore still grades **below T1** (`tier: null`, exit `3`).
 
@@ -424,29 +420,24 @@ and a pilot (N = 40, DR-0043 extraction): 11 of 12 measurement verdicts detected
 `unratified_rows` (`met` once DR-0019 is ratified); this committed report is unchanged and the re-grade
 stays with #202.
 
-### met — item 7 (Post-layout verification): the `klt pex` report of 2026-12-19
+### no_evidence — item 7 (Post-layout verification): withdrawn until the rerun lands
 
-Cited since 2026-12-19 (issue #70):
+Cited from 2026-12-19 (issue #70) to 2026-12-25 (issue #677):
 `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.klt-pex.json`,
 a `klt pex` envelope (kind `pex`, `check_status: pass`), pinned in the
-manifest by the sha256 of the layout it ran on — `2452839b…`, which item 2
-pinned until issue #677, i.e. `layout/cells/rcosc_top.gds` as it stood (the
-DR-0056 trim-bank build) — and re-hashed on both sides by the grader:
-`input_verified: true`, every schematic-side input `verified`. It is the
-first `klt pex` report this repo has cited; until it landed the item read
-`no_evidence` (history below).
+manifest by the sha256 of the layout it ran on — `2452839b…`,
+`layout/cells/rcosc_top.gds` as it stood then (the DR-0056 trim-bank build).
+It is the first `klt pex` report this repo cited.
 
-**Stale for the current GDS since issue #677 (2026-12-25).** The layout was
-rebuilt with every vertex on the manufacturing grid (`189dc35c…`), so the
-pin above — the same hash item 2 carried until then — no longer matches item
-2's, and `verify-report.py` fails on this one citation ("refresh the
-evidence, then re-pin and re-grade") until the campaign is rerun. It was
-rerun three times that day with the command in each attempt's `COMMAND.txt`
-(same requests, client and pins; `--wait-for-capacity` 600 s, 3000 s and
-1800 s): the fleet refused the first two with `batch_no_capacity` after 3
-and 7 launch attempts, and the third was still `pending` when its client
-was stopped. No job ran, and `rcosc_top.klt-pex.json` is empty in each. The
-records are
+**Withdrawn.** The layout was rebuilt with every vertex on the manufacturing
+grid (`189dc35c…`), so there is no post-layout evidence on the current GDS.
+The manifest carries no item-7 entry and `verify-report.py` sets
+`ITEM7_WITHDRAWN`. The campaign was rerun three times on 2026-12-25 with the
+command in each attempt's `COMMAND.txt` (same requests, client and pins;
+`--wait-for-capacity` 600 s, 3000 s and 1800 s): the fleet refused the first
+two with `batch_no_capacity` after 3 and 7 launch attempts, and the third was
+still `pending` when its client was stopped. No job ran, and
+`rcosc_top.klt-pex.json` is empty in each. The records are
 `20261225T182919Z-klt-pex`, `20261225T184554Z-klt-pex` and
 `20261225T194100Z-klt-pex` under
 `sim/pvt-postlayout/results/` ([`sim/pvt-postlayout/README.md`](../sim/pvt-postlayout/README.md)). What did
@@ -455,10 +446,13 @@ devices, the trim ladder at the snapped lengths (97122.5 Ω against
 97121.5 Ω drawn before, +1.0 Ω) and parasitics whose geometry moved by at
 most 2 nm. The rerun is therefore expected to reproduce the figures below,
 but that is a prediction, not a measurement, and nothing below was measured
-on the current GDS. To finish the refresh: rerun `COMMAND.txt` into a new run
-directory when the fleet has capacity, re-pin this citation and item 7 of
-`block-manifest.json` to the new report's layout hash, re-point
-`ITEM7_REPORT` in `verify-report.py`, and re-grade.
+on the current GDS.
+
+**To re-cite:** rerun `COMMAND.txt` into a new run directory when the fleet
+has capacity, add item 7 back to `block-manifest.json` pinned to the new
+report's layout hash, set `ITEM7_WITHDRAWN = False` and re-point
+`PINNED_ARTIFACTS["7"]` in `verify-report.py`, and re-grade. The rest of this
+section describes the 2026-12-19 report, of the previous GDS.
 
 **What ran.** The command is the directory's `COMMAND.txt`: the 2026-10-14
 command verbatim but for the client and `--wait-for-capacity 600` — `klt pex`
@@ -499,10 +493,10 @@ the design is separate work and not this item's.
 
 **`pass` is not an accuracy verdict.** The requests declare no `limits` (the
 ratified accuracy rows are post-trim percentages against a calibrated
-reference, not per-corner limits), so `klt signoff` passes item 7 because
+reference, not per-corner limits), so `klt signoff` passed item 7 because
 the report compared both legs, and `klt pex` passes every row that returned
-a number. `met` here means a post-layout re-simulation of the committed
-layout exists and is pinned to it; it does not say any spec row passes
+a number. `met` there meant a post-layout re-simulation of the committed
+layout existed and was pinned to it; it did not say any spec row passes
 post-layout. The spec rows remain item 5's business (`check_failed`).
 
 **`body_bias`, read from this report as the item requires:** `status:
@@ -666,8 +660,8 @@ cited envelope's recorded hash == the artifact's sha256 today. For the
 artifact-bound items (1, 2, 9, 10) it also checks the envelope's `t1_item`
 and `provenance.input.path`, that the fresh grade carries
 `artifact_binding.input_verified: true`, and that every path the two
-inventories list exists. Item 7's `klt pex` report is pinned by its layout's
-sha256 the same way, and `verify_post_layout_citation` additionally holds it
+inventories list exists. When item 7 is cited (it is withdrawn since issue
+#677), its `klt pex` report is pinned by its layout's sha256 the same way, and `verify_post_layout_citation` additionally holds it
 to its content: the committed requests, testbenches and schematic DUT, the
 whole corner subset compared on both legs by clean batch jobs, a biased
 extraction, and a fresh grade whose re-hashed inputs are all `verified`.
