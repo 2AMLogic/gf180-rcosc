@@ -761,9 +761,15 @@ class PostLayoutTests(Base):
         self.fx.manifest["evidence"]["7"]["file"] = PEX.replace("20261219T162816Z", "20261014T1000Z")
         self.assertOneProblem(self.check(), "expects")
 
-    def test_manifest_without_item7_rejected(self):
+    def test_manifest_without_item7_cannot_grade_met(self):
         del self.fx.manifest["evidence"]["7"]
-        self.assertOneProblem(self.check(), "expected to be one `klt pex` report citation")
+        self.assertOneProblem(self.check(), "absent but item 7 does not grade unmet")
+
+    def test_manifest_without_item7_accepted_when_unmet(self):
+        del self.fx.manifest["evidence"]["7"]
+        self.fx.fresh["items"][-1]["status"] = "unmet"
+        self.assertEqual(self.check(), [])
+        self.assertEqual(vr.verify_pins(self.fx.manifest), [])
 
 
 if __name__ == "__main__":

@@ -135,12 +135,16 @@ unchanged manifest was graded under both builds:
 Today the machine grades this block (`klt signoff --manifest`, committed
 `signoff-report.json`):
 
-- **met, 8 of 11: item 1 (Design sources), item 2 (Layout), item 4 (LVS
-  clean), item 7 (Post-layout verification), item 8 (Characterization report),
+- **met, 7 of 11: item 1 (Design sources), item 2 (Layout), item 4 (LVS
+  clean), item 8 (Characterization report),
   item 9 (Testbenches shipped), item 10 (Repo hygiene), item 11 (Power
   delivery, structural)**
 - **unmet: item 3 (DRC clean, `check_failed`), item 5 (`check_failed`), item 6
-  (`negative_control_not_detected`)**
+  (`negative_control_not_detected`), item 7 (`no_evidence`)**
+
+Item 7 has been `no_evidence` since 2026-12-25 (issue #676): the resistor
+redraw changed the GDS and the `klt pex` run on it has not completed, so the
+manifest cites no report.
 
 Item 3 has been `unmet` since 2026-12-25 (issue #679): the manifest now cites
 the PDK-deck DRC report, which finds violations (see the item-3 section).
@@ -409,15 +413,16 @@ and a pilot (N = 40, DR-0043 extraction): 11 of 12 measurement verdicts detected
 `unratified_rows` (`met` once DR-0019 is ratified); this committed report is unchanged and the re-grade
 stays with #202.
 
-### met — item 7 (Post-layout verification): the `klt pex` report of 2026-12-19
+### unmet — item 7 (Post-layout verification): no report on the current layout
 
-**Stale since issue #676:** this report ran on the layout before the resistor
-redraw, not on the current `layout/cells/rcosc_top.gds`. The pinned grader still
-reads `met` from the recorded pin, but `verify-report.py` fails on it until the
-`klt pex` run is repeated (see `sim/row4-hres/README.md`). The rest of this
-section describes the old report.
+**Withdrawn with issue #676.** The `klt pex` report below ran on the layout
+before the resistor redraw, so the manifest no longer cites it and item 7
+grades `no_evidence`. A repeat run on 2026-12-25 was refused by the batch
+fleet (`batch_no_capacity`, after the 600 s wait). To restore the item, finish
+that run, cite it in `block-manifest.json`, point `verify-report.py` and its
+test at it, and re-grade. The rest of this section describes the old report.
 
-Cited since 2026-12-19 (issue #70):
+Cited from 2026-12-19 (issue #70) until issue #676:
 `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.klt-pex.json`,
 a `klt pex` envelope (kind `pex`, `check_status: pass`), pinned in the
 manifest by the sha256 of the layout it ran on — the same `2452839b…` item 2

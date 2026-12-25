@@ -36,6 +36,17 @@ but that is an inference, not a result.
 - Row 4: the supply span at any die, `ff` entirely, `ss` at 3.0 / 3.3 V.
 - The `klt pex` 27-corner report (T1 item 7).
 
+## Second attempt (2026-12-25, about 21:04-21:25 UTC)
+
+Neither run produced a result, and no output of either is committed.
+
+- `klt pex` (27 corners): refused with `batch_no_capacity` after the 600 s wait.
+- Row 4 stage set: all 9 requests were submitted, but the client was stopped at
+  its 20-minute limit before any report was collected. Job ids:
+  `klt-sim-04005d5b8080`, `89e71b91ce3e`, `ebe6435de32c`, `674ab10ab7e7`,
+  `000297458551`, `869ae9a69073`, `2a16422930bc`, `0edcb10965a6`,
+  `477128e69b81` (each with the `klt-sim-` prefix).
+
 ## To finish
 
 ```

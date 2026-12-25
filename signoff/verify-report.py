@@ -340,6 +340,10 @@ def verify_pins(manifest: dict) -> list[str]:
     for item, (envelope_path, artifact_path) in PINNED_ARTIFACTS.items():
         label = f"item {item} citation"
         entry = evidence.get(item)
+        # Item 7 may be uncited (no current `klt pex` report);
+        # verify_post_layout_citation then requires that it not grade met.
+        if item == "7" and entry is None:
+            continue
         if not isinstance(entry, dict) or "content_hash" not in entry:
             problems.append(
                 f"{label} is expected to carry a content_hash pin "
@@ -655,6 +659,13 @@ def verify_post_layout_citation(
     problems: list[str] = []
     entry = (manifest.get("evidence") or {}).get("7")
     expected_report = ITEM7_REPORT.relative_to(REPO_ROOT).as_posix()
+    item7 = next(
+        (it for it in fresh.get("items", []) if str(it.get("id")) == "7"), None
+    )
+    if entry is None:
+        if not item7 or item7.get("status") == "met":
+            problems.append(f"{label} is absent but item 7 does not grade unmet")
+        return problems
     if not isinstance(entry, dict) or "content_hash" not in entry:
         problems.append(
             f"{label} is expected to be one `klt pex` report citation "
@@ -954,11 +965,8 @@ def verify_post_layout_citation(
             "re-state the claim, or re-run with the bodies tied"
         )
 
-    row = next(
-        (it for it in fresh.get("items", []) if str(it.get("id")) == "7"), None
-    )
-    citation = (row or {}).get("citation") or {}
-    if not row or row.get("status") != "met" or citation.get("kind") != "pex":
+    citation = (item7 or {}).get("citation") or {}
+    if not item7 or item7.get("status") != "met" or citation.get("kind") != "pex":
         problems.append(
             "item 7 does not grade met on a `pex` citation (re-grade per "
             "signoff/README.md's refresh contract)"
@@ -1144,10 +1152,13 @@ def main() -> None:
     tier = fresh["tier"] or f"below T1 ({t1_met}/{t1_total} T1 items met)"
     print(f"OK: fresh klt signoff grade == committed signoff/signoff-report.json")
     print(f"OK: every pinned citation's content_hash matches the current artifact bytes")
-    print(
-        "OK: item 7's cited klt pex report compares the full corner subset on "
-        "both legs, on a biased extraction, from verified inputs"
-    )
+    if "7" in manifest["evidence"]:
+        print(
+            "OK: item 7's cited klt pex report compares the full corner subset on "
+            "both legs, on a biased extraction, from verified inputs"
+        )
+    else:
+        print("OK: item 7 is uncited and does not grade met")
     print(f"OK: items {', '.join(ARTIFACT_BOUND_ITEMS)} that grade met are bound to their audited artifact (input_verified)")
     print(f"OK: every path the committed inventories list exists")
     print(f"OK: signoff workflow keeps both triggers, its ref group, and cancel-in-progress: false")
