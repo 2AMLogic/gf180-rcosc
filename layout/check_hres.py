@@ -47,7 +47,10 @@ def check(gds: Path) -> tuple[int, list[str]]:
     layout.read(str(gds))
     if abs(layout.dbu - 0.001) > 1e-12:
         return 0, [f"database unit is {layout.dbu} um, expected 0.001"]
-    top = layout.top_cell()
+    tops = layout.top_cells()
+    if len(tops) != 1:
+        return 0, [f"expected one top cell, got {sorted(c.name for c in tops)}"]
+    top = tops[0]
     reg = {
         name: kdb.Region(top.begin_shapes_rec(layout.layer(*ld))).merged()
         for name, ld in LAYERS.items()

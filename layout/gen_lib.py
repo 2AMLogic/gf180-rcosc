@@ -113,6 +113,13 @@ def _um_to_dbu(value_um: float) -> int:
     return int(round(value_um / DBU_UM))
 
 
+def _hres_length_dbu(length_um: float) -> int:
+    """A high-sheet resistor's body length in database units. Half-nm ties
+    round up (XR1 is 1496.5 nm), matching the value the previous geometry
+    extracted."""
+    return math.floor(length_um / DBU_UM + 0.5 + 1e-6)
+
+
 @dataclass
 class Port:
     x_um: float
@@ -214,7 +221,7 @@ class Composer:
         """The poly extent (x0,y0,x1,y1 in um) of the resistor
         `place_high_sheet_resistor()` draws, for row placement. The implant and
         marker layers overhang it by at most `HRES_RESISTOR_ENC_UM`."""
-        total = math.floor(length_um / DBU_UM + 0.5 + 1e-6) + 2 * _um_to_dbu(HRES_HEAD_UM)
+        total = _hres_length_dbu(length_um) + 2 * _um_to_dbu(HRES_HEAD_UM)
         return (0.0, 0.0, total * DBU_UM, width_um)
 
     def place_high_sheet_resistor(
@@ -237,9 +244,7 @@ class Composer:
         geometry, not a PCell proxy, so it survives later `klt gen` calls."""
         self._unique += 1
         cell = self.layout.create_cell(f"{label}_{self._unique}")
-        # Half-nm ties round up (XR1 is 1496.5 nm), matching the value the
-        # previous geometry extracted.
-        length = math.floor(length_um / DBU_UM + 0.5 + 1e-6)
+        length = _hres_length_dbu(length_um)
         width = _um_to_dbu(width_um)
         head = _um_to_dbu(HRES_HEAD_UM)
         total = length + 2 * head
