@@ -49,8 +49,8 @@ from _request_builder import build_request  # noqa: E402
 from harness.bench import INTEG_LINES, STAT_PARAMS, fosc_meas, iq_run_measurements, trim_pin_sources  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 
-# the extraction of the committed layout: its report pins the GDS sha256
-DUT = REPO / "sim" / "pvt-postlayout" / "results" / "20261225T175000Z-klt-pex" / "rcosc_top.pex.spice"
+# The tap map records the SHA-256 of both the GDS and this extracted deck.
+DUT = REPO / "sim" / "pvt-postlayout" / "results" / "20261225T214700Z-klt-pex" / "rcosc_top.pex.spice"
 MAP = REPO / "layout" / "power" / "rcosc_top.supply-taps.json"
 VDD = 3.6            # the worst supply the specification grades
 CODES = (0x00, 0x4D, 0x80, 0xA3, 0xBC, 0xC0, 0xE0, 0xF0, 0xFF)

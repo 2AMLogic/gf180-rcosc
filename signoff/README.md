@@ -453,9 +453,11 @@ A further attempt on the combined #677 and #675 GDS
 (`20261225T214700Z-klt-pex`, `--wait-for-capacity` 420 s) was refused with
 `batch_no_capacity` after 5 launch attempts. It kept the extracted deck only.
 
-**To re-cite:** rerun `COMMAND.txt` into a new run directory when the fleet
-has capacity, add item 7 back to `block-manifest.json` pinned to the new
-report's layout hash, set `ITEM7_WITHDRAWN = False` and re-point
+**To re-cite**, use the combined layout's `COMMAND.txt` with a capacity wait
+of at least 600 s (`--wait-for-capacity 600`) and all output paths in a new
+run directory. After a successful 27-point run, add item 7 back to
+`block-manifest.json` pinned to the new report's layout hash, set
+`ITEM7_WITHDRAWN = False` and re-point
 `PINNED_ARTIFACTS["7"]` in `verify-report.py`, and re-grade. The rest of this
 section describes the 2026-12-19 report, of the previous GDS.
 

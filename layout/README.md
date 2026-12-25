@@ -27,14 +27,13 @@ with klt's PCell library loaded would otherwise redraw each cell with its own
 generator), and imported cells are renamed on a name clash.
 `check_gate_geometry.py` (run by `run_checks.sh` and the `Cell generator`
 workflow) guards the three dimensions, which the pinned curated deck has no rule
-for. PDK-deck result: [`drc-crosscheck/2026-12-25-issue675/`](drc-crosscheck/2026-12-25-issue675/README.md)
+for. PDK-deck result: [`drc-crosscheck/2026-12-25-issue675-grid/`](drc-crosscheck/2026-12-25-issue675-grid/README.md)
 -- `rcosc_top` is still not DRC clean (#674, #676, #678).
-**Post-layout evidence has not been rerun on this GDS:** the 27-point `klt pex`
-grid, the trim calibration / stage / running-Iq runs and the supply-tap
-currents were refused by the batch fleet for capacity, so every post-layout
-frequency, current and trim number in this file and under `sim/` describes an
-earlier layout. The one exception is a single-point probe,
-`sim/pvt-postlayout/results/20261225T194500Z-klt-pex-probe/`.
+**Post-layout simulations on the combined #675 and #677 GDS are still owed.**
+The fleet refused the 27-point PEX run for capacity. The single-point probe in
+`sim/pvt-postlayout/results/20261225T194500Z-klt-pex-probe/` used the
+pre-grid-snap GDS (`b52a8df8…`). The trim and supply-current requests also
+need fresh inputs for the combined layout.
 
 **Not DRC clean under the PDK deck (2026-12-25, issue #672).** Every "DRC
 clean" in this file refers to the older curated deck, which lacks the rules
@@ -821,9 +820,10 @@ GDS resolved into supply taps, checked against the GDS and the extraction of
 it.** It answers what the strap `PORT` tables cannot: which riser under the
 rail feeds which device, so that a measured current can be followed to one
 via. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
-extraction whose report pins that GDS,
-`sim/pvt-postlayout/results/20261225T214700Z-klt-pex/rcosc_top.pex.spice`
-(extracted from this GDS; the currents below were measured on the previous one).
+extracted deck,
+`sim/pvt-postlayout/results/20261225T214700Z-klt-pex/rcosc_top.pex.spice`.
+The tap map records the SHA-256 of both inputs. The currents below were
+measured on the previous layout.
 
 | | |
 |---|---|

@@ -7,8 +7,11 @@ Run (CI: .github/workflows/offline-suites.yml, supply-em-offline):
 
     python3 -I -m pytest -p no:cacheprovider sim/supply-em/test_gen_tap_iq_requests.py
 """
+import hashlib
 import importlib.util
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -72,6 +75,21 @@ def test_an_arm_under_two_taps_is_refused(tmp_path):
     ghost["nets"]["vss"]["taps"][0]["fed_terminals"].append(["X$9", 0, "vss__t9", "sd"])
     with pytest.raises(AssertionError, match="rewrote 4 terminals, the map wants 5"):
         gen.probed_dut(DECK, ghost)
+
+
+def test_cli_defaults_generate_from_the_committed_layout(tmp_path):
+    subprocess.run(
+        [sys.executable, "-I", str(HERE / "gen_tap_iq_requests.py"), str(tmp_path),
+         "--units", "ff:0xFF"],
+        check=True,
+    )
+    record = dict(line.split(": ", 1) for line in (tmp_path / "dut.txt").read_text().splitlines())
+    layout = gen.REPO / "layout" / "cells" / "rcosc_top.gds"
+    assert record["gds_sha256"] == hashlib.sha256(layout.read_bytes()).hexdigest()
+    deck = gen.REPO / record["source_dut"]
+    assert record["source_dut_sha256"] == hashlib.sha256(deck.read_bytes()).hexdigest()
+    request = json.loads((tmp_path / "request_units_v36.json").read_text())
+    assert len(request["corners"]["units"]) == 2
 
 
 def test_generate_writes_one_request_per_code_and_process(tmp_path, monkeypatch):
