@@ -104,3 +104,11 @@ jobs:
           uv run --no-project \
             --with "klayout-tools==0.4.0" --with "klayout==0.30.12" \
             python3 layout/build_cells.py --check
+
+      # Implant and body-tap check (issue #674): PDK-free, and the only gate
+      # that sees a missing implant or a floating substrate tap (LVS and the
+      # supply ERC see neither).
+      - name: check_implants.py (implants and body taps, with negative controls)
+        run: |
+          uv run --no-project --with "klayout==0.30.12" --with pytest \
+            python -m pytest -q layout/test_check_implants.py

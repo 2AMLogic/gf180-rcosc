@@ -62,8 +62,13 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 
 ## The taps of the committed layout
 
-The deck is `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.pex.spice`,
-whose report pins the committed GDS by sha256. Every riser is 0.42 um wide at
+The deck is `sim/pvt-postlayout/results/20261225T182200Z-extract/rcosc_top.pex.spice`,
+extracted from the committed GDS. **The currents and verdict in this file were
+measured on the previous layout** (before issue #674 added implants and body
+taps, deck `20261219T162816Z-klt-pex`) and have not been re-measured. The
+rails, risers and Via1/Via2 cuts are unchanged; the contact counts below now
+include the body-tap contacts on each tap's Metal1, which carry no device
+supply current, and the `vss` taps also feed NMOS and resistor bulks. Every riser is 0.42 um wide at
 its narrowest and every Via2 on a rail is one 0.26 um cut. The latch devices'
 risers look 2.18 um (`vdd`) or 2.03 um (`vss`) wide in a bounding box, but
 only a 0.42 um tall foot at the device is that wide; the column above it is
@@ -71,19 +76,19 @@ only a 0.42 um tall foot at the device is that wide; the column above it is
 
 | Tap | Via2 at x (um) | Feeds | Via1 cuts | Contact cuts |
 |---|---|---|---|---|
-| `vdd_t00` | 0.210 | the `vdd` pin riser: the bias block (RBA's supply end, two pfet sources, their bodies) | 5 | 7 |
+| `vdd_t00` | 0.210 | the `vdd` pin riser: the bias block (RBA's supply end, two pfet sources, their bodies) | 5 | 13 |
 | `vdd_t01` | 418.560 | the trim bank's `p` pad: RFIX's supply end | 2 | 1 |
-| `vdd_t02` | 830.993 | the trim bank's `vdd` pad: eight inverter pfet sources and sixteen pfet bodies | 10 | 12 |
-| `vdd_t03` | 868.573 | comparator-H: three pfet sources and bodies | 5 | 7 |
-| `vdd_t04` | 916.503 | comparator-L: four pfet sources, and the bodies of its four pfets and eight nfets | 5 | 9 |
+| `vdd_t02` | 830.993 | the trim bank's `vdd` pad: eight inverter pfet sources and sixteen pfet bodies | 10 | 44 |
+| `vdd_t03` | 868.573 | comparator-H: three pfet sources and bodies | 5 | 15 |
+| `vdd_t04` | 916.503 | comparator-L: four pfet sources, and the bodies of its four pfets and eight nfets | 5 | 41 |
 | `vdd_t05` | 988.323 | latch pfet `X$70`'s source | 1 | 1 |
 | `vdd_t06` | 999.603 | latch pfet `X$72`'s source | 1 | 1 |
-| `vdd_t07` | 1013.353 | the latch's well tap: four pfet bodies | 1 | 4 |
-| `vss_t00` | 313.530 | the `vss` pin riser: the bias block (two nfet sources, two resistor ends) | 5 | 4 |
-| `vss_t01` | 437.548 | the trim bank's `vss` pad: eight inverter nfet sources | 9 | 8 |
-| `vss_t02` | 836.773 | comparator-H: the buffer nfet's source and the eight-finger tail array | 3 | 6 |
-| `vss_t03` | 899.983 | comparator-L: four nfet sources | 5 | 4 |
-| `vss_t04` | 961.623 | the discharge switch's source: the timing capacitor's discharge | 1 | 1 |
+| `vdd_t07` | 1013.353 | the latch's well tap: four pfet bodies | 1 | 12 |
+| `vss_t00` | 313.530 | the `vss` pin riser: the bias block (two nfet sources, two resistor ends) | 5 | 71 |
+| `vss_t01` | 437.548 | the trim bank's `vss` pad: eight inverter nfet sources | 9 | 40 |
+| `vss_t02` | 836.773 | comparator-H: the buffer nfet's source and the eight-finger tail array | 3 | 35 |
+| `vss_t03` | 899.983 | comparator-L: four nfet sources | 5 | 14 |
+| `vss_t04` | 961.623 | the discharge switch's source: the timing capacitor's discharge | 1 | 11 |
 | `vss_t05` to `vss_t08` | 966.963 to 982.983 | the four latch nfets' sources | 1 each | 1 each |
 | `vss_t09` | 1018.633 | the timing capacitor's other plate | 1 | 0 |
 
@@ -98,7 +103,7 @@ only: zero mean over whole periods.
 
 ```
 uv run --no-project --with klayout python3 -I layout/power/supply_taps.py \
-  --deck sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.pex.spice \
+  --deck sim/pvt-postlayout/results/20261225T182200Z-extract/rcosc_top.pex.spice \
   --out layout/power/rcosc_top.supply-taps.json [--check]
 python3 -I sim/supply-em/gen_tap_iq_requests.py sim/supply-em/results/<runid>
 cd sim/supply-em/results/<runid> && klt sim --batch-set request_*.json --backend batch \

@@ -149,6 +149,11 @@ the item-7 section).
 
 The block therefore still grades **below T1** (`tier: null`, exit `3`).
 
+Since issue #674 rebuilt the layout, item 7 is not current until its
+post-layout campaign is rerun (see its section below); item 3 reads `met` from the pinned
+deck, but the PDK deck still reports violations
+(`layout/drc-crosscheck/2026-12-25-issue674/`).
+
 Items 1, 2, 9 and 10 are met through artifact-bound generic envelopes. Each
 envelope declares `t1_item`, names its audited artifact in
 `provenance.input.path` (repo-scoped) with that artifact's sha256, and the
@@ -406,7 +411,19 @@ and a pilot (N = 40, DR-0043 extraction): 11 of 12 measurement verdicts detected
 `unratified_rows` (`met` once DR-0019 is ratified); this committed report is unchanged and the re-grade
 stays with #202.
 
-### met — item 7 (Post-layout verification): the `klt pex` report of 2026-12-19
+### not current — item 7 (Post-layout verification): the cited report predates the issue #674 layout
+
+`layout/cells/rcosc_top.gds` was rebuilt for issue #674 (implants and body
+taps). The `klt pex` report described below ran on the previous GDS, so it no
+longer counts, and no replacement exists yet: the batch fleet refused every
+submission on 2026-12-25 (only the extraction ran,
+`sim/pvt-postlayout/results/20261225T182200Z-extract/`).
+The committed
+grade still prints `met` for this row (the pinned grader reports
+`input_verified: false` without failing it), so **do not read that as met**;
+`verify-report.py` fails on this citation until the campaign is rerun. The
+text below describes the superseded report (historical).
+
 
 Cited since 2026-12-19 (issue #70):
 `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.klt-pex.json`,

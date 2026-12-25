@@ -43,7 +43,7 @@ def _replace_once(text: str, old: str, new: str) -> str:
 def test_committed_view_passes():
     errors, summary = _run()
     assert errors == []
-    assert summary.startswith("PASS: MACRO rcosc_top, CLASS BLOCK, SIZE 1042.6330 BY 111.3400 um")
+    assert summary.startswith("PASS: MACRO rcosc_top, CLASS BLOCK, SIZE 1042.6330 BY 112.5900 um")
 
 
 def test_drawn_metal_outside_the_abstract_fails(tmp_path):
@@ -71,8 +71,8 @@ def test_metal_removed_from_the_gds_fails(tmp_path):
 
 
 @pytest.mark.parametrize("old, new, named", [
-    ("SIZE 1042.6330 BY 111.3400 ;", "SIZE 1042.6330 BY 112.3400 ;", "SIZE (1042.633, 112.34)"),
-    ("FOREIGN rcosc_top 0.0000 -0.6500 ;", "FOREIGN rcosc_top 0.0000 0.0000 ;", "FOREIGN point (0, 0) um"),
+    ("SIZE 1042.6330 BY 112.5900 ;", "SIZE 1042.6330 BY 113.5900 ;", "SIZE (1042.633, 113.59)"),
+    ("FOREIGN rcosc_top 0.0000 -1.9000 ;", "FOREIGN rcosc_top 0.0000 0.0000 ;", "FOREIGN point (0, 0) um"),
     ("SYMMETRY X Y ;", "SYMMETRY X Y R90 ;", "SYMMETRY ['X', 'Y', 'R90']: layout/README.md declares"),
     ("CLASS BLOCK ;", "CLASS CORE ;", "CLASS CORE: expected BLOCK"),
     ("ORIGIN 0 0 ;", "ORIGIN 0 1 ;", "ORIGIN (0, 1): expected 0 0"),
@@ -90,7 +90,7 @@ def test_pin_moved_off_its_metal_fails(tmp_path):
     errors, _ = _run(lef=lef)
     assert any(e.startswith("clk: the socket entry at (963.693, 110.48) um on 36/10 lies in no PORT rectangle")
                for e in errors)
-    assert any(e.startswith("clk: a PORT rectangle on Metal2 at (968.483, 100.63, 968.903, 111.13) um holds no socket")
+    assert any(e.startswith("clk: a PORT rectangle on Metal2 at (968.483, 101.88, 968.903, 112.38) um holds no socket")
                for e in errors)
     assert any(e.startswith("Metal2: PIN + OBS differ") for e in errors)
 
@@ -123,7 +123,7 @@ def test_a_supply_loses_its_strap_entry(tmp_path):
     socket.write_text(json.dumps(descriptor))
     errors, _ = _run(socket=socket)
     assert "vdd: no strap entry (an entry without a label, on the pin's rail)" in errors
-    assert any(e.startswith("vdd: a PORT rectangle on Metal3 at (0, 101.32, 1013.563, 101.74) um holds no socket")
+    assert any(e.startswith("vdd: a PORT rectangle on Metal3 at (0, 102.57, 1013.563, 102.99) um holds no socket")
                for e in errors)   # the LEF still offers the rail
 
 
@@ -161,8 +161,8 @@ def test_the_report_must_pin_the_gds_and_pass(tmp_path):
 def test_the_readme_must_restate_the_view(tmp_path):
     readme = tmp_path / "README.md"
     text = (REPO / check_lef.README).read_text()
-    readme.write_text(_replace_once(text, "`Metal3 RECT 0.0000 101.3200 1013.5630 101.7400`",
-                                    "`Metal3 RECT 0.0000 101.3200 1014.5630 101.7400`"))
+    readme.write_text(_replace_once(text, "`Metal3 RECT 0.0000 102.5700 1013.5630 102.9900`",
+                                    "`Metal3 RECT 0.0000 102.5700 1014.5630 102.9900`"))
     assert any(e.startswith("layout/README.md: documents the vdd strap PORT as") for e in _run(readme=readme)[0])
 
     readme.write_text(_replace_once(text, "| N-well (21/0) | 398.93 | 27.71 | 0.00 | 21.21 |",
@@ -170,8 +170,8 @@ def test_the_readme_must_restate_the_view(tmp_path):
     assert any(e == "layout/README.md: restates the N-well (21/0) inset on the south as 1.00 um, "
                "the GDS measures 0.000 um" for e in _run(readme=readme)[0])
 
-    readme.write_text(_replace_once(text, "| `FOREIGN` | `rcosc_top 0.0000 -0.6500` |", "| `FOREIGN` | `x` |"))
-    assert any(e == "layout/README.md: restates `FOREIGN` as 'x', the LEF says 'rcosc_top 0.0000 -0.6500'"
+    readme.write_text(_replace_once(text, "| `FOREIGN` | `rcosc_top 0.0000 -1.9000` |", "| `FOREIGN` | `x` |"))
+    assert any(e == "layout/README.md: restates `FOREIGN` as 'x', the LEF says 'rcosc_top 0.0000 -1.9000'"
                for e in _run(readme=readme)[0])
 
 

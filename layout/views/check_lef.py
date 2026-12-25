@@ -311,7 +311,9 @@ def validate(lef_path, gds_path, socket_path, report_path, readme_path):
         foreign_name, x, y = macro["foreign"]
         if foreign_name != TOP:
             errors.append(f"FOREIGN names {foreign_name}: expected the GDS cell {TOP}")
-        if (x, y) != gds.origin_um:
+        # In database units, as for SIZE: -1900 * 0.001 != -1.9 as floats.
+        if tuple(round(v / gds.dbu) for v in (x, y)) != tuple(
+                round(v / gds.dbu) for v in gds.origin_um):
             errors.append(f"FOREIGN point {_um((x, y))} um: expected the GDS lower-left "
                           f"{_um(gds.origin_um)} um")
     if macro["size"] is None:

@@ -26,8 +26,9 @@ Nothing is guessed. The build fails unless
   multi-finger instance gets the region its own terminals can lie in;
 * every source, drain or resistor terminal the deck puts on the supply net
   is fed by exactly one tap, through a contact under that tap's metal;
-* every bulk terminal on the supply net finds exactly one fed well tap in
-  its cell.
+* every bulk terminal on the supply net finds exactly one fed body tap in
+  its cell: an n-well tap (``well_island``) or a P+ substrate tap (Comp and
+  Pplus outside Nwell, issue #674).
 
 A terminal fed through contacts is one the deck connects to the net's
 parasitic star (``vdd__tK``); the star hub itself (``vdd``) has no geometry
@@ -56,6 +57,7 @@ import klayout.db as kdb
 LAYERS = {
     "contact": (33, 0), "metal1": (34, 0), "via1": (35, 0), "metal2": (36, 0),
     "via2": (38, 0), "metal3": (42, 0), "via3": (40, 0), "metal4": (46, 0),
+    "comp": (22, 0), "pplus": (31, 0), "nwell": (21, 0),
 }
 # (via, lower metal, upper metal), bottom of the stack first
 BRIDGES = [("via1", "metal1", "metal2"), ("via2", "metal2", "metal3"),
@@ -272,9 +274,21 @@ def trace_net(regions: dict, dbu: float, label: tuple, name: str) -> dict:
 
 
 def instances(layout, top, layer_of, dbu: float) -> tuple:
-    """Device instances as ``(name, parent, box um)`` and well taps as
-    ``(name, parent, Metal1 region)``, both in absolute placement."""
+    """Device instances as ``(name, parent, box um)`` and body taps as
+    ``(name, parent, region)``, both in absolute placement. A body tap's
+    region is what its Metal1 must overlap: a ``well_island``'s own Metal1,
+    or the Comp of a substrate tap drawn in a cell's own shapes."""
     devices, wells = [], []
+
+    def substrate_taps(cell, tr, path):
+        own = {k: kdb.Region(cell.shapes(layer_of[k])).transformed(tr) if layer_of.get(k) is not None
+               else kdb.Region() for k in ("comp", "pplus")}
+        nwell = kdb.Region()
+        if layer_of.get("nwell") is not None:
+            nwell = kdb.Region(top.begin_shapes_rec(layer_of["nwell"]))
+        taps = (own["comp"] & own["pplus"]) - nwell
+        if not taps.is_empty():
+            wells.append(("/".join(path + ["substrate_taps"]), "/".join(path), taps))
 
     def kind(cell):
         kids = [inst.cell for inst in cell.each_inst()]
@@ -287,6 +301,7 @@ def instances(layout, top, layer_of, dbu: float) -> tuple:
         return None
 
     def walk(cell, tr, path):
+        substrate_taps(cell, tr, path)
         for inst in cell.each_inst():
             t, c, k = tr * inst.cplx_trans, inst.cell, kind(inst.cell)
             if k == "device":
@@ -341,7 +356,7 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
             for wname, wcell, wshapes in wells:
                 if any(overlaps(p, q) for p in down["metal1"] for q in wshapes):
                     if well_owner.get(wcell, k) != k:
-                        raise TapError(f"{net}: cell {wcell} has well taps on two taps")
+                        raise TapError(f"{net}: cell {wcell} has body taps on two taps")
                     well_owner[wcell] = k
             if any(l == ABOVE_RAIL for l in down):
                 for d in devs:
@@ -364,7 +379,7 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
                 if h[2] == "bulk":
                     cell = fingers[dname][0].rsplit("/", 1)[0]
                     if cell not in well_owner:
-                        raise TapError(f"{net}: no fed well tap in {cell} for {dname}'s bulk terminal")
+                        raise TapError(f"{net}: no fed body tap in {cell} for {dname}'s bulk terminal")
                     fed[well_owner[cell]].append([dname, h[0], h[1], "bulk"])
                 elif len(owners) != 1:
                     raise TapError(f"{net}: terminal {dname}[{h[0]}] is fed by {len(owners)} taps, want 1")

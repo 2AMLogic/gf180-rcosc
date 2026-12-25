@@ -93,6 +93,8 @@ layout/
                          + supply ERC, writes layout/reports/*.json
                          (toolchain-pin preflight first; see Reproducing),
                          then checks the LEF abstract is current
+  check_implants.py     implant and body-tap check (issue #674), with
+                         test_check_implants.py
   test_run_checks_preflight.py
                          offline test of that preflight (fake commands,
                          no PDK, writes nothing under layout/)
@@ -282,13 +284,10 @@ What the committed report says, and on what each part rests:
   over:** this grades the *drawn-well* half only. gf180mcu has no drawn
   p-tub/substrate layer, so per `klt erc`'s own contract a substrate tie
   "cannot be declared at all: `well_layer` requires drawn geometry, so
-  only the drawn-well half of such a design is graded" — and klt
-  extract's gf180mcu deck likewise synthesizes body/well ties
-  (`vsubs`) rather than geometrically verifying drawn taps (see "LVS
-  reference netlists" below). The p-substrate half of the question is
-  outside what this run can ask; device-level body verification stays
-  with item 4's full-connectivity LVS, matching with `VDD`/`VSS` in
-  `net_correspondence` as pins. (Why `ties[]` was previously omitted and
+  only the drawn-well half of such a design is graded". The substrate half
+  is covered outside ERC, by `check_implants.py` and by item 4's LVS, which
+  only matches when the drawn P+ taps join the NMOS bulks to `vss` (see
+  "Implants and body taps" below). (Why `ties[]` was previously omitted and
   why that is obsolete under the `2b1e55e5` ERC build and later: the pre-#2169 model
   collapsed routed layouts into one island — see the gaps list below;
   the ERC build and later grader pins ship the fix, and `klt signoff`'s item 11 now
@@ -434,7 +433,7 @@ included for completeness — one worked as documented, needing no new issue):
   plain-element device, and `klt lvs` cannot compare it against the
   layout's real extracted resistor. Worked around by writing this design's
   LVS reference resistors directly in the plain-element `R` form `klt
-  extract` itself writes (`R$RBA vdd vh vsubs 50000 ppolyf_u_1k`), computed
+  extract` itself writes (`R$RBA vdd vh vss 50000 ppolyf_u_1k`), computed
   from the same parsed `r_length`/`r_width` (`build_cells.py`'s
   `_res_r_ohm`) rather than retyped. Not filed as a third issue: this is
   the same underlying gap as klayout-tools#1550 (resistor support is a
@@ -498,43 +497,40 @@ included for completeness — one worked as documented, needing no new issue):
 ## LVS reference netlists (`layout/lvs_ref/`)
 
 Not the schematic's own `X...ppolyf_u_1k...`/`X...nfet_03v3...` subckt-call
-text verbatim (beyond the resistor-conversion gap above, there is a second,
-more fundamental reason): `klt`'s curated gf180mcu extraction deck has no
-distinct substrate-tap layer, so it unconditionally ties *every* NMOS body
-and resistor bulk terminal to one synthesized global net (`vsubs`),
-regardless of what — if anything — is drawn (`klayout_tools/decks/
-gf180mcu.py`; `klayout_tools/lvs.py`'s `_body_net_warnings` docstring calls
-this "structurally unverified" for gf180mcu specifically, `deck.tap is
-None`). This design's schematic ties every resistor's third terminal and
-every relevant transistor's body to the real `vss` signal net (both a
-substrate tie *and* a real circuit node here) — comparing that literally
-against the layout's `vsubs` pseudo-net is an unconditional, unfixable-by-
-better-layout net split. `layout/lvs_ref/*.spice` therefore rewrites just
-that one terminal's net name to `vsubs` to match the deck's own model
-(pre-#50, `rcosc_trim_bank`'s reference additionally dropped the then
-bulk-only `vss` pin from its `.SUBCKT` line for the same reason; since
-issue #50's re-spin the pin is back — the per-bit inverter nfets' sources
-are a real routed `vss` net) — the **schematic itself is
-unchanged**, only the LVS bookkeeping's substrate-tie modeling. This mirrors
-`gf180-temp-por`'s own `lvs_reference.py` precedent on this exact PDK
-("the third (bulk) node is always rewritten to SUBSTRATE_NET ... regardless
-of what the schematic names there").
+text verbatim (the resistor-conversion gap above), but **every node is the
+schematic's own, bulk terminals included**. NMOS and resistor bulks read
+`vss` and PMOS bulks read `vdd`. The layout earns both: the P+ substrate
+taps and N+ n-well taps of "Implants and body taps" below. `klt`'s curated
+gf180mcu deck joins a drawn `Comp` & `Pplus` tap outside `Nwell` to its
+substrate net, so the extraction puts those bulks on `vss`; with the taps
+missing or floating they fall back to the synthesized `vsubs` global and LVS
+mismatches. (Before issue #674 nothing was drawn and the references
+rewrote these terminals to `vsubs`.)
 
-`rcosc_comparator`'s three PMOS bulk terminals are **not** rewritten to
-`vsubs`: unlike the NMOS bodies and resistor bulks above, this cell draws a
-real n-well tap (`klt gen well_island`) tying the shared PMOS well to `vdd`,
-so the layout genuinely reports those bodies on the `vdd` net and the
-schematic's own `vdd` bulk connection compares directly, no accommodation
-needed. Its `MTAIL` is written `W=16u nf=1` (the same total-width device,
-respelled — `klt`'s reference normalizer rejects `nf>1`) with the layout's
-eight drawn fingers folded back together by `klt lvs`'s
-`options.combine_devices: ["nfet"]` (see "Known `klt` gaps" above). The
-re-spun `rcosc_bias` (issue #44) carries the same two accommodations for
-the same reasons: its `P1`/`P2` pair shares a drawn n-well with a
-`well_island` tap on `vdd` (bodies compare on `vdd` directly), and its
-8-finger `N2` is respelled `W=16u nf=1` and folded at compare time by the
-`options.combine_devices: ["nfet"]` its own LVS run carries
-(`layout/run_checks.sh`).
+Multi-finger devices (`MTAIL`, `N2`, the complementary comparator's three
+pfets) are written `nf=1` at the same total width -- `klt`'s reference
+normalizer rejects `nf>1` -- and the drawn fingers are folded back together
+by `klt lvs`'s `options.combine_devices` (`layout/run_checks.sh`).
+
+## Implants and body taps (issue #674)
+
+`klt gen mos_array` at the geometry pin draws no source/drain implant, so
+`build_cells.py` draws them (`_add_implants_and_taps`): Nplus or Pplus over
+every transistor's `Comp`, extended 0.23 um (NP.5a gate overlap, NP.5b
+extension), and one body tap directly below every transistor -- `Comp` with
+contacts, P+ under an NMOS, N+ under a PMOS inside the group n-well, which
+now reaches y = -1.90. The taps of one kind share a Metal1 strap at
+y = -1.10: the substrate strap is fed from an NMOS source on `vss`, the well
+strap from the `well_island` tap on `vdd`. Each tap is 0.8 um below its
+device, well inside the 20 um of DF.13/DF.14. The `well_island` taps'
+Nplus is redrawn with 0.16 um extension. (The generator cells are still
+named `pwell_tap_*`; they are n-well ties.)
+
+`layout/check_implants.py` (run by `run_checks.sh`, and in CI with negative
+controls by `test_check_implants.py`) checks the drawn geometry without a
+PDK: every `Comp` under exactly the right implant, every substrate tap
+traced through contact and metal to `vss`, every well tap to `vdd`, and a
+tap within 20 um of every device.
 
 `rcosc_top`'s reference is written hierarchically (`XXBIAS`/`XXTRIM`/
 `XXCMPH`/`XXCMPL` subcircuit calls, reading like the schematic) but compared
@@ -591,20 +587,21 @@ the committed GDS limits what the abstract can promise, that is filed as
 
 ### The frame and the header
 
-The GDS bounding box is x 0 to 1042.633 and y **-0.65** to 110.69. Its
-lower-left corner is not at the origin, because the n-wells of the bottom row
-come 0.65 um below the lowest diffusion. The LEF puts that corner at
-`ORIGIN 0 0` and records in `FOREIGN` the GDS point it sits on, so a LEF
-coordinate is the GDS coordinate with 0.65 added to *y*. A reader that
-honours `FOREIGN` (KLayout's LEF/DEF reader, the one `klt place-and-route`
-merges a DEF through) lands the GDS content on the placed `SIZE` box.
+The GDS bounding box is x 0 to 1042.633 and y **-1.90** to 110.69. Its
+lower-left corner is not at the origin, because the bottom row's body taps
+(issue #674) and the n-wells around them lie below the device row. The LEF
+puts that corner at `ORIGIN 0 0` and records in `FOREIGN` the GDS point it
+sits on, so a LEF coordinate is the GDS coordinate with 1.90 added to *y*. A
+reader that honours `FOREIGN` (KLayout's LEF/DEF reader, the one `klt
+place-and-route` merges a DEF through) lands the GDS content on the placed
+`SIZE` box.
 
 | LEF statement | Value |
 |---|---|
 | `CLASS` | `BLOCK` |
 | `ORIGIN` | `0 0` |
-| `FOREIGN` | `rcosc_top 0.0000 -0.6500` |
-| `SIZE` | `1042.6330 BY 111.3400` |
+| `FOREIGN` | `rcosc_top 0.0000 -1.9000` |
+| `SIZE` | `1042.6330 BY 112.5900` |
 | `SYMMETRY` | `X Y` |
 
 `check_lef.py` reads this table and the strap and keep-away tables below. A
@@ -615,17 +612,17 @@ cannot go stale while the view is checked.
 
 | Pin | `DIRECTION` / `USE` | GDS label (um) | Metal2 `PORT`, LEF frame (um) | Metal3 `PORT`, LEF frame (um) |
 |---|---|---|---|---|
-| `clk` | `OUTPUT` / `SIGNAL` | (963.693, 110.48) | x 963.483 to 963.903, y 100.63 to 111.34 | none |
-| `t0` | `INPUT` / `SIGNAL` | (434.388, 110.48) | x 434.178 to 434.598, y 103.33 to 111.34 | none |
-| `t1` | `INPUT` / `SIGNAL` | (451.185, 110.48) | x 450.975 to 451.395, y 104.23 to 111.34 | none |
-| `t2` | `INPUT` / `SIGNAL` | (469.478, 110.48) | x 469.268 to 469.688, y 105.13 to 111.34 | none |
-| `t3` | `INPUT` / `SIGNAL` | (490.764, 110.48) | x 490.554 to 490.974, y 106.03 to 111.34 | none |
-| `t4` | `INPUT` / `SIGNAL` | (518.036, 110.48) | x 517.826 to 518.246, y 106.93 to 111.34 | none |
-| `t5` | `INPUT` / `SIGNAL` | (557.280, 110.48) | x 557.070 to 557.490, y 107.83 to 111.34 | none |
-| `t6` | `INPUT` / `SIGNAL` | (620.468, 110.48) | x 620.258 to 620.678, y 108.73 to 111.34 | none |
-| `t7` | `INPUT` / `SIGNAL` | (731.543, 110.48) | x 731.333 to 731.753, y 109.63 to 111.34 | none |
-| `vdd` | `INOUT` / `POWER` | (0.210, 110.48) | x 0 to 0.42, y 101.53 to 111.34 | the strap `PORT` below |
-| `vss` | `INOUT` / `GROUND` | (313.530, 110.48) | x 313.32 to 313.74, y 102.43 to 111.34 | the strap `PORT` below |
+| `clk` | `OUTPUT` / `SIGNAL` | (963.693, 110.48) | x 963.483 to 963.903, y 101.88 to 112.59 | none |
+| `t0` | `INPUT` / `SIGNAL` | (434.388, 110.48) | x 434.178 to 434.598, y 104.58 to 112.59 | none |
+| `t1` | `INPUT` / `SIGNAL` | (451.185, 110.48) | x 450.975 to 451.395, y 105.48 to 112.59 | none |
+| `t2` | `INPUT` / `SIGNAL` | (469.478, 110.48) | x 469.268 to 469.688, y 106.38 to 112.59 | none |
+| `t3` | `INPUT` / `SIGNAL` | (490.764, 110.48) | x 490.554 to 490.974, y 107.28 to 112.59 | none |
+| `t4` | `INPUT` / `SIGNAL` | (518.036, 110.48) | x 517.826 to 518.246, y 108.18 to 112.59 | none |
+| `t5` | `INPUT` / `SIGNAL` | (557.280, 110.48) | x 557.070 to 557.490, y 109.08 to 112.59 | none |
+| `t6` | `INPUT` / `SIGNAL` | (620.468, 110.48) | x 620.258 to 620.678, y 109.98 to 112.59 | none |
+| `t7` | `INPUT` / `SIGNAL` | (731.543, 110.48) | x 731.333 to 731.753, y 110.88 to 112.59 | none |
+| `vdd` | `INOUT` / `POWER` | (0.210, 110.48) | x 0 to 0.42, y 102.78 to 112.59 | the strap `PORT` below |
+| `vss` | `INOUT` / `GROUND` | (313.530, 110.48) | x 313.32 to 313.74, y 103.68 to 112.59 | the strap `PORT` below |
 
 - **Every pin is one column of metal that reaches the north edge.** Each
   label sits on a 0.42 um wide vertical Metal2 riser ending at y 110.69 (GDS
@@ -656,8 +653,8 @@ chip supply strap lands.
 
 | Pin | Strap `PORT` |
 |---|---|
-| `vdd` | `Metal3 RECT 0.0000 101.3200 1013.5630 101.7400` |
-| `vss` | `Metal3 RECT 313.3200 102.2200 1018.8430 102.6400` |
+| `vdd` | `Metal3 RECT 0.0000 102.5700 1013.5630 102.9900` |
+| `vss` | `Metal3 RECT 313.3200 103.4700 1018.8430 103.8900` |
 
 - **Where a strap can land: anywhere along either rail, as many as the
   floorplan wants.** Both are 0.42 um wide horizontal Metal3 tracks, the
@@ -709,14 +706,14 @@ GDS resolved into supply taps, checked against the GDS and the extraction of
 it.** It answers what the strap `PORT` tables cannot: which riser under the
 rail feeds which device, so that a measured current can be followed to one
 via. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
-extraction whose report pins that GDS,
-`sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.pex.spice`.
+extraction of that GDS (no `klt pex` report yet; see that directory's README),
+`sim/pvt-postlayout/results/20261225T182200Z-extract/rcosc_top.pex.spice`.
 
 | | |
 |---|---|
 | What a tap is | One Metal2 riser under the rail with every Via2 cut on the rail above it (`via2_cuts`; one cut in the committed layout), and every device terminal that riser alone feeds |
 | `power/supply_taps.py` | Traces each supply from its label, splits the net at the rail and assigns the deck's supply terminals to taps by the contacts under each tap's metal. It needs the `klayout` module only. It fails unless every tap's metal is its own, the taps and the rail are the whole net, and every supply terminal of the deck is fed by exactly one tap |
-| `power/rcosc_top.supply-taps.json` | The result for `vdd` (8 taps, 62 terminals) and `vss` (10 taps, 31 terminals), with each riser's box and narrowest width and its Via1 and contact counts |
+| `power/rcosc_top.supply-taps.json` | The result for `vdd` (8 taps, 62 terminals) and `vss` (10 taps, 90 terminals, the NMOS and resistor bulks included since issue #674), with each riser's box and narrowest width and its Via1 and contact counts |
 | Check | `power/supply_taps.py --check` regenerates the map and compares byte for byte; `.github/workflows/offline-suites.yml` runs it (`supply-taps-offline`) with `power/test_supply_taps.py` |
 
 Two facts the trace corrects, both read from the GDS:
@@ -793,14 +790,14 @@ How far inside the `SIZE` box the nearest drawn shape of each layer stays:
 | Layer | West | East | South | North |
 |---|---|---|---|---|
 | N-well (21/0) | 398.93 | 27.71 | 0.00 | 21.21 |
-| Diffusion, COMP (22/0) | 316.13 | 28.36 | 0.65 | 50.69 |
+| Diffusion, COMP (22/0) | 316.13 | 28.36 | 0.50 | 50.69 |
 
 - Neither layer crosses the boundary.
 - **The n-well touches the south edge**: five well islands of the bottom row
-  end exactly on it. Diffusion stays 0.65 um inside on the south (y 0 and
-  above) and far inside on the other three sides. After the 180° turn of the
-  floorplan the pins are at the placed south and this well edge at the
-  placed north.
+  end exactly on it. Diffusion stays 0.5 um inside on the south (the body
+  taps, down to GDS y -1.40) and far inside on the other three sides. After
+  the 180° turn of the floorplan the pins are at the placed south and this
+  well edge at the placed north.
 
 The rules, from the GF180MCU design rules' 3.3 V column (the ones `klt drc
 --deck gf180mcu` and the PDK's own magic deck enforce):

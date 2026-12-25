@@ -25,7 +25,7 @@ st = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(st)
 
 GDS = REPO / "layout" / "cells" / "rcosc_top.gds"
-DECK = REPO / "sim" / "pvt-postlayout" / "results" / "20261219T162816Z-klt-pex" / "rcosc_top.pex.spice"
+DECK = REPO / "sim" / "pvt-postlayout" / "results" / "20261225T182200Z-extract" / "rcosc_top.pex.spice"
 MAP = HERE / "rcosc_top.supply-taps.json"
 
 DECK_TEXT = """* cell rcosc_top
@@ -139,8 +139,26 @@ def test_metal_over_a_device_the_deck_does_not_connect_is_refused(tmp_path):
 def test_a_bulk_terminal_needs_a_fed_well_tap(tmp_path):
     text = DECK_TEXT.replace("X$1 a__t0 g__t0 vdd__t0 vsubs", "X$1 a__t0 g__t0 vdd__t0 vdd__t9") \
                     .replace(".ENDS", "Rvdd_t9 vdd__t9 vdd 1.0\n.ENDS")
-    with pytest.raises(st.TapError, match="no fed well tap"):
+    with pytest.raises(st.TapError, match="no fed body tap"):
         _build(tmp_path, _layout(), text)
+
+
+@pytest.mark.parametrize("strapped", [True, False], ids=["strapped", "floating"])
+def test_a_substrate_tap_feeds_its_cells_bulk_terminals(tmp_path, strapped):
+    text = DECK_TEXT.replace("X$1 a__t0 g__t0 vdd__t0 vsubs", "X$1 a__t0 g__t0 vdd__t0 vdd__t9") \
+                    .replace(".ENDS", "Rvdd_t9 vdd__t9 vdd 1.0\n.ENDS")
+    ly = _layout()
+    top = ly.cell("rcosc_top")
+    # A P+ tap below the row, joined to the first riser's Metal1 or not.
+    _box(top, "comp", 200, -1400, 800, -800)
+    _box(top, "pplus", 40, -1560, 960, -640)
+    _box(top, "metal1", 200, -1310, 800, 0 if strapped else -900)
+    if not strapped:
+        with pytest.raises(st.TapError, match="no fed body tap"):
+            _build(tmp_path, ly, text)
+        return
+    fed = _build(tmp_path, ly, text)["nets"]["vdd"]["taps"][0]["fed_terminals"]
+    assert [g[3] for g in fed if g[0] == "X$1"] == ["sd", "bulk"]
 
 
 def test_finger_boxes_reach_to_the_neighbouring_fingers():

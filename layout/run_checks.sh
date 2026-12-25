@@ -150,6 +150,11 @@ mkdir -p "$REPORTS_DIR"
 echo "== building layout/cells/*.gds from klt gen primitives =="
 "${PYTHON[@]}" "$LAYOUT_DIR/build_cells.py"
 
+# Implants and body taps (issue #674), which neither LVS nor the supply ERC
+# below grades.
+echo "== implants and body taps (check_implants.py) =="
+"${PYTHON[@]}" "$LAYOUT_DIR/check_implants.py"
+
 CELLS=(rcosc_bias rcosc_trim_bank rcosc_comparator rcosc_comparator_p rcosc_top)
 
 declare -A PINS=(
