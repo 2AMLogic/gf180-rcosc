@@ -70,6 +70,7 @@ def check(gds: Path) -> tuple[int, list[str]]:
         if polys.count() != 1 or sabs.count() != 1:
             bad(f"expected one poly and one SAB, got {polys.count()} and {sabs.count()}")
             continue
+        # The builder draws separate rectangular poly and SAB shapes per resistor.
         poly, sab = polys.bbox(), sabs.bbox()
         if (body.bottom, body.top) != (poly.bottom, poly.top):
             bad("RES_MK does not span exactly the poly width")

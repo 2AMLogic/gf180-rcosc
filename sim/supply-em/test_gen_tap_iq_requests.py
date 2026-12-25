@@ -107,6 +107,12 @@ def _map_at(tmp_path):
     return p
 
 
+def test_defaults_generate_requests_for_the_committed_layout(tmp_path):
+    gds = gen.REPO / "layout" / "cells" / "rcosc_top.gds"
+    assert gen.load_map()["gds_sha256"] == gen.hashlib.sha256(gds.read_bytes()).hexdigest()
+    assert gen.generate(tmp_path, codes=(0xA3,), procs=("tt",)) == ["request_cA3_v36_tt.json"]
+
+
 def test_generate_refuses_a_map_built_from_another_deck(tmp_path, monkeypatch):
     deck = tmp_path / "deck.spice"
     deck.write_text(DECK)
