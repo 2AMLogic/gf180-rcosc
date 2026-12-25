@@ -70,7 +70,7 @@ def fmt(x, nd=4):
 ROWS_DEF = (("2", "r2def"), ("4", "r45def"), ("5", "r45def"))
 
 
-def defect_section(grade: Path, dirs: list[Path]) -> None:
+def defect_section(grade: Path) -> None:
     """Seeded-defect controls (issue #461): one line per measurement verdict, the nominal
     pass fraction against 0.99, the control pass fraction, and the grader's own verdict."""
     if not any((grade / f"yield_{p}_row{r}_def.json").exists() for p in ("tt", "ff", "ss") for r in ("2", "4", "5")):
@@ -209,7 +209,7 @@ def main() -> None:
               f"(main run: see per-die table), code spread sd {statistics.pstdev(column(rep, 'code_sel')):.2f}")
     print()
 
-    defect_section(grade, dirs)
+    defect_section(grade)
 
     print("## Control 3: injected-term sensitivity (MOS off)\n")
     z = find("senszero_tt", dirs)
