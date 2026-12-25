@@ -473,6 +473,17 @@ included for completeness — one worked as documented, needing no new issue):
   deck-option flavour selection (see below), just without `cap_array`'s
   row-layout/`matched_group_id` conveniences (moot here: `CTIMING` is a
   single fixed-size capacitor, not a matched array).
+- **[klayout-tools#10758](https://github.com/2AMLogic/klayout-tools/issues/10758)**
+  (*closed upstream 2026-12-24*): the curated `gf180mcu` deck graded
+  Metal5 as an ordinary inner level on the 5LM variants
+  (`metal5.width.1`, 0.28 um) where the PDK's own deck applies the
+  top-metal rules (`MT.1`, 0.44 um for `metal_top=9K`), and disclosed
+  none of it. Neither the geometry pin `run_checks.sh` runs nor the
+  released build the DRC cross-check ran has the fix, so a `clean` from
+  either says nothing about the top metal. Found here as the MiM
+  jumper's `MT.1` marker (issue #678); worked around by drawing it
+  `TOP_METAL_WIDTH_UM` wide, guarded by `layout/test_gen_lib.py` (see
+  "Top-metal width").
 - **(worked, not a gap)** `klt extract --deck-option
   mim_cap=cap_mim_1f0_m4m5_noshield` (`rcosc_top`'s `DECK_OPTIONS` in
   `run_checks.sh`) correctly selects this design's `cap_mim_1f0fF` MiM
