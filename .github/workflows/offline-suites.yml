@@ -63,7 +63,9 @@ name: Offline suites
 #     curated deck has no rule for. Its tests build synthetic GDS fixtures
 #     and, needing the geometry pin's `klayout-tools` as well, pin the
 #     resistor length disclosure table to the committed schematic and LVS
-#     tolerance.
+#     tolerance. The same job runs layout/test_gen_lib.py (issue #678): the
+#     MiM capacitor's Metal5 jumper, which the curated deck has no rule for
+#     either, is drawn at least as wide as the top metal's PDK minimum.
 # PDK-free, simulator-free,
 # cloud-free: python3 + pytest only (plus the `klayout` wheel in that one
 # job). Fixtures are synthetic (built in memory /
@@ -183,7 +185,7 @@ jobs:
       - name: Install pytest and the klayout module (the geometry pin's klayout)
         run: python3 -m pip install pytest "klayout==0.30.12"
       - name: Committed tap map matches the GDS and the extraction of it
-        run: python3 -B -I layout/power/supply_taps.py --deck sim/pvt-postlayout/results/20261225T182919Z-klt-pex/rcosc_top.pex.spice --out layout/power/rcosc_top.supply-taps.json --check
+        run: python3 -B -I layout/power/supply_taps.py --deck sim/pvt-postlayout/results/20261225T224525Z-klt-pex/rcosc_top.pex.spice --out layout/power/rcosc_top.supply-taps.json --check
       - name: Tracer tests (offline fixtures, not evidence)
         run: python3 -B -I -m pytest -p no:cacheprovider layout/power/test_supply_taps.py
 
@@ -200,4 +202,4 @@ jobs:
       - name: Every vertex of every committed cell is on the 0.005 um manufacturing grid
         run: python3 -B -I layout/check_grid.py
       - name: Checker tests (offline fixtures, not evidence)
-        run: python3 -B -I -m pytest -p no:cacheprovider layout/test_check_grid.py
+        run: python3 -B -I -m pytest -p no:cacheprovider layout/test_check_grid.py layout/test_gen_lib.py
