@@ -15,6 +15,11 @@ re-run against the bias re-spin as part of issue #44, and re-run against
 the trim re-spin as part of issue #50; the post-#57 pass against the new
 comparator cell is the pending follow-up in that series.
 
+**Not DRC clean under the PDK deck (2026-12-25, issue #672).** Every "DRC
+clean" in this file refers to the older curated deck, which lacks the rules
+`rcosc_top` violates (#675-#678; #674 is fixed). See
+[`drc-crosscheck/2026-12-25-issue674/`](drc-crosscheck/2026-12-25-issue674/README.md).
+
 **Current with the issue #337 `w2.5r75` trim bank (adopted by the operator
 ruling of 2026-12-06, [DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md);
 landed in the schematic, netlist and layout by [DR-0054](../spec/decision-records/0054-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md)):**

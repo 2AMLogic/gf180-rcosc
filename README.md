@@ -9,10 +9,13 @@ open-source xschem + ngspice flow.
 **Status: spec ratified; T1 not awarded.**
 <!-- current-t1-status:begin -->
 The graded T1 verdict in
-[`signoff/signoff-report.json`](signoff/signoff-report.json) is **9 of 11
-items met, tier not yet awarded** — items 5 (corner verification) and 6
-(Monte Carlo) are unmet, with reasons `check_failed` and
-`negative_control_not_detected`. The grade rests on the 2026-11-06
+[`signoff/signoff-report.json`](signoff/signoff-report.json) is **8 of 11
+items met, tier not yet awarded** — items 3 (DRC), 5 (corner verification)
+and 6 (Monte Carlo) are unmet, with reasons `check_failed`, `check_failed`
+and `negative_control_not_detected`. Item 3 cites the PDK-deck DRC report,
+which finds violations: the top cell is not DRC clean
+([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674)–[#678](https://github.com/2AMLogic/gf180-rcosc/issues/678)).
+The grade rests on the 2026-11-06
 campaigns and the 2026-12-19 post-layout run. Item 5, on
 [`sim/item5/results/20261106T051832Z/`](sim/item5/results/20261106T051832Z/summary.md)
 (trim code `0xA9` held across corners): **post-trim accuracy** — rows 4
@@ -33,6 +36,8 @@ slower at every point** at trim `0xA3` (39.36–71.78 MHz schematic against
 28.30–48.75 MHz extracted, mean −29.97 %). `met` there means the
 post-layout re-simulation exists and is pinned to the current layout; no
 spec row is claimed post-layout.
+**Not current since issue #674:** the layout was rebuilt and this campaign has
+not been rerun, so it describes the previous GDS.
 The design has moved since this grade — the current row-by-row position
 is in [`docs/ROADMAP.md`](docs/ROADMAP.md) (§ "Where it stands") and
 [`signoff/README.md`](signoff/README.md) (§ "Current verdict, and the
@@ -41,8 +46,8 @@ none of it is re-graded, so this verdict stands as the record of truth.
 <!-- current-t1-status:end -->
 The target spec (frequency, trim math, PVT accuracy budget) is ratified —
 see below and [`spec/`](spec/README.md). Schematic capture, the PVT-corner
-campaign and DRC-clean/LVS-matched layout are committed (see the maturity
-ladder below).
+campaign and an LVS-matched layout are committed; the layout is **not** DRC
+clean under the PDK deck (see the maturity ladder below).
 
 **Built agent-native.** Every specification, decision record, testbench, and
 line of documentation here is produced by AI agents working from a ratified
@@ -127,11 +132,13 @@ would supersede them.
 Maturity ladder: spec ratified → schematic simulated across PVT → layout
 DRC/LVS-clean → post-layout re-verification → shuttle seat → measured
 silicon. **Current position: spec ratified, schematic simulated across
-PVT, layout DRC/LVS-clean — rebuilt for the comparator-H mirror-load
+PVT, layout LVS-clean but not DRC clean under the PDK deck
+([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674)–[#678](https://github.com/2AMLogic/gf180-rcosc/issues/678);
+its DRC-clean results are from the older curated deck only) — rebuilt for the comparator-H mirror-load
 change (L 1.0 → 0.7 µm,
 [DR-0039](spec/decision-records/0039-row5-comparator-h-mirror-load-l07-landed-in-schematic-and-netlist-layout-lvs-not-rebuilt.md),
 [DR-0042](spec/decision-records/0042-row5-comparator-h-mirror-load-l07-layout-rebuilt-drc-clean-lvs-match-extraction-reconfirm-and-mismatch-open.md))
-— with the graded T1 verdict at 9 of 11 items met (status block
+— with the graded T1 verdict at 8 of 11 items met (status block
 above). The post-grade design position, by ratified row
 ([`docs/ROADMAP.md`](docs/ROADMAP.md) § "Where it stands";
 [`signoff/README.md`](signoff/README.md) § "Current verdict, and the
