@@ -139,7 +139,7 @@ def bench_lines(code, vdd, stages_devices, dut="rcosc_top_probed.spice"):
             + "* per-stage integrators are inside the probed DUT; pins pq_<stage> expose v(qint_<stage>)\n")
 
 
-def make_request(tag, code, procs, stages_devices):
+def make_request(tag, procs, stages_devices):
     vdd = VDD[tag.split("_")[1]]
     r = build_request(f"tb_{tag}.spice", netlist_source="extracted",
                       corners={"process": [{"name": p, "sections": process_sections(p)} for p in procs],
@@ -178,7 +178,7 @@ def generate(out: Path, map_path: Path, sets=None):
         f"vdd_side_devices: {m['vdd_side_summary']['devices']} terminals: {m['vdd_side_summary']['terminals']}\n")
     names = []
     for tag, code, procs in (sets or SETS):
-        (out / f"request_{tag}.json").write_text(json.dumps(make_request(tag, code, procs, stages_devices), indent=2) + "\n")
+        (out / f"request_{tag}.json").write_text(json.dumps(make_request(tag, procs, stages_devices), indent=2) + "\n")
         (out / f"tb_{tag}.spice").write_text(bench_lines(code, VDD[tag.split("_")[1]], stages_devices))
         names.append(f"request_{tag}.json")
     return names

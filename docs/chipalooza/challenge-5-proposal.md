@@ -34,8 +34,10 @@
 > record (fs/−40 °C no-oscillation points) are cleared at `0xA4`.
 
 **Status of this repository:** the ratified spec, a full schematic, a full
-PVT-corner simulation campaign, and a DRC-clean/LVS-matched GDS for the
-entire `rcosc_top` hierarchy are all committed, plus a first post-layout
+PVT-corner simulation campaign, and an LVS-matched GDS for the
+entire `rcosc_top` hierarchy are all committed (the GDS is **not** DRC clean
+under the PDK deck; see
+[`layout/drc-crosscheck/2026-12-25/`](../../layout/drc-crosscheck/2026-12-25/README.md)), plus a first post-layout
 (parasitic-extracted) PVT re-verification pass. Nothing has been fabricated
 and nothing has been measured on silicon. Two ratified spec rows are not
 met by the current design — trim range and both post-trim accuracy rows —

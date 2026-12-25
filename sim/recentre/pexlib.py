@@ -103,8 +103,7 @@ def classify(card: str) -> str | None:
     return None
 
 
-def variant(cards: list[str], drop: set[str], *, tie_substrate: bool = False,
-            devices_only_bulk: bool = False) -> list[str]:
+def variant(cards: list[str], drop: set[str], *, tie_substrate: bool = False) -> list[str]:
     """Copy of the cards with every parasitic card of the listed groups
     removed.  Parasitic capacitors are deleted; parasitic star resistors are
     replaced by 1 mohm (deleting them would disconnect the device terminals

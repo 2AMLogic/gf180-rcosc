@@ -102,7 +102,7 @@ PINNED_ARTIFACTS = {
         REPO_ROOT / "layout" / "cells" / "rcosc_top.gds",
     ),
     "3": (
-        REPO_ROOT / "layout" / "reports" / "rcosc_top.drc.json",
+        REPO_ROOT / "layout" / "reports" / "rcosc_top.drc-pdk.json",
         REPO_ROOT / "layout" / "cells" / "rcosc_top.gds",
     ),
     "7": (

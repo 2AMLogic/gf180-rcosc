@@ -57,7 +57,7 @@ def bench(code: int, vdd: float) -> str:
     return "\n".join(L) + "\n"
 
 
-def base_request(netlist: str, proc: str, temps: list[float], vdd: float, tstop: str) -> dict:
+def base_request(netlist: str, proc: str, temps: list[float], tstop: str) -> dict:
     return build_request(netlist, netlist_source="extracted",
                          corners={"process": sections(proc), "temperature_c": temps},
                          analysis={"kind": "tran", "args": f"200p {tstop}"},
@@ -99,7 +99,7 @@ def main() -> int:
             for c in codes.split(","):
                 c = int(c, 0)
                 net = f"tb_{proc}_c{c:02X}.spice"
-                req = base_request(net, proc, [27.0], 3.3, "1200n") | {"measurements": fosc_meas(3.3)}
+                req = base_request(net, proc, [27.0], "1200n") | {"measurements": fosc_meas(3.3)}
                 emit("calib_27C_3p3V", f"{proc}_c{c:02X}", req, bench(c, 3.3))
     elif mode == "stage":
         codes = {p: int(v, 0) for p, v in (kv.split("=") for kv in sys.argv[4].split(","))}
@@ -108,14 +108,14 @@ def main() -> int:
             for vdd in VDDS:
                 stem = f"{proc}_{vdd_tag(vdd)}"
                 net = f"tb_{stem}.spice"
-                req = base_request(net, proc, TEMPS, vdd, "1200n") | {"measurements": fosc_meas(vdd)}
+                req = base_request(net, proc, TEMPS, "1200n") | {"measurements": fosc_meas(vdd)}
                 emit("stage", stem, req, bench(c, vdd))
     else:  # iq
         for c in (int(a, 0) for a in sys.argv[4:]):
             for vdd in VDDS:
                 stem = f"c{c:02X}_{vdd_tag(vdd)}"
                 net = f"tb_{stem}.spice"
-                req = base_request(net, "tt", TEMPS, vdd, "4000n")
+                req = base_request(net, "tt", TEMPS, "4000n")
                 req["corners"] = {"process": [s for p in PROCS for s in sections(p)], "temperature_c": TEMPS}
                 req["measurements"] = fosc_meas(vdd)[:2] + iq_run_measurements(vdd)
                 emit("iq", stem, req, bench(c, vdd) + INTEG_LINES)
