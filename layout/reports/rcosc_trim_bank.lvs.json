@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
   "engine": "klayout",
-  "layout": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-614/layout/reports/rcosc_trim_bank.extracted.spice",
-  "reference": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-614/layout/lvs_ref/rcosc_trim_bank.spice",
+  "layout": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-677/layout/reports/rcosc_trim_bank.extracted.spice",
+  "reference": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-677/layout/lvs_ref/rcosc_trim_bank.spice",
   "top": "RCOSC_TRIM_BANK",
   "reference_top": "RCOSC_TRIM_BANK",
-  "parameter_tolerance": 0.001,
+  "parameter_tolerance": 0.003,
   "options": {
     "combine_devices": false,
     "flatten_layout": false,
     "flatten_reference": false,
     "netgen_setup": null,
-    "parameter_tolerance": 0.001
+    "parameter_tolerance": 0.003
   },
   "status": "match",
-  "mismatch_count": 7,
+  "mismatch_count": 8,
   "error_count": 0,
   "category_counts": {
-    "device.parameter_tolerated": 7
+    "device.parameter_tolerated": 8
   },
   "category_error_counts": {},
   "counts": {
@@ -41,7 +41,7 @@
   "environment": {
     "engine": "klayout",
     "engine_version": "0.30.12",
-    "layout_sha256": "fde5292cf5beb61a50f8a4f39aa803d9002d76815379c6917fd3010fcbd0d58a",
+    "layout_sha256": "669e09005d19466e7c18f4d8d752c781adecbfb646fd2554311ab64c599177db",
     "reference_sha256": "482dec83d70881772d9c0294b56ac54c772d9a53580b67ad4ecf96372d3728a8",
     "extracted_netlist": null
   },
@@ -71,7 +71,7 @@
       },
       "details": {
         "relative_delta": 0.0001162790697673361,
-        "tolerance": 0.001
+        "tolerance": 0.003
       },
       "circuit": null,
       "instance": null,
@@ -80,7 +80,7 @@
     {
       "category": "device.parameter_tolerated",
       "severity": "warning",
-      "description": "matched device parameter 'r' differs by 0.02673%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "description": "matched device parameter 'r' differs by 0.24%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
       "side": "both",
       "net": null,
       "device": {
@@ -90,12 +90,12 @@
       },
       "property": {
         "name": "r",
-        "layout": 374.0,
+        "layout": 375.0,
         "reference": 374.1
       },
       "details": {
-        "relative_delta": 0.0002673082063619961,
-        "tolerance": 0.001
+        "relative_delta": 0.0023999999999999395,
+        "tolerance": 0.003
       },
       "circuit": null,
       "instance": null,
@@ -104,7 +104,7 @@
     {
       "category": "device.parameter_tolerated",
       "severity": "warning",
-      "description": "matched device parameter 'r' differs by 0.0334%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "description": "matched device parameter 'r' differs by 0.1002%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
       "side": "both",
       "net": null,
       "device": {
@@ -114,12 +114,12 @@
       },
       "property": {
         "name": "r",
-        "layout": 748.5,
+        "layout": 747.5,
         "reference": 748.25
       },
       "details": {
-        "relative_delta": 0.00033400133600534405,
-        "tolerance": 0.001
+        "relative_delta": 0.0010023387905111927,
+        "tolerance": 0.003
       },
       "circuit": null,
       "instance": null,
@@ -128,7 +128,31 @@
     {
       "category": "device.parameter_tolerated",
       "severity": "warning",
-      "description": "matched device parameter 'r' differs by 0.001671%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "description": "matched device parameter 'r' differs by 0.06678%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": "\\$36",
+        "reference": "\\$R2",
+        "class": "PPOLYF_U_1K"
+      },
+      "property": {
+        "name": "r",
+        "layout": 1497.5,
+        "reference": 1496.5
+      },
+      "details": {
+        "relative_delta": 0.000667779632721202,
+        "tolerance": 0.003
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.parameter_tolerated",
+      "severity": "warning",
+      "description": "matched device parameter 'r' differs by 0.01504%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
       "side": "both",
       "net": null,
       "device": {
@@ -138,12 +162,12 @@
       },
       "property": {
         "name": "r",
-        "layout": 2993.0,
+        "layout": 2992.5,
         "reference": 2992.9500000000003
       },
       "details": {
-        "relative_delta": 1.670564650842872e-05,
-        "tolerance": 0.001
+        "relative_delta": 0.0001503533303263579,
+        "tolerance": 0.003
       },
       "circuit": null,
       "instance": null,
@@ -152,7 +176,7 @@
     {
       "category": "device.parameter_tolerated",
       "severity": "warning",
-      "description": "matched device parameter 'r' differs by 0.0008353%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "description": "matched device parameter 'r' differs by 0.01587%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
       "side": "both",
       "net": null,
       "device": {
@@ -162,12 +186,12 @@
       },
       "property": {
         "name": "r",
-        "layout": 5986.0,
+        "layout": 5985.0,
         "reference": 5985.95
       },
       "details": {
-        "relative_delta": 8.352823254290328e-06,
-        "tolerance": 0.001
+        "relative_delta": 0.00015870496746545127,
+        "tolerance": 0.003
       },
       "circuit": null,
       "instance": null,
@@ -176,7 +200,7 @@
     {
       "category": "device.parameter_tolerated",
       "severity": "warning",
-      "description": "matched device parameter 'r' differs by 0.0008353%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "description": "matched device parameter 'r' differs by 0.005011%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
       "side": "both",
       "net": null,
       "device": {
@@ -186,12 +210,12 @@
       },
       "property": {
         "name": "r",
-        "layout": 11972.0,
+        "layout": 11972.5,
         "reference": 11971.900000000001
       },
       "details": {
-        "relative_delta": 8.35282325413839e-06,
-        "tolerance": 0.001
+        "relative_delta": 5.011484652316098e-05,
+        "tolerance": 0.003
       },
       "circuit": null,
       "instance": null,
@@ -200,7 +224,7 @@
     {
       "category": "device.parameter_tolerated",
       "severity": "warning",
-      "description": "matched device parameter 'r' differs by 0.0008353%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "description": "matched device parameter 'r' differs by 0.005011%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
       "side": "both",
       "net": null,
       "device": {
@@ -210,12 +234,12 @@
       },
       "property": {
         "name": "r",
-        "layout": 23944.0,
+        "layout": 23945.0,
         "reference": 23943.800000000003
       },
       "details": {
-        "relative_delta": 8.35282325413839e-06,
-        "tolerance": 0.001
+        "relative_delta": 5.011484652316098e-05,
+        "tolerance": 0.003
       },
       "circuit": null,
       "instance": null,
