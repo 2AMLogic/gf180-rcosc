@@ -21,31 +21,20 @@ rcosc_top.spice` first (`design/regen-netlist.sh`) if the schematic changed
 (`netlist_parse.py`), never retyping `r_length`/`r_width`/`L`/`W`/`nf`, so a
 schematic resize and this layout cannot silently drift apart.
 
-## Approach: `klt gen` primitives, not hand-drawn geometry
+## Approach: `klt gen` primitives, except the resistors and the capacitor
 
-Every resistor is `klt gen res_array` (one instance per resistor -- our
-resistors are not a *matched* array, each has its own binary-weighted
-length) and every switch/diode-connected transistor is `klt gen mos_array`
-(single-finger). Both generators produce DRC-clean gf180mcu geometry
-(contacts, enclosures, spacing) already handled -- see `layout/gen_lib.py`'s
-module docstring for the composition mechanics (import, place, wire,
-pin-label) and its `patch_high_sheet_resistors()` docstring for the one
-gf180mcu-specific workaround this script applies to every resistor
-(filed as klayout-tools#1550: `res_array` has no gf180mcu high-sheet-rho
-flavor param).
+Every switch/diode-connected transistor is `klt gen mos_array`
+(single-finger), which already handles contacts, enclosures and spacing --
+see `layout/gen_lib.py`'s module docstring for the composition mechanics
+(import, place, wire, pin-label).
 
-## Known klt gen quirk worked around here (klayout-tools#1551)
-
-`res_array` draws a 219nm (not the required 220nm min) end contact for a
-resistor length landing on an *exact* half-nanometre grid tie -- reproduced
-in isolation only at `length_um=1.4965` (trim bank `R1`'s exact schematic
-value), not any neighbouring length. Worked around by drawing `R1` at
-`1.4966um` instead (`_R1_LENGTH_NUDGE_UM` below) -- a 0.1nm / <0.007%
-resistance nudge, filed upstream rather than silently absorbed. Issue #337
-(DR-0052's adopted `w2.5r75` bank) put the trim bank's `RFIX` on the same
-grid tie: its schematic length `12.8985um` (= 12898.5 nm) draws the same
-219nm end contact (`contact.width.1`, one violation), so it gets the same
-0.1nm nudge (`_RFIX_LENGTH_NUDGE_UM`, <0.001%).
+Every resistor is drawn from base layers by
+`gen_lib.Composer.place_high_sheet_resistor()` (one instance per resistor --
+our resistors are not a *matched* array, each has its own binary-weighted
+length). `klt gen res_array` at the geometry pin draws the P+ doped
+`ppolyf_u` shape, not the high-sheet-rho `ppolyf_u_1k` this design uses, and
+the PDK's LVS derivation does not look at Pplus, so LVS cannot tell the two
+apart (issue #676). `layout/check_hres.py` checks the drawn shape.
 
 ## Floorplan
 
@@ -98,10 +87,6 @@ from gen_lib import Channel, Composer  # noqa: E402
 from netlist_parse import Device, parse_subckt, parse_subckt_pins  # noqa: E402
 
 SHEET_RHO_OHM_SQ = 1000.0  # ppolyf_u_1k, DR-0003 sec 5.1/6.1
-
-# klayout-tools#1551 workaround -- see module docstring.
-_R1_LENGTH_NUDGE_UM = 1.4966
-_RFIX_LENGTH_NUDGE_UM = 3.4397
 
 # -- issue #27 channel-routed cells (rcosc_comparator, rcosc_top) ------------
 #
@@ -192,6 +177,20 @@ class Row:
         self.cursor_um = occupied_right + self.gap_um
         return placed
 
+    def place_resistor(self, params: dict, label: str):
+        """`place()` for a hand-drawn high-sheet-rho resistor."""
+        bx0, _, bx1, by1 = self.c.peek_high_sheet_resistor(**params)
+        x0 = self.cursor_um - bx0
+        placed = self.c.place_high_sheet_resistor(
+            x0_um=x0, y0_um=self.y_um, label=label, **params
+        )
+        occupied_right = x0 + bx1
+        self.left_um[label] = self.cursor_um - COL_OFFSET_UM
+        self.right_um[label] = occupied_right + COL_OFFSET_UM
+        self.top_um = max(self.top_um, self.y_um + by1)
+        self.cursor_um = occupied_right + self.gap_um
+        return placed
+
     def place_cell(self, gds_path, cell_name: str, label: str) -> dict:
         """Instantiate an already-built cell as a sub-cell of this row and
         return `{pin: (x, y)}` in the composing cell's coordinate frame."""
@@ -243,12 +242,10 @@ _BIAS_PINS = ["vdd", "vss", "vh", "vl", "ibias", "pb"]
 
 
 def _res_params(d: Device) -> dict:
-    """`klt gen res_array` params for one schematic resistor instance."""
+    """`Composer.place_high_sheet_resistor` size for one schematic resistor."""
     return {
         "length_um": d.param_um("r_length"),
         "width_um": d.param_um("r_width"),
-        "num": 1,
-        "dummy": 0,
     }
 
 
@@ -291,7 +288,6 @@ def build_rcosc_bias(devices: dict) -> tuple[Composer, list[str]]:
         pins=_BIAS_PINS,
         well_anchor="p1",
         pin_column_fn=pin_column,
-        expected_resistors=4,
     )
 
 
@@ -372,8 +368,6 @@ def build_rcosc_trim_bank(devices: dict) -> tuple[Composer, list[str]]:
         pins=_TRIM_PINS,
         well_anchor="pw0",
         pin_column_fn=pin_column,
-        res_length_overrides={"XR1": _R1_LENGTH_NUDGE_UM, "XRFIX": _RFIX_LENGTH_NUDGE_UM},
-        expected_resistors=9,
     )
 
 
@@ -399,8 +393,6 @@ def _build_channel_routed_cell(
     pins: list[str],
     well_anchor: str,
     pin_column_fn: Callable[[Row, dict, float], dict],
-    res_length_overrides: dict[str, float] | None = None,
-    expected_resistors: int = 0,
 ) -> tuple[Composer, list[str]]:
     """The channel-routed leaf-cell construction all four leaf cells share.
 
@@ -410,10 +402,8 @@ def _build_channel_routed_cell(
     the composer name, the placement order, the routing-channel track order,
     the boundary-pin list, which block anchors the shared n-well, where each
     pin pad lands (`pin_column_fn`, handed the well tap's column for the
-    cells that export `vdd` from it), any resistor length overrides, and the
-    number of resistors the high-sheet-rho patch must rewrite (0 for the
-    all-MOS cells, which skip it). The construction around them -- one `Row`
-    of `mos_array`/`res_array` blocks, one n-well from the `well_anchor`
+    cells that export `vdd` from it). The construction around them -- one `Row`
+    of `mos_array`/resistor blocks, one n-well from the `well_anchor`
     block through a `well_island` vdd tap, one metal1 terminal column per
     device terminal and one metal2 track per net (`Channel`), one pin pad per
     net -- is identical and lives only here, so a change to it cannot be made
@@ -424,15 +414,11 @@ def _build_channel_routed_cell(
     c = Composer(cell_name)
     row = Row(c)
 
-    overrides = res_length_overrides or {}
     placed = {}
     for name in order:
         d = devices[name]
         if d.model == "ppolyf_u_1k":
-            params = _res_params(d)
-            if name in overrides:
-                params["length_um"] = overrides[name]
-            placed[name] = row.place("res_array", params, name.lower()[1:])
+            placed[name] = row.place_resistor(_res_params(d), name.lower()[1:])
         else:
             placed[name] = row.place("mos_array", _mos_params(d), name.lower()[1:])
 
@@ -503,14 +489,6 @@ def _build_channel_routed_cell(
     for net in pins:
         pins_um[net] = ch.pin_pad(net, pin_column[net], pad_y, gen_lib.METAL1_LABEL)
 
-    if expected_resistors:
-        # MUST be the end of the build: relaunched PCell re-evaluation wipes
-        # the markers `patch_high_sheet_resistors()` draws if any `klt gen`
-        # call happens after it (see `place_gds`'s docstring).
-        patched = c.patch_high_sheet_resistors()
-        assert patched == expected_resistors, (
-            f"{cell_name}: expected {expected_resistors} resistors patched, got {patched}"
-        )
     # Pin coordinates, for `build_rcosc_top` to route to when it instantiates
     # this cell -- reported from the same pads the labels were placed on,
     # never re-measured off the written GDS.
@@ -772,12 +750,6 @@ def build_rcosc_top(devices: dict, ctx: dict) -> tuple[Composer, list[str]]:
         pin_column[f"t{i}"] = sub_pin_xy("XXTRIM", f"t{i}")[0]
     for net in _TOP_PINS:
         ch.pin_pad(net, pin_column[net], pad_y, gen_lib.METAL2_LABEL)
-
-    # MUST be the last thing this function does, after every `klt gen` call:
-    # an imported sub-cell is a live PCell proxy that KLayout re-evaluates --
-    # wiping this marker -- on the next generation. See `place_gds`'s docstring.
-    patched = c.patch_high_sheet_resistors()
-    assert patched == 13, f"expected 13 resistors patched, got {patched}"
     return c, _TOP_PINS
 
 

@@ -60,11 +60,6 @@ def main():
         shutil.copy(REPO / "layout" / f, src / "layout" / f)
     text, rf = edit_netlist((REPO / "design/netlist/rcosc_top.spice").read_text(), k, p)
     (src / "design/netlist/rcosc_top.spice").write_text(text)
-    # klayout-tools#1551: the generator carries a 0.1 nm layout-only nudge on RFIX; keep it relative to the candidate's own length.
-    bc = (src / "layout/build_cells.py").read_text()
-    bc, n = re.subn(r"^_RFIX_LENGTH_NUDGE_UM = [\d.]+", f"_RFIX_LENGTH_NUDGE_UM = {rf + 0.0001:.4f}", bc, flags=re.M)
-    assert n == 1
-    (src / "layout/build_cells.py").write_text(bc)
     r = subprocess.run([sys.executable, str(src / "layout/build_cells.py")], capture_output=True, text=True)
     (a.out / "build_cells.log").write_text(r.stdout + r.stderr)
     if r.returncode:

@@ -63,7 +63,7 @@ TB_INV = "signoff/testbench-inventory.md"
 PROPOSAL = "docs/chipalooza/challenge-5-proposal.md"
 WORKFLOW = ".github/workflows/signoff.yml"
 KLT_PEX = "sim/pvt-postlayout/klt-pex"
-PEXDIR = "sim/pvt-postlayout/results/20261219T162816Z-klt-pex"
+PEXDIR = "sim/pvt-postlayout/results/20261225T182600Z-klt-pex"
 PEX = PEXDIR + "/rcosc_top.klt-pex.json"
 PEXNET = PEXDIR + "/rcosc_top.pex.spice"
 PEXDUT = KLT_PEX + "/rcosc_top_schematic.spice"
@@ -758,7 +758,7 @@ class PostLayoutTests(Base):
         self.assertOneProblem(self.check(), "could not verify every input")
 
     def test_manifest_cites_older_report_rejected(self):
-        self.fx.manifest["evidence"]["7"]["file"] = PEX.replace("20261219T162816Z", "20261014T1000Z")
+        self.fx.manifest["evidence"]["7"]["file"] = PEX.replace("20261225T182600Z", "20261014T1000Z")
         self.assertOneProblem(self.check(), "expects")
 
     def test_manifest_without_item7_rejected(self):

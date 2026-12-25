@@ -319,16 +319,41 @@ What the committed report says, and on what each part rests:
 
 ## Approach: `klt gen` primitives, composed by hand
 
-Every resistor is one `klt gen res_array` call (`num=1` — these are not a
-*matched* array, each has its own binary-weighted length per "Trim bank
-sizing" in `design/README.md`) and every switch/diode-connected transistor
-is one `klt gen mos_array` call. Both generators produce DRC-clean gf180mcu
-geometry (contacts, enclosures, spacing) already — no active-device geometry
-in this directory is hand-drawn from scratch (the one exception, the MiM
-timing capacitor, is called out below). `layout/gen_lib.py`'s `Composer`
-imports each generated cell into one composing `klayout.db` layout, places
-it at a computed offset, and wires ports together with plain Manhattan
-metal rectangles.
+Every switch/diode-connected transistor is one `klt gen mos_array` call.
+`layout/gen_lib.py`'s `Composer` imports each generated cell into one
+composing `klayout.db` layout, places it at a computed offset, and wires ports
+together with plain Manhattan metal rectangles. Two devices are drawn from
+base layers instead: the MiM timing capacitor (below) and the resistors.
+
+### High-sheet-rho resistors (issue #676)
+
+Every resistor is one `Composer.place_high_sheet_resistor()` call (not a
+*matched* array; each has its own binary-weighted length per "Trim bank
+sizing" in `design/README.md`). The shape follows the PDK's own
+`draw_ppolyf_u_high_Rs_res` PCell:
+
+| Layer | Drawn |
+|---|---|
+| RES_MK (110/5) | the body: the schematic `r_length` x `r_width` |
+| Poly2 | 0.64 um beyond RES_MK at each end |
+| Pplus | the two heads only, ending at RES_MK; 0.18 um beyond the poly |
+| SAB | RES_MK plus 0.1 um at each end (the Pplus overlap) and 0.28 um at each side; widened where needed to reach 2 um² |
+| Resistor (62/0) | 0.4 um beyond the poly all round |
+| Contact, Metal1 | one 0.22 um cut per head, 0.22 um from SAB, on a 0.42 um pad |
+
+The contact count and position within the head are those of the earlier
+`res_array` geometry; the PDK PCell draws a contact column.
+
+Until issue #676 these were `klt gen res_array` cells plus a hand-added
+`Resistor` marker. That build's `res_array` draws the generic `ppolyf_u`
+shape, with Pplus over the whole body, and the PDK's LVS derivation does not
+look at Pplus, so LVS and `klt extract` matched it as `ppolyf_u_1k` anyway.
+`layout/check_hres.py` checks the drawn shape for that reason; `run_checks.sh`
+and CI (`hres-geometry-offline`) run it. The PDK deck's result on the
+redrawn cell, with zero `HRES.*` and `SB.*` markers, is in
+`drc-crosscheck/2026-12-25-hres/`. The same report still lists violations of
+other rules (#674, #675, #677, #678), so `rcosc_top` is not yet DRC clean
+under the PDK deck.
 
 Every cell in the hierarchy is now channel-routed on
 `gen_lib.Channel`'s two-layer discipline (metal1 columns, metal2 tracks —
@@ -391,41 +416,10 @@ design-specific issue — filed per `CLAUDE.md`'s friction protocol against
 `2AMLogic/klayout-tools`, kept generic there (the last two entries below are
 included for completeness — one worked as documented, needing no new issue):
 
-- **[klayout-tools#1550](https://github.com/2AMLogic/klayout-tools/issues/1550)**:
-  `klt gen res_array`'s gf180mcu support has only one resistor flavor
-  (`"generic"`, the base `ppolyf_u`, ~350 Ω/sq) — no way to select the
-  PDK's high-sheet-rho `ppolyf_u_1k`/`2k`/`3k` flavors `klt extract`'s own
-  gf180mcu deck already recognizes. This design's timing/trim/threshold
-  resistor is `ppolyf_u_1k` (DR-0003 sec 5.1/6.1 — the only poly flavor
-  gf180mcu publishes TCR data for). Worked around in `gen_lib.py`'s
-  `Composer.patch_high_sheet_resistors()`: after generating each resistor,
-  draw the gf180mcu `Resistor` (62/0) high-sheet-rho marker over its
-  `RES_MK` footprint by hand — the one drawn layer `res_array`'s flavor
-  table is missing for gf180mcu. Verified this is load-bearing, not
-  cosmetic: before the patch, `klt extract` recognized a `res_array`
-  resistor as the base `ppolyf_u` class at ~350 Ω/sq — a >2.5x resistance
-  misrecognition, not a naming difference.
-- **[klayout-tools#1551](https://github.com/2AMLogic/klayout-tools/issues/1551)**:
-  `klt gen res_array --deck gf180mcu` draws a 219 nm (not the required
-  220 nm minimum) end contact at `length_um=1.4965` exactly — reproduced in
-  isolation at that one value among the lengths this design used at the
-  time (every neighboring length is clean); looks like a half-nanometre
-  grid-tie rounding bug in the generator's own contact-size math
-  (`1.4965 um = 1496.5 nm` sits exactly on a 1 nm grid boundary).
-  `R1`'s schematic value is exactly `1.4965 um`
-  (`design/rcosc_trim_bank.sch`) — worked around in `build_cells.py`
-  (`_R1_LENGTH_NUDGE_UM`) by drawing it at `1.4966 um` instead (a 0.1 nm /
-  <0.007% resistance nudge, disclosed at the call site and in the LVS
-  reference's tolerated-parameter delta below), not a schematic change.
-  Issue #337's `RFIX` length `12.8985 um` (= 12898.5 nm, the same kind of
-  grid tie) reproduces it on the rebuilt trim bank (one `contact.width.1`
-  finding on the `rfix` block), so it gets the same nudge
-  (`_RFIX_LENGTH_NUDGE_UM`, `12.8986 um`, <0.001 %).
-  Issue #614 (the `w2.5r20` bank, DR-0055) shortens `RFIX` to `3.4396 um`; the
-  nudge constant follows it (`3.4397 um`, 0.1 nm, <0.003 %). The rebuilt trim
-  bank and top cell are DRC clean, LVS match (7 tolerated resistor deltas,
-  `rcosc_top` also flattened) and supply-ERC clean (62 disclosed floating-gate
-  findings, unchanged); the other three cells' GDS are byte-identical.
+- **[klayout-tools#1550](https://github.com/2AMLogic/klayout-tools/issues/1550)**
+  (closed): `klt gen res_array` had no gf180mcu high-sheet-rho flavor. Later
+  builds accept `flavor: "1k"`; the geometry pin here predates it, so the
+  resistors are drawn by hand (see "High-sheet-rho resistors" above).
 - **(no issue filed, workaround only)** `klt lvs`'s `reference.form:
   "subckt-call"` normalizer (`klayout_tools.netlist_normalize`) only
   converts MOS device calls (anything carrying an `l`/`w` parameter) —
@@ -563,10 +557,9 @@ is resolved, empirically, not just asserted**: `rcosc_trim_bank.gds`'s `R0`
 (`0.7482 um`, the shortest segment) is DRC-clean as drawn; `klt`'s curated
 gf180mcu deck has no resistor minimum-*length* rule at all (only
 `poly2.width.1`, a minimum *width* — i.e. perpendicular-to-current-flow —
-of `0.18 um`, which every segment's `r_width=2u` clears trivially). The
-only DRC issue any trim-bank segment length actually hit was `R1`'s
-half-nm-grid-tie generator bug above, unrelated to segment shortness (`R0`,
-shorter still, is clean).
+of `0.18 um`, which every segment's `r_width=2u` clears trivially). The PDK
+deck's `SB.13` minimum SAB area does bear on `R0`; its SAB is long enough to
+pass at the standard width.
 
 
 ## LEF abstract and placement rules (`layout/views/`)
@@ -591,7 +584,7 @@ the committed GDS limits what the abstract can promise, that is filed as
 
 ### The frame and the header
 
-The GDS bounding box is x 0 to 1042.633 and y **-0.65** to 110.69. Its
+The GDS bounding box is x 0 to 1048.353 and y **-0.65** to 110.69. Its
 lower-left corner is not at the origin, because the n-wells of the bottom row
 come 0.65 um below the lowest diffusion. The LEF puts that corner at
 `ORIGIN 0 0` and records in `FOREIGN` the GDS point it sits on, so a LEF
@@ -604,7 +597,7 @@ merges a DEF through) lands the GDS content on the placed `SIZE` box.
 | `CLASS` | `BLOCK` |
 | `ORIGIN` | `0 0` |
 | `FOREIGN` | `rcosc_top 0.0000 -0.6500` |
-| `SIZE` | `1042.6330 BY 111.3400` |
+| `SIZE` | `1048.3530 BY 111.3400` |
 | `SYMMETRY` | `X Y` |
 
 `check_lef.py` reads this table and the strap and keep-away tables below. A
@@ -615,17 +608,17 @@ cannot go stale while the view is checked.
 
 | Pin | `DIRECTION` / `USE` | GDS label (um) | Metal2 `PORT`, LEF frame (um) | Metal3 `PORT`, LEF frame (um) |
 |---|---|---|---|---|
-| `clk` | `OUTPUT` / `SIGNAL` | (963.693, 110.48) | x 963.483 to 963.903, y 100.63 to 111.34 | none |
-| `t0` | `INPUT` / `SIGNAL` | (434.388, 110.48) | x 434.178 to 434.598, y 103.33 to 111.34 | none |
-| `t1` | `INPUT` / `SIGNAL` | (451.185, 110.48) | x 450.975 to 451.395, y 104.23 to 111.34 | none |
-| `t2` | `INPUT` / `SIGNAL` | (469.478, 110.48) | x 469.268 to 469.688, y 105.13 to 111.34 | none |
-| `t3` | `INPUT` / `SIGNAL` | (490.764, 110.48) | x 490.554 to 490.974, y 106.03 to 111.34 | none |
-| `t4` | `INPUT` / `SIGNAL` | (518.036, 110.48) | x 517.826 to 518.246, y 106.93 to 111.34 | none |
-| `t5` | `INPUT` / `SIGNAL` | (557.280, 110.48) | x 557.070 to 557.490, y 107.83 to 111.34 | none |
-| `t6` | `INPUT` / `SIGNAL` | (620.468, 110.48) | x 620.258 to 620.678, y 108.73 to 111.34 | none |
-| `t7` | `INPUT` / `SIGNAL` | (731.543, 110.48) | x 731.333 to 731.753, y 109.63 to 111.34 | none |
+| `clk` | `OUTPUT` / `SIGNAL` | (969.413, 110.48) | x 969.203 to 969.623, y 100.63 to 111.34 | none |
+| `t0` | `INPUT` / `SIGNAL` | (437.028, 110.48) | x 436.818 to 437.238, y 103.33 to 111.34 | none |
+| `t1` | `INPUT` / `SIGNAL` | (454.265, 110.48) | x 454.055 to 454.475, y 104.23 to 111.34 | none |
+| `t2` | `INPUT` / `SIGNAL` | (472.998, 110.48) | x 472.788 to 473.208, y 105.13 to 111.34 | none |
+| `t3` | `INPUT` / `SIGNAL` | (494.724, 110.48) | x 494.514 to 494.934, y 106.03 to 111.34 | none |
+| `t4` | `INPUT` / `SIGNAL` | (522.436, 110.48) | x 522.226 to 522.646, y 106.93 to 111.34 | none |
+| `t5` | `INPUT` / `SIGNAL` | (562.120, 110.48) | x 561.910 to 562.330, y 107.83 to 111.34 | none |
+| `t6` | `INPUT` / `SIGNAL` | (625.748, 110.48) | x 625.538 to 625.958, y 108.73 to 111.34 | none |
+| `t7` | `INPUT` / `SIGNAL` | (737.263, 110.48) | x 737.053 to 737.473, y 109.63 to 111.34 | none |
 | `vdd` | `INOUT` / `POWER` | (0.210, 110.48) | x 0 to 0.42, y 101.53 to 111.34 | the strap `PORT` below |
-| `vss` | `INOUT` / `GROUND` | (313.530, 110.48) | x 313.32 to 313.74, y 102.43 to 111.34 | the strap `PORT` below |
+| `vss` | `INOUT` / `GROUND` | (314.850, 110.48) | x 314.64 to 315.06, y 102.43 to 111.34 | the strap `PORT` below |
 
 - **Every pin is one column of metal that reaches the north edge.** Each
   label sits on a 0.42 um wide vertical Metal2 riser ending at y 110.69 (GDS
@@ -656,20 +649,20 @@ chip supply strap lands.
 
 | Pin | Strap `PORT` |
 |---|---|
-| `vdd` | `Metal3 RECT 0.0000 101.3200 1013.5630 101.7400` |
-| `vss` | `Metal3 RECT 313.3200 102.2200 1018.8430 102.6400` |
+| `vdd` | `Metal3 RECT 0.0000 101.3200 1019.2830 101.7400` |
+| `vss` | `Metal3 RECT 314.6400 102.2200 1024.5630 102.6400` |
 
 - **Where a strap can land: anywhere along either rail, as many as the
   floorplan wants.** Both are 0.42 um wide horizontal Metal3 tracks, the
   highest Metal3 track of their net. In the GDS frame `vdd` runs x 0 to
-  1013.563 at y 100.67 to 101.09 and `vss` x 313.32 to 1018.843 at y 101.57
+  1019.283 at y 100.67 to 101.09 and `vss` x 314.64 to 1024.563 at y 101.57
   to 101.99. Nothing is drawn above them: the block's only Metal4 and Metal5
-  is the timing MiM, at x 1018.4 to 1042.6 and y 0 to 12. A strap on Metal4 or
+  is the timing MiM, at x 1024.1 to 1048.4 and y 0 to 12. A strap on Metal4 or
   Metal5 can drop its vias onto a rail at any x in the table.
 - **How the descriptor says it.** `klt lef-abstract` writes a `PORT` from
   the drawn shape that contains an entry's declared point. The strap entry's
   point is on the rail directly under the pin's own Metal2 riser, where that
-  riser's Via2 lands: (0.210, 100.88) for `vdd` and (313.530, 101.78) for
+  riser's Via2 lands: (0.210, 100.88) for `vdd` and (314.850, 101.78) for
   `vss`, both on 42/0. `check_lef.py` holds each strap entry under its pin's
   label riser and the resulting strap `PORT` to the table above, so a redraw
   that moves a rail, or puts another net's track under an entry, cannot pass
@@ -677,11 +670,12 @@ chip supply strap lands.
   in the pins table.
 - **What a rail and its taps may carry ([#658](https://github.com/2AMLogic/gf180-rcosc/issues/658),
   "Supply taps" below).** The nominal gf180mcu tech LEF gives Metal3 0.09 ohm
-  per square on 0.54 um, so the rails are 217 ohm (`vdd`) and 151 ohm (`vss`)
+  per square on 0.54 um, so the rails are 218 ohm (`vdd`) and 152 ohm (`vss`)
   from end to end. Against the gf180mcu design manual's limits at 85 C, the
   top of the block's range (2.09 mA per um of width, 0.58 mA per via), one
   0.42 um rail or riser may carry 0.88 mA and one Via2 0.58 mA.
-  Measured on the extraction of this GDS at `ff` / 3.6 V / 85 C, every tap is
+  Measured on the extraction of the GDS before issue #676 (same devices,
+  shorter resistor poly) at `ff` / 3.6 V / 85 C, every tap is
   inside that limit through trim `0xF0` (the largest is comparator-H's 218 uA
   through one Via2, 0.37 of the limit). At trim `0xFF` the ladder tap,
   `vdd_t01`, and its return, `vss_t04`, are over it: 633 uA through one Via2
@@ -710,7 +704,7 @@ it.** It answers what the strap `PORT` tables cannot: which riser under the
 rail feeds which device, so that a measured current can be followed to one
 via. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
 extraction whose report pins that GDS,
-`sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.pex.spice`.
+`sim/pvt-postlayout/results/20261225T182600Z-klt-pex/rcosc_top.pex.spice`.
 
 | | |
 |---|---|
@@ -792,8 +786,8 @@ How far inside the `SIZE` box the nearest drawn shape of each layer stays:
 
 | Layer | West | East | South | North |
 |---|---|---|---|---|
-| N-well (21/0) | 398.93 | 27.71 | 0.00 | 21.21 |
-| Diffusion, COMP (22/0) | 316.13 | 28.36 | 0.65 | 50.69 |
+| N-well (21/0) | 400.69 | 27.71 | 0.00 | 21.21 |
+| Diffusion, COMP (22/0) | 317.45 | 28.36 | 0.65 | 50.69 |
 
 - Neither layer crosses the boundary.
 - **The n-well touches the south edge**: five well islands of the bottom row

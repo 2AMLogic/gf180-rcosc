@@ -150,6 +150,10 @@ mkdir -p "$REPORTS_DIR"
 echo "== building layout/cells/*.gds from klt gen primitives =="
 "${PYTHON[@]}" "$LAYOUT_DIR/build_cells.py"
 
+# Resistor body shape (issue #676): LVS cannot see a Pplus-doped body.
+echo "== checking high-sheet resistor geometry =="
+"${PYTHON[@]}" "$LAYOUT_DIR/check_hres.py"
+
 CELLS=(rcosc_bias rcosc_trim_bank rcosc_comparator rcosc_comparator_p rcosc_top)
 
 declare -A PINS=(

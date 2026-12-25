@@ -12,9 +12,10 @@ Why generated primitives instead of hand-drawn geometry: `klt gen`'s
 `mos_array`/`res_array` generators already produce DRC-clean, PDK-rule-aware
 unit devices (contacts, enclosures, spacing) for gf180mcu -- hand-drawing
 the same geometry from scratch would just re-derive the same rules with more
-risk of a DRC miss. See `layout/README.md` for the full rationale and the
-`klt gen res_array` gf180mcu high-sheet-rho flavor gap this module works
-around (`_patch_high_sheet_resistor_marker` below).
+risk of a DRC miss. See `layout/README.md` for the full rationale. The
+exceptions are the high-sheet-rho resistor
+(:meth:`Composer.place_high_sheet_resistor`, issue #676) and the MiM capacitor,
+both drawn from base layers.
 
 Issue #27 adds three things `rcosc_comparator`/`rcosc_top` need and the two
 single-row, metal1-only cells of #13 did not:
@@ -35,6 +36,7 @@ single-row, metal1-only cells of #13 did not:
 
 from __future__ import annotations
 
+import math
 import os
 import tempfile
 from dataclasses import dataclass, field
@@ -49,7 +51,11 @@ DBU_UM = 0.001
 METAL1 = (34, 0)
 METAL1_LABEL = (34, 10)
 RES_MK = (110, 5)
-RESISTOR_HI = (62, 0)  # high-sheet-rho marker; see _patch_high_sheet_resistor_marker
+RESISTOR_HI = (62, 0)  # high-sheet-rho marker (the PDK's `Resistor` layer)
+POLY2 = (30, 0)
+CONTACT = (33, 0)
+PPLUS = (31, 0)
+SAB = (49, 0)
 NWELL = (21, 0)
 
 # BEOL stack (EXTRACTION_DECK.metals / .vias / .metal_labels, decks/gf180mcu.py).
@@ -74,6 +80,25 @@ MIM_L_MK = (117, 10)
 #: Minimum DRC dimensions this module's own hand-drawn geometry has to clear
 #: (klayout_tools/decks/gf180mcu.py `DRC_DECK`, transcribed here only as the
 #: sizes the helpers below draw at -- `klt drc` remains the authority).
+# High-sheet-rho (`ppolyf_u_1k`) resistor geometry, issue #676. The values are
+# those of the PDK's own `draw_ppolyf_u_high_Rs_res` PCell (libs.tech/klayout/
+# tech/pymacros/cells/draw_res.py), except the contact cut and metal1 pad,
+# which keep the size and position `klt gen res_array` drew before.
+#: Poly beyond RES_MK at each end (the P+ doped, salicided contact head).
+HRES_HEAD_UM = 0.64
+#: SAB beyond RES_MK: along the body (= the exact HRES.10 Pplus/SAB overlap)
+#: and across it (HRES.9 minimum 0.28).
+HRES_SAB_EXT_LEN_UM = 0.10
+HRES_SAB_EXT_WID_UM = 0.28
+#: Pplus beyond the head's poly, on the three sides away from the body.
+HRES_PPLUS_ENC_UM = 0.18
+#: `Resistor` (62/0) beyond the poly, all round (HRES.4 minimum 0.4).
+HRES_RESISTOR_ENC_UM = 0.40
+HRES_CONTACT_UM = 0.22
+HRES_PAD_UM = 0.42  # metal1 head pad, along the body
+#: SB.13 minimum SAB area; a short body gets a wider SAB to reach it.
+SAB_MIN_AREA_UM2 = 2.0
+
 VIA_SIZE_UM = 0.26  # via{1,2,3,4}.width.1
 WIRE_WIDTH_UM = 0.42  # >= metal1.width.1 (0.23) and metal{2..5}.width.1 (0.28)
 #: Bottom-plate (Metal4) overlap of the MiM top plate: mim.enclosing.fusetop.1
@@ -120,8 +145,6 @@ class Composer:
         self.top = self.layout.create_cell(top_cell_name)
         self.li_metal1 = self.layout.layer(*METAL1)
         self.li_label = self.layout.layer(*METAL1_LABEL)
-        self.li_res_mk = self.layout.layer(*RES_MK)
-        self.li_resistor_hi = self.layout.layer(*RESISTOR_HI)
         self._tmpdir = tempfile.mkdtemp(prefix="rcosc_gen_")
         self._unique = 0
         self._imported: dict[str, str] = {}  # cell name -> source GDS (place_gds)
@@ -182,6 +205,84 @@ class Composer:
         )
         b = resp["bbox_um"]
         return (b["x0"], b["y0"], b["x1"], b["y1"])
+
+    # -- gf180mcu high-sheet-rho resistor (hand-drawn, issue #676) ----------
+
+    def peek_high_sheet_resistor(
+        self, length_um: float, width_um: float
+    ) -> tuple[float, float, float, float]:
+        """The poly extent (x0,y0,x1,y1 in um) of the resistor
+        `place_high_sheet_resistor()` draws, for row placement. The implant and
+        marker layers overhang it by at most `HRES_RESISTOR_ENC_UM`."""
+        total = math.floor(length_um / DBU_UM + 0.5 + 1e-6) + 2 * _um_to_dbu(HRES_HEAD_UM)
+        return (0.0, 0.0, total * DBU_UM, width_um)
+
+    def place_high_sheet_resistor(
+        self,
+        length_um: float,
+        width_um: float,
+        x0_um: float,
+        y0_um: float,
+        label: str,
+    ) -> Placed:
+        """Draw one `ppolyf_u_1k` resistor (1000 ohm/sq, DR-0003 sec 5.1/6.1)
+        with its poly's lower-left corner at (x0_um, y0_um). `length_um` is the
+        body length: the RES_MK length, i.e. the space between the two Pplus
+        heads.
+
+        Drawn from base layers because `klt gen res_array` at this script's
+        geometry pin only has the P+ doped `ppolyf_u` shape (Pplus over the
+        whole body), which is not this device and which LVS cannot tell apart
+        (issue #676; `check_hres.py` is what guards it). The cell is plain
+        geometry, not a PCell proxy, so it survives later `klt gen` calls."""
+        self._unique += 1
+        cell = self.layout.create_cell(f"{label}_{self._unique}")
+        # Half-nm ties round up (XR1 is 1496.5 nm), matching the value the
+        # previous geometry extracted.
+        length = math.floor(length_um / DBU_UM + 0.5 + 1e-6)
+        width = _um_to_dbu(width_um)
+        head = _um_to_dbu(HRES_HEAD_UM)
+        total = length + 2 * head
+
+        def box(layer: tuple[int, int], x0: int, y0: int, x1: int, y1: int) -> None:
+            cell.shapes(self.layout.layer(*layer)).insert(kdb.Box(x0, y0, x1, y1))
+
+        box(POLY2, 0, 0, total, width)
+        box(RES_MK, head, 0, head + length, width)
+
+        sab_len = _um_to_dbu(HRES_SAB_EXT_LEN_UM)
+        sab_x0, sab_x1 = head - sab_len, head + length + sab_len
+        sab_h = width + 2 * _um_to_dbu(HRES_SAB_EXT_WID_UM)
+        min_h = math.ceil(SAB_MIN_AREA_UM2 / DBU_UM**2 / (sab_x1 - sab_x0))
+        sab_h = max(sab_h, min_h + (min_h - width) % 2)  # stay centred
+        sab_y0 = (width - sab_h) // 2
+        box(SAB, sab_x0, sab_y0, sab_x1, sab_y0 + sab_h)
+
+        pp = _um_to_dbu(HRES_PPLUS_ENC_UM)
+        box(PPLUS, -pp, -pp, head, width + pp)
+        box(PPLUS, head + length, -pp, total + pp, width + pp)
+
+        enc = _um_to_dbu(HRES_RESISTOR_ENC_UM)
+        box(RESISTOR_HI, -enc, -enc, total + enc, width + enc)
+
+        pad = _um_to_dbu(HRES_PAD_UM)
+        half_cut = _um_to_dbu(HRES_CONTACT_UM) // 2
+        for pad_x0 in (0, total - pad):
+            box(METAL1, pad_x0, 0, pad_x0 + pad, width)
+            cx, cy = pad_x0 + pad // 2, width // 2
+            box(CONTACT, cx - half_cut, cy - half_cut, cx + half_cut, cy + half_cut)
+
+        self.top.insert(
+            kdb.CellInstArray(
+                cell.cell_index(), kdb.Trans(_um_to_dbu(x0_um), _um_to_dbu(y0_um))
+            )
+        )
+        mid_y = width_um / 2.0
+        ports = {
+            "R0_A": Port(HRES_PAD_UM / 2.0, mid_y, width_um),
+            "R0_B": Port(total * DBU_UM - HRES_PAD_UM / 2.0, mid_y, width_um),
+        }
+        return Placed(x0_um, y0_um, ports)
 
     # -- wiring -------------------------------------------------------------
 
@@ -349,30 +450,6 @@ class Composer:
         bottom_x = x0_um - m + half
         return ((bottom_x, mid_y), (jumper_x, mid_y))
 
-    # -- gf180mcu high-sheet-rho resistor patch ------------------------------
-
-    def patch_high_sheet_resistors(self) -> int:
-        """Draw the gf180mcu `Resistor` (62/0) high-sheet-rho marker over
-        every `RES_MK` (110/5) box in every imported cell, so `klt extract`
-        recognises each `res_array`-drawn resistor as `ppolyf_u_1k`
-        (1000 ohm/sq, this design's device -- DR-0003 sec 5.1/6.1) instead of
-        the generator's only available flavor, the base `ppolyf_u`
-        (~350 ohm/sq, klayout_tools.decks.gf180mcu.EXTRACTION_DECK's
-        un-flavored entry). `klt gen res_array` has no gf180mcu flavor
-        param that draws this marker (filed as klayout-tools#1550) -- this
-        is the one-line workaround this build script applies to every
-        generated resistor cell before writing the final GDS. Returns the
-        number of markers patched (a build with 0 patched resistors is a
-        build-script bug, not a clean run -- callers should assert this is
-        nonzero)."""
-        patched = 0
-        for cell in self.layout.each_cell():
-            boxes = [s.bbox() for s in cell.shapes(self.li_res_mk).each()]
-            for box in boxes:
-                cell.shapes(self.li_resistor_hi).insert(box)
-                patched += 1
-        return patched
-
     # -- sub-cell instantiation (hierarchical composition) --------------------
 
     @staticmethod
@@ -408,20 +485,12 @@ class Composer:
         labels this method had just stripped.
 
         **Imported `klt gen` cells come back as live PCell proxies.** A
-        generated cell round-trips through GDS carrying its PCell context
-        (`PCELL=mos_array`, `P(well_present)=true`, ... in the stream), so
-        KLayout re-reads it as a proxy and *re-evaluates it from those
-        parameters* -- discarding anything drawn into it after generation --
-        the next time the PCell library is touched, which the very next
-        `klt gen` call in the same process does. Concretely: every
-        high-sheet-rho resistor marker `patch_high_sheet_resistors()` had
-        drawn into an imported sub-cell disappeared the moment the composing
-        script generated its next device, silently turning 1k ohm/sq resistors
-        back into 350's at extraction time (DRC stays clean; only the
-        extracted resistance changes, by 2.9x). The caller's defence is to
-        re-apply `patch_high_sheet_resistors()` *after* the last generation in
-        the cell -- which every builder in `build_cells.py` already does as
-        its final step."""
+        generated cell round-trips through GDS carrying its PCell context, so
+        KLayout re-reads it as a proxy and re-evaluates it from those
+        parameters the next time the PCell library is touched -- discarding
+        anything drawn *into* it after generation. Never patch geometry into a
+        `klt gen` cell; draw it in a plain cell instead, as
+        `place_high_sheet_resistor()` does."""
         if cell_name not in self._imported:
             before = {c.name for c in self.layout.each_cell()}
             self.layout.read(gds_path)

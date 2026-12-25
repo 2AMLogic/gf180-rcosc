@@ -107,7 +107,7 @@ PINNED_ARTIFACTS = {
     ),
     "7": (
         REPO_ROOT / "sim" / "pvt-postlayout" / "results"
-        / "20261219T162816Z-klt-pex" / "rcosc_top.klt-pex.json",
+        / "20261225T182600Z-klt-pex" / "rcosc_top.klt-pex.json",
         REPO_ROOT / "layout" / "cells" / "rcosc_top.gds",
     ),
     "8": (

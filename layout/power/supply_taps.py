@@ -69,6 +69,8 @@ DEVICE_LINE = re.compile(r"^[XMRC]\S+\s")
 MODEL = re.compile(r"^(?:nfet|pfet|nmos|pmos|ppolyf|cap_mim)\w*$")
 DEVICE_PREFIXES = ("mos_array", "res_array")
 WELL_TAP_PREFIX = "well_island"
+# A hand-drawn resistor is a leaf cell, not a `klt gen` instance (issue #676).
+RES_MARK = (110, 5)
 FET = ("nfet", "pfet", "nmos", "pmos")
 
 
@@ -275,9 +277,12 @@ def instances(layout, top, layer_of, dbu: float) -> tuple:
     """Device instances as ``(name, parent, box um)`` and well taps as
     ``(name, parent, Metal1 region)``, both in absolute placement."""
     devices, wells = [], []
+    mark = layout.find_layer(*RES_MARK)
 
     def kind(cell):
         kids = [inst.cell for inst in cell.each_inst()]
+        if not kids and mark is not None and not cell.shapes(mark).is_empty():
+            return "device"
         if not kids or any(k.child_instances() for k in kids):
             return None
         if all(k.name.startswith(WELL_TAP_PREFIX) for k in kids):
