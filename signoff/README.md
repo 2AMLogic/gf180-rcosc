@@ -154,11 +154,6 @@ the third (see the item-7 section).
 
 The block therefore still grades **below T1** (`tier: null`, exit `3`).
 
-Since issue #674 rebuilt the layout, item 7 is not current until its
-post-layout campaign is rerun (see its section below). The "8 of 11" above
-counts item 7 as the grader prints it; counting it as not current, 7 of 11 are
-met.
-
 Items 1, 2, 9 and 10 are met through artifact-bound generic envelopes. Each
 envelope declares `t1_item`, names its audited artifact in
 `provenance.input.path` (repo-scoped) with that artifact's sha256, and the
@@ -250,8 +245,8 @@ report: after a layout change, re-run
 [`run.sh`](../layout/drc-crosscheck/2026-12-25/run.sh) into a new dated
 directory and refresh the cited report from its `native.json.gz`.
 
-**Issues #677 and #674 are closed out.** The `*_OFFGRID` rules (4820 markers
-before #677) and the implant and tap rules of #674 no longer fire. The grid is
+The `*_OFFGRID` rules (4820 markers before #677) and the implant and tap
+rules of #674 no longer fire. The grid is
 guarded by `layout/check_grid.py` and the implants and taps by
 `layout/check_implants.py`, both run by `layout/run_checks.sh` and CI.
 
@@ -437,8 +432,8 @@ It is the first `klt pex` report this repo cited.
 grid (`189dc35c…`) and again with implants and body taps (issue #674,
 `5db7b48d…`), so there is no post-layout evidence on the current GDS.
 The manifest carries no item-7 entry and `verify-report.py` sets
-`ITEM7_WITHDRAWN`. The campaign was rerun three times on 2026-12-25 with the
-command in each attempt's `COMMAND.txt` (same requests, client and pins;
+`ITEM7_WITHDRAWN`. The grid-only layout (`189dc35c…`) had three campaign
+attempts on 2026-12-25 with the command in each attempt's `COMMAND.txt` (same requests, client and pins;
 `--wait-for-capacity` 600 s, 3000 s and 1800 s): the fleet refused the first
 two with `batch_no_capacity` after 3 and 7 launch attempts, and the third was
 still `pending` when its client was stopped. No job ran, and
@@ -452,6 +447,12 @@ devices, the trim ladder at the snapped lengths (97122.5 Ω against
 most 2 nm. The rerun is therefore expected to reproduce the figures below,
 but that is a prediction, not a measurement, and nothing below was measured
 on the current GDS.
+
+The fleet also refused the launch on the layout with body taps (`5db7b48d…`).
+The extraction and launch record are in
+[`20261225T213924Z-extract`](../sim/pvt-postlayout/results/20261225T213924Z-extract/README.md).
+The post-layout PVT and trim measurements will run on the final layout under
+[#693](https://github.com/2AMLogic/gf180-rcosc/issues/693).
 
 **To re-cite:** rerun `COMMAND.txt` into a new run directory when the fleet
 has capacity, add item 7 back to `block-manifest.json` pinned to the new

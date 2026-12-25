@@ -26,9 +26,9 @@ Nothing is guessed. The build fails unless
   multi-finger instance gets the region its own terminals can lie in;
 * every source, drain or resistor terminal the deck puts on the supply net
   is fed by exactly one tap, through a contact under that tap's metal;
-* every bulk terminal on the supply net finds exactly one fed body tap in
-  its cell: an n-well tap (``well_island``) or a P+ substrate tap (Comp and
-  Pplus outside Nwell, issue #674).
+* every bulk terminal on the supply net has one feeding riser in its cell.
+  Its Metal1 reaches N+ Comp inside Nwell or P+ Comp outside Nwell through
+  a Contact cut.
 
 A terminal fed through contacts is one the deck connects to the net's
 parasitic star (``vdd__tK``); the star hub itself (``vdd``) has no geometry
@@ -57,7 +57,7 @@ import klayout.db as kdb
 LAYERS = {
     "contact": (33, 0), "metal1": (34, 0), "via1": (35, 0), "metal2": (36, 0),
     "via2": (38, 0), "metal3": (42, 0), "via3": (40, 0), "metal4": (46, 0),
-    "comp": (22, 0), "pplus": (31, 0), "nwell": (21, 0),
+    "comp": (22, 0), "nplus": (32, 0), "pplus": (31, 0), "nwell": (21, 0),
 }
 # (via, lower metal, upper metal), bottom of the stack first
 BRIDGES = [("via1", "metal1", "metal2"), ("via2", "metal2", "metal3"),
@@ -176,7 +176,7 @@ def overlaps(a, b) -> bool:
     return a.bbox().overlaps(b.bbox()) and bool((kdb.Region(a) & kdb.Region(b)).count())
 
 
-def touching(polys: list, via) -> list:
+def touching(polys: kdb.Region, via) -> list:
     """Indices of ``polys`` sharing area with ``via``."""
     return [i for i, p in enumerate(polys) if overlaps(p, via)]
 
@@ -273,22 +273,11 @@ def trace_net(regions: dict, dbu: float, label: tuple, name: str) -> dict:
 # --------------------------------------------------------------------------- #
 
 
-def instances(layout, top, layer_of, dbu: float) -> tuple:
-    """Device instances as ``(name, parent, box um)`` and body taps as
-    ``(name, parent, region)``, both in absolute placement. A body tap's
-    region is what its Metal1 must overlap: a ``well_island``'s own Metal1,
-    or the Comp of a substrate tap drawn in a cell's own shapes."""
-    devices, wells = [], []
-    nwell = kdb.Region()
-    if layer_of.get("nwell") is not None:
-        nwell = kdb.Region(top.begin_shapes_rec(layer_of["nwell"]))
-
-    def substrate_taps(cell, tr, path):
-        own = {k: kdb.Region(cell.shapes(layer_of[k])).transformed(tr) if layer_of.get(k) is not None
-               else kdb.Region() for k in ("comp", "pplus")}
-        taps = (own["comp"] & own["pplus"]) - nwell
-        if not taps.is_empty():
-            wells.append(("/".join(path + ["substrate_taps"]), "/".join(path), taps))
+def instances(top, comp_layer, regions, dbu: float) -> tuple:
+    """Device boxes and body-tap diffusion by parent cell, in absolute placement."""
+    devices, body_taps = [], []
+    nwell = regions["nwell"]
+    tap_implant = (regions["pplus"] - nwell) | (regions["nplus"] & nwell)
 
     def kind(cell):
         kids = [inst.cell for inst in cell.each_inst()]
@@ -301,22 +290,22 @@ def instances(layout, top, layer_of, dbu: float) -> tuple:
         return None
 
     def walk(cell, tr, path):
-        substrate_taps(cell, tr, path)
+        comp = kdb.Region(cell.shapes(comp_layer)).transformed(tr)
         for inst in cell.each_inst():
             t, c, k = tr * inst.cplx_trans, inst.cell, kind(inst.cell)
             if k == "device":
                 devices.append(("/".join(path + [c.name]), "/".join(path), um(t * c.bbox(), dbu)))
             elif k == "well":
-                shapes = kdb.Region()
-                if layer_of["metal1"] is not None:
-                    for kid in c.each_inst():
-                        shapes.insert(kdb.Region(kid.cell.shapes(layer_of["metal1"])).transformed(t * kid.cplx_trans))
-                wells.append(("/".join(path + [c.name]), "/".join(path), shapes))
+                # The well_island belongs to the same parent as the devices.
+                comp += kdb.Region(c.begin_shapes_rec(comp_layer)).transformed(t)
             elif c.child_instances():
                 walk(c, t, path + [c.name])
+        taps = comp & tap_implant
+        if not taps.is_empty():
+            body_taps.append(("/".join(path), taps))
 
     walk(top, kdb.ICplxTrans(1), [top.name])
-    return devices, wells
+    return devices, body_taps
 
 
 def build(gds: Path, deck: Path, nets: list) -> dict:
@@ -324,9 +313,8 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
     layout.read(str(gds))
     top = layout.top_cell()
     dbu = layout.dbu
-    layer_of = {k: layout.find_layer(*v) for k, v in LAYERS.items()}
-    regions = {k: ([p for p in kdb.Region(top.begin_shapes_rec(li)).merged().each()] if li is not None else [])
-               for k, li in layer_of.items()}
+    layer_of = {k: layout.layer(*v) for k, v in LAYERS.items()}
+    regions = {k: kdb.Region(top.begin_shapes_rec(li)).merged() for k, li in layer_of.items()}
     labels = []
     if layout.find_layer(*LABEL_LAYER) is not None:
         labels = [(t.string, t.x * dbu, t.y * dbu)
@@ -334,7 +322,7 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
     text = deck.read_text()
     devs = parse_deck(text)
     find = star_finder(text)
-    devices, wells = instances(layout, top, layer_of, dbu)
+    devices, body_taps = instances(top, layer_of["comp"], regions, dbu)
     fingers = finger_boxes([(n, b) for n, _, b in devices], [(d["name"], d["x"], d["y"]) for d in devs])
     missing = [d["name"] for d in devs if d["name"] not in fingers and not d["cclass"].startswith("cap_mim")]
     if missing:
@@ -348,21 +336,22 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
             raise TapError(f"{net}: {len(lab)} labels on {LABEL_LAYER[0]}/{LABEL_LAYER[1]}")
         tr = trace_net(regions, dbu, lab[0], net)
         terms = supply_terminals(devs, find, net)
-        fed, well_owner = defaultdict(list), {}
+        fed, body_owner = defaultdict(list), {}
         for k, t in enumerate(tr["taps"]):
             down = defaultdict(list)
             for l, i in t["down"]:
                 down[l].append(regions[l][i])
-            for wname, wcell, wshapes in wells:
-                if any(overlaps(p, q) for p in down["metal1"] for q in wshapes):
-                    if well_owner.get(wcell, k) != k:
-                        raise TapError(f"{net}: cell {wcell} has body taps on two taps")
-                    well_owner[wcell] = k
+            contacts = [c for c in regions["contact"] if any(overlaps(c, m) for m in down["metal1"])]
+            contact_region = kdb.Region(contacts)
+            for cell, diffusion in body_taps:
+                if not (contact_region & diffusion).is_empty():
+                    if body_owner.get(cell, k) != k:
+                        raise TapError(f"{net}: cell {cell} has body taps on two taps")
+                    body_owner[cell] = k
             if any(l == ABOVE_RAIL for l in down):
                 for d in devs:
                     for h in terms.get(d["name"], []) if d["cclass"].startswith("cap_mim") else []:
                         fed[k].append([d["name"], h[0], h[1], "cap"])
-            contacts = [c for c in regions["contact"] if any(overlaps(c, m) for m in down["metal1"])]
             for dname, (_, box) in fingers.items():
                 hits = [c for c in contacts if box[0] <= c.bbox().center().x * dbu <= box[2]
                         and box[1] <= c.bbox().center().y * dbu <= box[3]]
@@ -378,9 +367,9 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
                 owners = [k for k, f in fed.items() if [dname, h[0], h[1]] in [g[:3] for g in f]]
                 if h[2] == "bulk":
                     cell = fingers[dname][0].rsplit("/", 1)[0]
-                    if cell not in well_owner:
+                    if cell not in body_owner:
                         raise TapError(f"{net}: no fed body tap in {cell} for {dname}'s bulk terminal")
-                    fed[well_owner[cell]].append([dname, h[0], h[1], "bulk"])
+                    fed[body_owner[cell]].append([dname, h[0], h[1], "bulk"])
                 elif len(owners) != 1:
                     raise TapError(f"{net}: terminal {dname}[{h[0]}] is fed by {len(owners)} taps, want 1")
         taps = []

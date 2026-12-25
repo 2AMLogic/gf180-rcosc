@@ -143,8 +143,9 @@ def test_a_bulk_terminal_needs_a_fed_well_tap(tmp_path):
         _build(tmp_path, _layout(), text)
 
 
-@pytest.mark.parametrize("strapped", [True, False], ids=["strapped", "floating"])
-def test_a_substrate_tap_feeds_its_cells_bulk_terminals(tmp_path, strapped):
+@pytest.mark.parametrize("strapped, contact", [(True, True), (False, True), (True, False)],
+                         ids=["connected", "floating-metal", "missing-contact"])
+def test_a_substrate_tap_feeds_its_cells_bulk_terminals(tmp_path, strapped, contact):
     text = DECK_TEXT.replace("X$1 a__t0 g__t0 vdd__t0 vsubs", "X$1 a__t0 g__t0 vdd__t0 vdd__t9") \
                     .replace(".ENDS", "Rvdd_t9 vdd__t9 vdd 1.0\n.ENDS")
     ly = _layout()
@@ -153,7 +154,9 @@ def test_a_substrate_tap_feeds_its_cells_bulk_terminals(tmp_path, strapped):
     _box(top, "comp", 200, -1400, 800, -800)
     _box(top, "pplus", 40, -1560, 960, -640)
     _box(top, "metal1", 200, -1310, 800, 0 if strapped else -900)
-    if not strapped:
+    if contact:
+        _box(top, "contact", 390, -1210, 610, -990)
+    if not (strapped and contact):
         with pytest.raises(st.TapError, match="no fed body tap"):
             _build(tmp_path, ly, text)
         return

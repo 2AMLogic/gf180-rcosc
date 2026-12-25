@@ -545,7 +545,8 @@ named `pwell_tap_*`; they are n-well ties.)
 controls by `test_check_implants.py`) checks the drawn geometry without a
 PDK: every `Comp` under exactly the right implant, every substrate tap
 traced through contact and metal to `vss`, every well tap to `vdd`, and a
-tap within 20 um of every device.
+tap within 20 um of every device. For a PMOS the 20 um reach follows its
+connected n-well.
 
 `rcosc_top`'s reference is written hierarchically (`XXBIAS`/`XXTRIM`/
 `XXCMPH`/`XXCMPL` subcircuit calls, reading like the schematic) but compared

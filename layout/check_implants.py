@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
 """Check the implants and body taps of a committed cell (issue #674).
 
-Neither `klt lvs` (its reference ties NMOS bulks to a synthesized `vsubs`)
-nor the supply ERC (no substrate tie is declared) notices a missing implant or
-a floating substrate tap, so this reads the drawn geometry itself:
+This reads the drawn geometry to check each individual device and tap:
 
 * every COMP shape is wholly under exactly one of Nplus and Pplus;
 * transistor COMP is Nplus outside an n-well and Pplus inside one; tap COMP
   (no Poly2 over it) is the opposite;
 * every substrate tap traces through Contact/metal/via to the net labelled
   `vss`, every n-well tap to the net labelled `vdd`;
-* every NMOS has a substrate tap, and every PMOS an n-well tap, within 20um
-  (the distance DF.14_LV / DF.13_LV allow).
+* every NMOS has a substrate tap within 20um, and every PMOS has an n-well
+  tap within 20um in its own well (DF.14_LV / DF.13_LV).
 
 Needs only the `klayout` module (no PDK, no `klt`):
 
@@ -101,9 +99,18 @@ def check(layout: kdb.Layout) -> tuple[list[str], dict[str, int]]:
                 errors.append(f"tap at {um(p.bbox())} is on {found!r}, not {supply!r}")
 
     reach = int(round(MAX_TAP_DISTANCE_UM / layout.dbu))
-    for name, devices, ties in (("NMOS", nmos, ptap), ("PMOS", pmos, ntap)):
-        far = devices.not_interacting(ties.sized(reach))
-        errors += [f"{name} farther than {MAX_TAP_DISTANCE_UM}um from a tap at {um(p.bbox())}" for p in far.each()]
+    nmos_far = nmos.not_interacting(ptap.sized(reach))
+    errors += [f"NMOS farther than {MAX_TAP_DISTANCE_UM}um from a substrate tap at {um(p.bbox())}"
+               for p in nmos_far.each()]
+    for polygon in nwell.each():
+        well = kdb.Region(polygon)
+        # DF.13_LV grows the tap in 0.5 um steps with octagonal corners
+        # (mode 1), clipping to the well at each step to follow its contour.
+        taps_in_well = ntap & well
+        covered = taps_in_well.sized_inside(well, reach, round(MAX_TAP_DISTANCE_UM / 0.5), 1)
+        far = (pmos & well).not_interacting(covered)
+        errors += [f"PMOS has no tap within {MAX_TAP_DISTANCE_UM}um in its n-well at {um(p.bbox())}"
+                   for p in far.each()]
 
     counts = {
         "nmos": nmos.count(), "pmos": pmos.count(),

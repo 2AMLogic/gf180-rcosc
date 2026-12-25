@@ -61,3 +61,23 @@ def test_swapped_implants_fail():
     errors, _ = ci.check(layout)
     assert any("NMOS has the wrong implant" in e for e in errors)
     assert any("substrate tap has the wrong implant" in e for e in errors)
+
+
+def test_nearby_tap_in_another_well_cannot_feed_a_pmos():
+    layout = _load("rcosc_bias")
+    top = layout.top_cell()
+    well_layer = layout.layer(*ci.NWELL)
+    well = kdb.Region(top.begin_shapes_rec(well_layer)).merged()
+    # Surround the leftmost PMOS with a 0.6 um break in the well. Its own
+    # strapped tap, 0.8 um below COMP, stays in the neighbouring well.
+    pmos = kdb.Region(kdb.Box(397970, 0, 399810, 4000))
+    island = pmos.sized(200)
+    split_well = well - (island.sized(600) - island)
+    assert split_well.count() == 2
+    _clear(layout, ci.NWELL)
+    top.shapes(well_layer).insert(split_well)
+
+    errors, counts = ci.check(layout)
+    assert counts == {"nmos": 3, "pmos": 2, "substrate_taps": 3, "nwell_taps": 3}
+    assert len(errors) == 1
+    assert "PMOS" in errors[0] and "(397.970, 0.000)" in errors[0]

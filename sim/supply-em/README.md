@@ -81,19 +81,19 @@ only a 0.42 um tall foot at the device is that wide; the column above it is
 |---|---|---|---|---|
 | `vdd_t00` | 0.210 | the `vdd` pin riser: the bias block (RBA's supply end, two pfet sources, their bodies) | 5 | 13 |
 | `vdd_t01` | 418.560 | the trim bank's `p` pad: RFIX's supply end | 2 | 1 |
-| `vdd_t02` | 830.993 | the trim bank's `vdd` pad: eight inverter pfet sources and sixteen pfet bodies | 10 | 44 |
-| `vdd_t03` | 868.573 | comparator-H: three pfet sources and bodies | 5 | 15 |
-| `vdd_t04` | 916.503 | comparator-L: four pfet sources, and the bodies of its four pfets and eight nfets | 5 | 41 |
-| `vdd_t05` | 988.323 | latch pfet `X$70`'s source | 1 | 1 |
-| `vdd_t06` | 999.603 | latch pfet `X$72`'s source | 1 | 1 |
-| `vdd_t07` | 1013.353 | the latch's well tap: four pfet bodies | 1 | 12 |
-| `vss_t00` | 313.530 | the `vss` pin riser: the bias block (two nfet sources, two resistor ends) | 5 | 71 |
-| `vss_t01` | 437.548 | the trim bank's `vss` pad: eight inverter nfet sources | 9 | 40 |
-| `vss_t02` | 836.773 | comparator-H: the buffer nfet's source and the eight-finger tail array | 3 | 35 |
-| `vss_t03` | 899.983 | comparator-L: four nfet sources | 5 | 14 |
-| `vss_t04` | 961.623 | the discharge switch's source: the timing capacitor's discharge | 1 | 11 |
-| `vss_t05` to `vss_t08` | 966.963 to 982.983 | the four latch nfets' sources | 1 each | 1 each |
-| `vss_t09` | 1018.633 | the timing capacitor's other plate | 1 | 0 |
+| `vdd_t02` | 830.995 | trim bank `vdd` pad (eight inverter pfet sources and sixteen pfet bodies) | 10 | 44 |
+| `vdd_t03` | 868.575 | comparator-H (three pfet sources and three pfet bodies) | 5 | 15 |
+| `vdd_t04` | 916.505 | comparator-L (four pfet sources, two pfet drains and fourteen pfet bodies) | 5 | 41 |
+| `vdd_t05` | 988.325 | latch pfet `X$70`'s source | 1 | 1 |
+| `vdd_t06` | 999.605 | latch pfet `X$72`'s source | 1 | 1 |
+| `vdd_t07` | 1013.355 | four latch pfet bodies | 1 | 12 |
+| `vss_t00` | 313.530 | bias block on the `vss` pin riser (two nfet sources, two resistor ends, ten nfet bodies and four resistor bulks) | 5 | 71 |
+| `vss_t01` | 437.550 | trim bank `vss` pad (eight inverter nfet sources, sixteen nfet bodies and nine resistor bulks) | 9 | 40 |
+| `vss_t02` | 836.775 | comparator-H (the buffer nfet's source, eight tail-array source/drain terminals and eleven nfet bodies) | 3 | 35 |
+| `vss_t03` | 899.985 | comparator-L (four nfet sources and four nfet bodies) | 5 | 14 |
+| `vss_t04` | 961.625 | top-level discharge switch's source and five nfet bodies | 1 | 11 |
+| `vss_t05` to `vss_t08` | 966.965 to 982.985 | the four latch nfets' sources | 1 each | 1 each |
+| `vss_t09` | 1018.635 | the timing capacitor's other plate | 1 | 0 |
 
 The rail is tapped twice inside the trim bank, on two pads that are separate
 nets inside the cell: the ladder current enters at `p` and the switches'
