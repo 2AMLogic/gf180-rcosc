@@ -3,7 +3,7 @@
 Loom Guide generates this backlog snapshot from GitHub labels. The [project roadmap](docs/ROADMAP.md) describes the engineering priorities.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T12:47:10Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T03:46:59Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -24,12 +24,13 @@ _None._
 - **#317**: Rows 4/5: trim-bank switch supply dependence (ss) and comparator-H hot/low-V delay collapse (ff) *(held)*
 - **#634**: Refresh T1 item 5 corner evidence on the settled row 4 netlist *(held)*
 - **#640**: Measure the DR-0032 calibration trace for the drawn ladder in PR #639
+- **#672**: Run the PDK's native DRC deck and a current curated deck on rcosc_top and classify the findings
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#658**: rcosc_top supply taps: measure the unrun trim codes including 0xFF and close the DR-0057 verdict (remainder after #661)
+- **#672**: Run the PDK's native DRC deck and a current curated deck on rcosc_top and classify the findings
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -64,7 +65,8 @@ Issues carrying `loom:curated`.
 - **#202**: T1 item 6 (Monte Carlo): klt yield campaigns for DR-0019 statistical rows 2, 4 and 5 *(curated)* *(held)*
 - **#614**: Row 4: land the w2.5r20 trim bank (DR-0055) in schematic, netlist, layout and extraction *(curated)*
 - **#640**: Measure the DR-0032 calibration trace for the drawn ladder in PR #639 *(curated)*
-- **#658**: rcosc_top supply taps: measure the unrun trim codes including 0xFF and close the DR-0057 verdict (remainder after #661) *(curated)*
+- **#658**: rcosc_top supply taps: ladder tap and return exceed the 85 C via limit at trim 0xFF; decide whether and when to change the layout (DR-0057) *(curated)* *(held)*
+- **#672**: Run the PDK's native DRC deck and a current curated deck on rcosc_top and classify the findings *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -81,13 +83,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 1 |
-| Important | 4 |
+| Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
 | In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 4 |
+| Curated | 5 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
