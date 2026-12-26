@@ -5,7 +5,8 @@ the 8-bit static DC trim-pin voltage-source cards (``trim_pin_sources``), and
 the flat-extracted-DUT 1 mOhm probe-tap insertion (``probe_taps``) shared across
 ``sim/`` request generators, plus the total supply-current integrator bench text
 (``INTEG_LINES``) and its ``q_a`` / ``q_b`` / ``iq_run`` measurement entries
-(``iq_run_measurements``, issue #573).  Stdlib only; launches nothing.
+(``iq_run_measurements``, issue #573), plus the rising-edge / frequency
+measurement triple (``fosc_meas``, issues #578, #698).  Stdlib only; launches nothing.
 """
 
 from __future__ import annotations
@@ -58,13 +59,19 @@ def probe_taps(text: str, probes: Iterable[tuple[str, str]], note: str) -> str:
     return f"{head}* probe taps (analysis only; {note})\n{taps}.ENDS{tail}"
 
 
-def fosc_meas(vdd: float) -> list[dict]:
-    """Return the times of rising clk edges 5 and 25 at half VDD and the frequency over those 20 cycles."""
+def fosc_meas(vdd: float, *, ta: str = "f_ta", tb: str = "f_tb",
+              skip_edges: int = 5, periods: int = 20) -> list[dict]:
+    """Return fresh entries: the times of rising clk edges ``skip_edges`` and
+    ``skip_edges + periods`` at half VDD, named ``ta`` / ``tb``, then ``fosc``
+    over the ``periods`` cycles between them."""
+    if len({ta, tb, "fosc"}) != 3:
+        raise ValueError(f"fosc_meas measurement names must be distinct: {ta!r}, {tb!r}, 'fosc'")
     mid = vdd / 2
+    first, last = skip_edges, skip_edges + periods
     return [
-        {"name": "f_ta", "spice": f".meas tran f_ta WHEN v(clk)={mid:.4f} RISE=5", "unit": "s"},
-        {"name": "f_tb", "spice": f".meas tran f_tb WHEN v(clk)={mid:.4f} RISE=25", "unit": "s"},
-        {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(f_tb-f_ta)'", "unit": "Hz"},
+        {"name": ta, "spice": f".meas tran {ta} WHEN v(clk)={mid:.4f} RISE={first}", "unit": "s"},
+        {"name": tb, "spice": f".meas tran {tb} WHEN v(clk)={mid:.4f} RISE={last}", "unit": "s"},
+        {"name": "fosc", "spice": f".meas tran fosc PARAM='{periods}/({tb}-{ta})'", "unit": "Hz"},
     ]
 
 

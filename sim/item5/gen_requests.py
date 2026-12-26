@@ -47,7 +47,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, trim_pin_sources, vdd_tag  # noqa: E402
+from harness.bench import STAT_PARAMS, fosc_meas, trim_pin_sources, vdd_tag  # noqa: E402
 from pvt_sweep import (  # noqa: E402
     PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections,
 )
@@ -86,11 +86,12 @@ def testbench(code: int, vdd: float) -> str:
 
 
 def request(code: int, vdd: float, cal_code: int = CAL_CODE) -> dict:
-    vmid = vdd / 2
     iq = {"name": "iq_run_ua",
           "spice": ".meas tran iq_run_ua AVG v(iq_ua) FROM=200n TO=1200n", "unit": "uA"}
     if code == cal_code:
         iq["limits"] = {"max": IQ_MAX_UA}   # row 8, ratified < 500 uA
+    fosc = fosc_meas(vdd, ta="ta", tb="tb")
+    fosc[2]["limits"] = {"min": OSC_PRESENT_HZ}
     return build_request(
         f"tb_{tag(code, vdd)}.spice", netlist_source="extracted",
         corners={
@@ -99,13 +100,7 @@ def request(code: int, vdd: float, cal_code: int = CAL_CODE) -> dict:
             "temperature_c": TEMPS_C,
         },
         analysis={"kind": "tran", "args": "200p 1200n"},
-        measurements=[
-            {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={vmid:.4f} RISE=5", "unit": "s"},
-            {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={vmid:.4f} RISE=25", "unit": "s"},
-            {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(tb-ta)'", "unit": "Hz",
-             "limits": {"min": OSC_PRESENT_HZ}},
-            iq,
-        ],
+        measurements=[*fosc, iq],
         capacity_wait_s=1200, timeout_s=3600)
 
 

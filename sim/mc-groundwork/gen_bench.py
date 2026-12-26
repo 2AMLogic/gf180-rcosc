@@ -33,14 +33,13 @@ here = Path(__file__).parent
 sys.path.insert(0, str(here.parent))
 sys.path.insert(0, str(here))  # also works under python -I
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS  # noqa: E402
+from harness.bench import STAT_PARAMS, fosc_meas  # noqa: E402
 from mismatch_inject import inject  # noqa: E402
 from calib_control import calibration_search, probe  # noqa: E402
 sys.path.insert(0, str(here.parent / "pvt"))
 from pvt_sweep import process_sections, schematic_dut_lines  # noqa: E402
 SRC = here.parent.parent / "design" / "netlist" / "pvt_tb.spice"
 VDD = 3.3
-VMID = VDD / 2
 PROC = {n: process_sections(n) for n in ("tt", "ff", "ss")}
 
 # --- DUT (the shared pvt_tb.spice rcosc_top slice, pvt_sweep.schematic_dut_lines) ----
@@ -121,11 +120,7 @@ def ref_request(codes: list[int]) -> dict:
         corners={"process": [{"name": "tt", "sections": PROC["tt"]}], "temperature_c": [27],
                  "supply_v": {"vc": [float(c) for c in codes]}},
         analysis={"kind": "tran", "args": "200p 1200n"},
-        measurements=[
-            {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={VMID:.4f} RISE=5", "unit": "s"},
-            {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={VMID:.4f} RISE=25", "unit": "s"},
-            {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(tb-ta)'", "unit": "Hz"},
-        ],
+        measurements=fosc_meas(VDD, ta="ta", tb="tb"),
         capacity_wait_s=1200, timeout_s=1800)
 
 

@@ -214,6 +214,23 @@ def test_generation_records_hashes_solver_and_manifest_template(tmp_path):
     assert prov["execution"]["local_grid_fallback"].startswith("forbidden")
 
 
+def test_configured_measurement_window_reaches_every_request(tmp_path, no_exec):
+    """``skip_edges`` / ``periods`` are passed through harness.bench.fosc_meas
+    (#698): edges 7 and 20, 13 cycles over their difference, at half VDD."""
+    ext = ext_fixture(tmp_path)
+    out = tmp_path / "bench"
+    prov = prepare.generate(out, SCH, ext, CORNER, {"skip_edges": 7, "periods": 13})
+    assert prov["settings"]["skip_edges"] == 7 and prov["settings"]["periods"] == 13
+    for e in prov["requests"][::17]:
+        req = json.loads((out / e["request"]).read_text())
+        vmid = f"{e['vdd_v'] / 2:.4f}"
+        assert req["measurements"] == [
+            {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={vmid} RISE=7", "unit": "s"},
+            {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={vmid} RISE=20", "unit": "s"},
+            {"name": "fosc", "spice": ".meas tran fosc PARAM='13/(tb-ta)'", "unit": "Hz"},
+        ]
+
+
 # ------------------------------------------- pvt_sweep helper, executed once (#527) ----
 # prepare.py takes its grid, models dict and section lists from ONE fresh
 # execution of sim/pvt/pvt_sweep.py inside grid_definition(); importing

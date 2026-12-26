@@ -26,7 +26,7 @@ here = Path(__file__).parent
 sys.path.insert(0, str(here.parent.parent))
 sys.path.insert(0, str(here.parent.parent / "pvt"))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import PVT_SUBSTRATE_RETURN, STAT_PARAMS, trim_pin_sources, vdd_tag  # noqa: E402
+from harness.bench import PVT_SUBSTRATE_RETURN, STAT_PARAMS, fosc_meas, trim_pin_sources, vdd_tag  # noqa: E402
 from pvt_sweep import process_sections, schematic_dut_lines  # noqa: E402
 
 CODE = 0xA3
@@ -73,10 +73,6 @@ for vdd in VDDS:
             "temperature_c": TEMPS,
         },
         analysis={"kind": "tran", "args": "200p 1200n"},
-        measurements=[
-            {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={vdd / 2:.4f} RISE=5", "unit": "s"},
-            {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={vdd / 2:.4f} RISE=25", "unit": "s"},
-            {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(tb-ta)'", "unit": "Hz"},
-        ],
+        measurements=fosc_meas(vdd, ta="ta", tb="tb"),
         capacity_wait_s=1200, timeout_s=600)
     (here / f"request_{tag}.json").write_text(json.dumps(req, indent=2) + "\n")
