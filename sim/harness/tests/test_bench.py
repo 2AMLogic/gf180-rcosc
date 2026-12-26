@@ -176,10 +176,13 @@ def test_fosc_meas_takes_keyword_names_and_window():
         bench.fosc_meas(3.3, "ta", "tb")
 
 
-def test_fosc_meas_rejects_colliding_measurement_names():
-    for ta, tb in (("ta", "ta"), ("fosc", "tb"), ("ta", "fosc")):
-        with pytest.raises(ValueError, match="distinct"):
-            bench.fosc_meas(3.3, ta=ta, tb=tb)
+@pytest.mark.parametrize(("ta", "tb"), [
+    ("ta", "ta"), ("fosc", "tb"), ("ta", "fosc"),
+    ("TA", "ta"), ("FOSC", "tb"), ("ta", "fOsC"),
+])
+def test_fosc_meas_rejects_colliding_measurement_names(ta, tb):
+    with pytest.raises(ValueError, match="distinct"):
+        bench.fosc_meas(3.3, ta=ta, tb=tb)
 
 
 def test_integ_lines_exact_value():

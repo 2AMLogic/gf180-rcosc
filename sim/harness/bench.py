@@ -64,8 +64,8 @@ def fosc_meas(vdd: float, *, ta: str = "f_ta", tb: str = "f_tb",
     """Return fresh entries: the times of rising clk edges ``skip_edges`` and
     ``skip_edges + periods`` at half VDD, named ``ta`` / ``tb``, then ``fosc``
     over the ``periods`` cycles between them."""
-    if len({ta, tb, "fosc"}) != 3:
-        raise ValueError(f"fosc_meas measurement names must be distinct: {ta!r}, {tb!r}, 'fosc'")
+    if len({ta.lower(), tb.lower(), "fosc"}) != 3:
+        raise ValueError(f"ngspice measurement names must be distinct ignoring case: {ta!r}, {tb!r}, 'fosc'")
     mid = vdd / 2
     first, last = skip_edges, skip_edges + periods
     return [
