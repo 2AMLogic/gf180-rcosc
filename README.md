@@ -14,10 +14,8 @@ items met, tier not yet awarded** — items 3 (DRC), 5 (corner verification),
 6 (Monte Carlo) and 7 (post-layout) are unmet, with reasons `check_failed`,
 `check_failed`, `negative_control_not_detected` and `no_evidence`. Item 3 cites the PDK-deck DRC report,
 which finds violations: the top cell is not DRC clean
-([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674) and [#676](https://github.com/2AMLogic/gf180-rcosc/issues/676);
-the gate geometry of #675, the off-grid vertices of [#677](https://github.com/2AMLogic/gf180-rcosc/issues/677) and
-the too-narrow top-metal jumper of [#678](https://github.com/2AMLogic/gf180-rcosc/issues/678)
-are fixed).
+([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674) and die-level density).
+The combined layout clears the gate, resistor, manufacturing-grid and top-metal width rules.
 The grade rests on the 2026-11-06
 campaigns. Item 5, on
 [`sim/item5/results/20261106T051832Z/`](sim/item5/results/20261106T051832Z/summary.md)
@@ -37,7 +35,7 @@ corner-endpoint points, schematic against parasitic-extracted netlist, both
 legs on the batch fleet — and the extracted oscillator is **27.21–32.34 %
 slower at every point** at trim `0xA3` (39.36–71.78 MHz schematic against
 28.30–48.75 MHz extracted, mean −29.97 %). That report is of
-the GDS before the grid snap, widened MiM jumper and MOS gate redraw.
+the GDS before the grid snap, widened MiM jumper and gate and resistor redraws.
 Item 7 awaits measurements on the combined layout. See
 [the item 7 run history](signoff/README.md).
 The design has moved since this grade — the current row-by-row position
@@ -135,7 +133,7 @@ Maturity ladder: spec ratified → schematic simulated across PVT → layout
 DRC/LVS-clean → post-layout re-verification → shuttle seat → measured
 silicon. **Current position: spec ratified, schematic simulated across
 PVT, layout LVS-clean but not DRC clean under the PDK deck
-([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674) and [#676](https://github.com/2AMLogic/gf180-rcosc/issues/676);
+([#674](https://github.com/2AMLogic/gf180-rcosc/issues/674) and die-level density;
 its DRC-clean results are from the older curated deck only) — rebuilt for the comparator-H mirror-load
 change (L 1.0 → 0.7 µm,
 [DR-0039](spec/decision-records/0039-row5-comparator-h-mirror-load-l07-landed-in-schematic-and-netlist-layout-lvs-not-rebuilt.md),

@@ -73,7 +73,7 @@ DR-0056 calibration codes from its interior scans. The fleet refusal yielded
 no trim codes.
 
 Calibration, stage and running Iq on the **scaled-ladder P3 model** of the
-combined gate and top-metal layout (`e2820e21…`) are still owed. Trim calibration at the as-drawn
+combined gate, resistor and top-metal layout (`8c4f7a17…`) are still owed. Trim calibration at the as-drawn
 resistor lengths also remains outstanding and requires a separate run on that DUT.
 
 1. From the repo root, extract the committed GDS with the pinned layout toolchain.
@@ -81,7 +81,7 @@ resistor lengths also remains outstanding and requires a separate run on that DU
 
    ```sh
    python3 -I sim/cmph-fix/gen_dut.py --out EXTRACT \
-     --title "w2.5r20 P3 scaled ladder, grid-snapped gate redraw (#675)"
+     --title "w2.5r20 P3 scaled ladder, grid-snapped gate and resistor redraws (#675 and #676)"
    export ROW4_DUT="$(realpath EXTRACT/rcosc_top_p3_cmphfix.spice)"
    ```
 

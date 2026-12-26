@@ -44,13 +44,14 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-sys.path.insert(0, str(REPO / "sim" / "row45-rerun"))
+sys.path.insert(0, str(REPO / "sim" / "pvt-postlayout"))
 from _request_builder import build_request  # noqa: E402
 from harness.bench import INTEG_LINES, STAT_PARAMS, fosc_meas, iq_run_measurements, trim_pin_sources  # noqa: E402
+from pex_pvt_sweep import EXTRACT_PINS, reorder_extracted_header  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 
 # The tap map records the SHA-256 of both the GDS and this extracted deck.
-DUT = REPO / "sim" / "pvt-postlayout" / "results" / "20261226T020520Z-klt-pex" / "rcosc_top.pex.spice"
+DUT = REPO / "sim" / "row4-hres" / "results" / "20261226T025627Z-extract-as-drawn" / "rcosc_top.pex.spice"
 MAP = REPO / "layout" / "power" / "rcosc_top.supply-taps.json"
 VDD = 3.6            # the worst supply the specification grades
 CODES = (0x00, 0x4D, 0x80, 0xA3, 0xBC, 0xC0, 0xE0, 0xF0, 0xFF)
@@ -188,9 +189,12 @@ def make_set_request(cells, pins, netlist=SET_NETLIST):
 
 def write_deck(out: Path, m, deck, map_path):
     """The probed deck and its record; the probed deck's tap pins."""
-    assert hashlib.sha256(Path(deck).read_bytes()).hexdigest() == m["deck_sha256"], \
+    source = Path(deck).read_bytes()
+    assert hashlib.sha256(source).hexdigest() == m["deck_sha256"], \
         "the tap map was not built from this deck; rerun layout/power/supply_taps.py"
-    probed, pins = probed_dut(Path(deck).read_text(), m)
+    # The extractor can emit alphabetical pins. Our XXDUT uses schematic order.
+    ordered = reorder_extracted_header(source.decode(), EXTRACT_PINS.split(","))
+    probed, pins = probed_dut(ordered, m)
     provenance = (
         f"source_dut: {Path(deck).relative_to(REPO)}\nsource_dut_sha256: {m['deck_sha256']}\n"
         f"gds_sha256: {m['gds_sha256']}\n"
