@@ -1,4 +1,5 @@
 """Offline checks for the as-drawn row 1–4 campaign."""
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -22,6 +23,7 @@ def test_only_the_subcircuit_pin_order_changes(tmp_path):
     subprocess.run([sys.executable, "-I", HERE / "prepare_dut.py", path], check=True)
     expected = source.replace(raw_header, bench_header)
     assert path.read_bytes() == expected
+    assert f"`{hashlib.sha256(expected).hexdigest()}`" in (HERE / "README.md").read_text()
 
     row4 = HERE.parent / "row4-layout-gap" / "gen.py"
     item5 = HERE.parent / "item5" / "gen_requests.py"

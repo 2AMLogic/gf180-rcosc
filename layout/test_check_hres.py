@@ -65,7 +65,7 @@ def test_issue_676_geometry_fails(tmp_path):
     for expected in (
         "Pplus on the body",
         "Pplus/SAB overlap",
-        "SAB overlaps the poly width",
+        "0.28um margin along both poly edges",
         "SAB to contact 0.100um",
         "Resistor marker encloses",
     ):
@@ -78,7 +78,7 @@ def test_issue_676_geometry_fails(tmp_path):
         # Body Pplus alone: everything else right, the case LVS cannot see.
         ("pplus", GOOD["pplus"] + [(640, 0, 10640, 2000)], "Pplus on the body"),
         ("pplus", [(-180, -180, 540, 2180), GOOD["pplus"][1]], "Pplus/SAB overlap"),
-        ("sab", [(540, 0, 10740, 2000)], "SAB overlaps the poly width"),
+        ("sab", [(540, 0, 10740, 2000)], "0.28um margin along both poly edges"),
         ("resistor", [(0, 0, 11280, 2000)], "Resistor marker encloses"),
     ],
 )
@@ -98,6 +98,15 @@ def test_hole_in_overlap_with_intact_bounding_box_fails(tmp_path):
     # Both ends still span the original x and y extrema.
     left = [(-180, -180, 540, 2180), (540, -180, 640, 100), (540, 200, 640, 2180)]
     assert "Pplus/SAB overlap" in _problems(tmp_path, {**GOOD, "pplus": left + [GOOD["pplus"][1]]})
+
+
+@pytest.mark.parametrize(
+    "bottom, top", [(-280, 2000), (-275, 2280)], ids=["upper-edge", "lower-edge"]
+)
+def test_sab_notch_between_heads_fails(tmp_path, bottom, top):
+    # Narrow a 1 um stretch of SAB without changing its bounding box or heads.
+    sab = [(540, -280, 1200, 2280), (1200, bottom, 2200, top), (2200, -280, 10740, 2280)]
+    assert "0.28um margin along both poly edges" in _problems(tmp_path, {**GOOD, "sab": sab})
 
 
 def test_wrong_count_fails(tmp_path, capsys):

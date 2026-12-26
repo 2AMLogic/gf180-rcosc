@@ -83,7 +83,7 @@ shell. The preparation step checks the GDS and raw SPICE hashes against the
 extraction report. It writes a fresh
 deck with the positional pin order used by the calibration, stage and item 5
 benches. The expected deck SHA-256 is
-`0eb766bd1c25c49d5753edc80ba8f01de97b7265f6ca2aa516133f60c3d64a17f`.
+`eb766bd1c25c49d5753edc80ba8f01de97b7265f6ca2aa516133f60c3d64a17f`.
 
 Start the 27 °C, 3.3 V calibration around the codes from the earlier as-drawn
 bank. These are scan centers only. Require an exact 48 MHz hit or two

@@ -89,8 +89,11 @@ def check(gds: Path) -> tuple[int, list[str]]:
         if not ((overlap & polys) ^ required).is_empty() or not (overlap - ends).is_empty():
             bad("Pplus/SAB overlap must be 0.1um at each end across the full poly width")
 
-        if min(poly.bottom - sab.bottom, sab.top - poly.top) < SAB_WIDTH_EXT:
-            bad("SAB overlaps the poly width by less than 0.28um")
+        # Include the 100 nm of SAB under each head. A notch along either
+        # poly edge can leave the SAB bounding box intact.
+        required_sab = kdb.Region(body.enlarged(PPLUS_SAB_OVERLAP, SAB_WIDTH_EXT))
+        if not (required_sab - sabs).is_empty():
+            bad("SAB must cover the body and end overlaps with a 0.28um margin along both poly edges")
         if sabs.area() < SAB_MIN_AREA:
             bad(f"SAB area {sabs.area() / 1e6:.3f}um^2 is below 2um^2")
 
