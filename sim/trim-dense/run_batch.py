@@ -28,6 +28,10 @@ skips the check and says so.  A manifest that exists but cannot be parsed
 refuses the run instead (issue #369): "could not check" must not read as
 "nothing to check", and a manifest naming a bench variant for which no
 netlist copy is found to hash is likewise a refusal, not a silent pass.
+One operation, `manifest_preflight()`, reads the manifest and hashes each DUT
+copy exactly once; the status line it returns is built from those same parsed
+and hashed values, so it cannot describe inputs the gate did not check
+(issue #702).
 
     python3 -I sim/trim-dense/run_batch.py --bench-dir B --out-dir R [--limit N]
 """
@@ -73,36 +77,45 @@ def bench_netlists(bench: Path) -> dict[str, set[str]]:
     return found
 
 
-def manifest_problems(bench: Path, out: Path) -> list[str]:
-    """Reasons this bench must not be appended to this campaign (empty == safe).
+def _refusal(problems: list[str]) -> str:
+    """The SystemExit message of a bench that failed the manifest preflight."""
+    return ("run_batch.py: this bench does not reproduce the campaign's frozen manifest; "
+            "nothing was submitted.\n  - " + "\n  - ".join(problems)
+            + "\nRegenerate the bench from the manifest's netlists (recover a moved netlist from "
+              "git history by its recorded sha256), or start a new campaign directory.")
 
-    Returns [] only when the campaign has no frozen manifest yet (first slice).
-    A manifest that exists but cannot be read is a refusal, not a pass (#369):
-    the gate must distinguish "nothing to check" from "could not check", so it
-    keys on the file's existence, never on read_json()'s None.
+
+def manifest_preflight(bench: Path, out: Path) -> str:
+    """The status line drive() prints once this bench is safe to submit from.
+
+    A campaign with no frozen manifest yet (the first slice) returns the
+    first-slice line.  Otherwise the manifest is parsed and every DUT netlist
+    copy hashed exactly once, and those same values both decide the gate and
+    build the OK line (issue #702).  A manifest that exists but cannot be read
+    is a refusal, not a pass (#369): the gate must distinguish "nothing to
+    check" from "could not check", so it keys on the file's existence, never
+    on read_json()'s None.  Every refusal raises SystemExit before submission.
     """
     mpath = out / "manifest.json"
     if not mpath.exists():
-        return []
+        return "manifest preflight: no manifest.json in the campaign dir yet (first slice); not checked"
     man = read_json(mpath)
     if not isinstance(man, dict):
-        return [
+        raise SystemExit(_refusal([
             f"manifest.json exists but could not be parsed as a JSON object ({mpath}); "
             f"the preflight cannot verify this bench and refuses rather than checking "
             f"nothing. Recover it from git history, e.g. "
-            f"git checkout <rev> -- sim/trim-dense/results/<campaign>/manifest.json."]
-    bad = []
+            f"git checkout <rev> -- sim/trim-dense/results/<campaign>/manifest.json."]))
     want = man.get("provenance_sha256")
     prov = bench / "provenance.json"
     got = evidence_common.sha256_file(prov) if prov.is_file() else None
+    bad = []
     if want and got != want:
         bad.append(f"provenance.json sha256 {got} != manifest provenance_sha256 {want}")
     netlists = man.get("netlists") or {}
     found = bench_netlists(bench)
     for variant in sorted(netlists):
-        if variant in found:
-            continue
-        if any((bench / variant).glob("*/request_c*.json")):
+        if variant not in found and any((bench / variant).glob("*/request_c*.json")):
             bad.append(
                 f"variant {variant!r} is named by the manifest and has requests in the "
                 f"bench but no rcosc_top_*.spice copy was found under <bench>/{variant}/ "
@@ -115,7 +128,10 @@ def manifest_problems(bench: Path, out: Path) -> list[str]:
             bad.append(
                 f"variant {variant!r} netlist sha256 {sorted(hashes)} != manifest "
                 f"{frozen} (path {(netlists.get(variant) or {}).get('path')})")
-    return bad
+    if bad:
+        raise SystemExit(_refusal(bad))
+    return (f"manifest preflight: OK (provenance_sha256 {want}, "
+            f"netlists {{{', '.join(f'{v}={h}' for v, hs in sorted(found.items()) for h in sorted(hs))}}})")
 
 
 def is_done(out: Path, tag: str) -> bool:
@@ -152,24 +168,7 @@ def drive(bench: Path, out: Path, klt: list[str], limit: int | None = None,
           retry_failed: bool = False, workers: int = MAX_CONCURRENT, only: str | None = None) -> list[dict]:
     if workers < 1 or workers > MAX_CONCURRENT:
         raise SystemExit(f"run_batch.py: --workers must be 1..{MAX_CONCURRENT} (host rule)")
-    problems = manifest_problems(bench, out)
-    if problems:
-        raise SystemExit(
-            "run_batch.py: this bench does not reproduce the campaign's frozen manifest; "
-            "nothing was submitted.\n  - " + "\n  - ".join(problems)
-            + "\nRegenerate the bench from the manifest's netlists (recover a moved netlist from "
-              "git history by its recorded sha256), or start a new campaign directory.")
-    mpath = out / "manifest.json"
-    if not mpath.exists():
-        print("manifest preflight: no manifest.json in the campaign dir yet (first slice); not checked")
-    elif not isinstance(read_json(mpath), dict):
-        # Unreachable as the final state of a drive() call (an unreadable manifest
-        # already refused above); kept so the print stays truthful in all three states.
-        print(f"manifest preflight: could not verify ({mpath} does not parse; run refused)")
-    else:
-        man = read_json(mpath)
-        print(f"manifest preflight: OK (provenance_sha256 {man.get('provenance_sha256')}, "
-              f"netlists {{{', '.join(f'{v}={h}' for v, hs in sorted(bench_netlists(bench).items()) for h in sorted(hs))}}})")
+    print(manifest_preflight(bench, out))
     (out / "reports").mkdir(parents=True, exist_ok=True)
     reqs = [(t, p) for t, p in find_requests(bench) if only is None or only in t]
     attempted = {r["tag"] for r in map(json.loads, (out / "ledger.jsonl").read_text().splitlines())} \
