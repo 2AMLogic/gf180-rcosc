@@ -6,10 +6,12 @@ runs are read as fixtures and never written; everything is replayed into
 tmp dirs. Not evidence."""
 
 import csv
+import hashlib
 import json
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -179,6 +181,68 @@ class FakeRunPoint:
             side=side, point=point, f_hz=self.fn(side, point.code),
             period_s=None, status="ok", log_path="log", tstop_ns=1200,
         )
+
+
+def test_local_sweep_and_trim_use_and_record_the_contacted_substrate(tmp_path, monkeypatch):
+    # Older extractors left vsubs local and annotated the drawn MiM capacitor.
+    raw = (".SUBCKT rcosc_top clk t0 t1 t2 t3 t4 t5 t6 t7 vdd vss\n"
+           "Ctiming clk vss 1e-12 cap_mim_1f0_m4m5_noshield\n"
+           "Cpar clk vsubs 1e-14\nRvsubs_dctie vsubs 0 1e12\n.ENDS rcosc_top\n")
+
+    def extract(out):
+        deck = out / "rcosc_top.pex.spice"
+        deck.write_text(raw)
+        return deck, {}
+
+    stage = pex.evidence_stage.Stage("pvt-postlayout", "fixture", repo_root=tmp_path)
+    monkeypatch.setattr(pex, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(pex, "BUILD_ROOT", tmp_path / "build")
+    monkeypatch.setattr(pex, "GDS_PATH", tmp_path / "layout/cells/rcosc_top.gds")
+    monkeypatch.setattr(pex.evidence_stage, "open_stage", lambda *args: stage)
+    monkeypatch.setattr(pex.evidence_stage, "finish_or_report", lambda stage: 0)
+    monkeypatch.setattr(pex, "subprocess", SimpleNamespace(run=lambda *a, **kw: None))
+    monkeypatch.setattr(pex, "run_extract", extract)
+    monkeypatch.setattr(base, "resolve_pdk", lambda: (tmp_path, "gf180mcuC", tmp_path))
+    monkeypatch.setattr(base, "tool_version", lambda *a, **kw: "fixture")
+    monkeypatch.setattr(sys, "argv", [
+        "pex_pvt_sweep.py", "--jobs", "1", "--runid", stage.runid,
+        "--baseline-runid", "20260923T030125Z", "--guardrails",
+    ])
+
+    harnesses = {"schematic": set(), "extracted": set()}
+    points = FakeRunPoint(lambda side, code: _linear(code))
+
+    def measure(side, harness, *args):
+        harnesses[side].add(harness)
+        return points(side, harness, *args)
+
+    monkeypatch.setattr(pex, "run_point", measure)
+    pex.main()
+    assert ("extracted", base.Point("tt", 27.0, 3.3, 0xA3)) in points.calls
+    assert ("extracted", base.Point("tt", 27.0, 3.3, 0xFF)) in points.calls
+    assert harnesses["schematic"] == {pex.PVT_TB.read_text()}
+    bench, = harnesses["extracted"]  # One harness for every sweep and guardrail point.
+    top_level = bench.split(".SUBCKT rcosc_top", 1)[0].splitlines()
+    source = "Vsubstrate_return vsubs 0 0"
+    assert ".global vsubs" in top_level
+    assert "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top" in top_level
+    assert source in top_level and bench.splitlines().count(source) == 1
+    assert "Rvsubs_dctie vsubs 0 1e12" in bench and "Ctiming clk vss 1e-12\n" in bench
+
+    out = stage.results / stage.runid
+    assert (out / "rcosc_top.pex.spice").read_text() == raw
+    assert (out / "extracted_harness.spice").read_text() == bench
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["substrate_model"] == "ideal-vsubs-to-vss"
+    assert manifest["raw_extraction_sha256"] == hashlib.sha256(raw.encode()).hexdigest()
+    assert manifest["extracted_harness_sha256"] == hashlib.sha256(bench.encode()).hexdigest()
+
+
+@pytest.mark.parametrize("tag", ["v30", "v33", "v36"])
+def test_batch_pvt_templates_use_the_local_substrate_return(tag):
+    template = (REPO_ROOT / "sim/pvt-postlayout/klt-pex" / f"tb_{tag}.spice").read_text()
+    assert template.count(pex.PVT_SUBSTRATE_RETURN) == 1
+    assert "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top" in template.splitlines()
 
 
 def _guardrails(monkeypatch, tmp_path, curves, target_hz):

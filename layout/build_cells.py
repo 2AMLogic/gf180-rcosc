@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build every cell in `CELL_ORDER` (`rcosc_bias`, `rcosc_trim_bank`,
 `rcosc_comparator`, `rcosc_comparator_p`, `rcosc_top`) from `klt gen`
-primitives, deterministically, from `design/netlist/rcosc_top.spice`
+primitives and base layers, deterministically, from `design/netlist/rcosc_top.spice`
 (issue #13 -- see `layout/README.md` for the full scope note).
 
     uv run --no-project --with "klayout-tools==0.4.0" --with "klayout==0.30.12" \
@@ -21,18 +21,20 @@ rcosc_top.spice` first (`design/regen-netlist.sh`) if the schematic changed
 (`netlist_parse.py`), never retyping `r_length`/`r_width`/`L`/`W`/`nf`, so a
 schematic resize and this layout cannot silently drift apart.
 
-## Approach: `klt gen` primitives, not hand-drawn geometry
+## Approach: `klt gen` primitives, except the resistors and the capacitor
 
-Every resistor is `klt gen res_array` (one instance per resistor -- our
-resistors are not a *matched* array, each has its own binary-weighted
-length) and every switch/diode-connected transistor is `klt gen mos_array`
-(single-finger). Both generators produce DRC-clean gf180mcu geometry
-(contacts, enclosures, spacing) already handled -- see `layout/gen_lib.py`'s
-module docstring for the composition mechanics (import, place, wire,
-pin-label) and its `patch_high_sheet_resistors()` docstring for the one
-gf180mcu-specific workaround this script applies to every resistor
-(filed as klayout-tools#1550: `res_array` has no gf180mcu high-sheet-rho
-flavor param).
+Every switch/diode-connected transistor is `klt gen mos_array`
+(single-finger), which already handles contacts, enclosures and spacing --
+see `layout/gen_lib.py`'s module docstring for the composition mechanics
+(import, place, wire, pin-label).
+
+Every resistor is drawn from base layers by
+`gen_lib.Composer.place_high_sheet_resistor()` (one instance per resistor --
+our resistors are not a *matched* array, each has its own binary-weighted
+length). `klt gen res_array` at the geometry pin draws the P+ doped
+`ppolyf_u` shape, not the high-sheet-rho `ppolyf_u_1k` this design uses, and
+the PDK's LVS derivation does not look at Pplus, so LVS cannot tell the two
+apart (issue #676). `layout/check_hres.py` checks the drawn shape.
 
 ## Manufacturing grid (issue #677)
 
@@ -42,20 +44,13 @@ manufacturing grid. Two places enforce it, and `layout/check_grid.py`
 
 * `gen_lib._um_to_dbu` snaps every drawn shape and instance placement;
 * `_res_params` snaps each resistor's `r_length`/`r_width` before they
-  reach `klt gen res_array`, whose own arithmetic only rounds to the
-  1 nm database unit (it draws the poly `length + 0.84 um` long and the
-  `RES_MK` body `length` long, so a snapped length keeps both on grid).
+  are drawn.
 
-The snap is what keeps the row on grid: `Row.place` advances its cursor by
-each generated cell's width, so one off-grid resistor length shifted every
-later block, its terminals and its routing in `rcosc_trim_bank`, and then
-everything placed after the trim bank in `rcosc_top` -- 4820 off-grid
-markers on the committed `2452839b...` GDS.
-
-A snapped length is a whole multiple of 5 nm, so it can never land on the
-exact half-nanometre at which `klt gen res_array` drew a 219 nm end contact
-(`contact.width.1`, klayout-tools#1551). The 0.1 nm `_R1_LENGTH_NUDGE_UM` /
-`_RFIX_LENGTH_NUDGE_UM` workarounds that bug needed are gone with it.
+The snap is what keeps the row on grid: `Row` advances its cursor by each
+block's width, so one off-grid resistor length shifted every later block,
+its terminals and its routing in `rcosc_trim_bank`, and then everything
+placed after the trim bank in `rcosc_top` -- 4820 off-grid markers on the
+committed `2452839b...` GDS.
 
 A snapped length is not the schematic's `r_length`: the LVS reference is
 still written from the schematic value and `layout/run_checks.sh` compares
@@ -212,6 +207,20 @@ class Row:
         self.cursor_um = snap_um(occupied_right + self.gap_um)
         return placed
 
+    def place_resistor(self, params: dict, label: str):
+        """`place()` for a hand-drawn high-sheet-rho resistor."""
+        bx0, _, bx1, by1 = self.c.peek_high_sheet_resistor(**params)
+        x0 = self.cursor_um - bx0
+        placed = self.c.place_high_sheet_resistor(
+            x0_um=x0, y0_um=self.y_um, label=label, **params
+        )
+        occupied_right = x0 + bx1
+        self.left_um[label] = self.cursor_um - COL_OFFSET_UM
+        self.right_um[label] = occupied_right + COL_OFFSET_UM
+        self.top_um = max(self.top_um, self.y_um + by1)
+        self.cursor_um = occupied_right + self.gap_um
+        return placed
+
     def place_cell(self, gds_path, cell_name: str, label: str) -> dict:
         """Instantiate an already-built cell as a sub-cell of this row and
         return `{pin: (x, y)}` in the composing cell's coordinate frame."""
@@ -230,7 +239,7 @@ class Row:
         margin = gen_lib.MIM_PLATE_MARGIN_UM
         x0 = self.cursor_um + margin
         bottom, top = self.c.add_mim_cap(x0, self.y_um + margin, width_um, length_um)
-        occupied_right = top[0] + 0.21
+        occupied_right = top[0] + gen_lib.TOP_METAL_WIDTH_UM / 2.0
         self.left_um[label] = snap_um(self.cursor_um - COL_OFFSET_UM)
         self.right_um[label] = snap_um(occupied_right + COL_OFFSET_UM)
         self.top_um = max(self.top_um, snap_um(self.y_um + 2 * margin + length_um))
@@ -262,8 +271,45 @@ _BIAS_TRACKS = ["pb", "n2s", "ibias", "vl", "vh", "vdd", "vss"]
 _BIAS_PINS = ["vdd", "vss", "vh", "vl", "ibias", "pb"]
 
 
+def _add_implants_and_taps(
+    c: Composer,
+    mos: list[tuple[Device, gen_lib.Placed]],
+    well: gen_lib.Placed,
+) -> None:
+    """Implant every transistor and give it a body tap (issue #674).
+
+    Each NMOS gets Nplus and a P+ substrate tap directly below it; each PMOS
+    gets Pplus and an N+ n-well tap below it (inside the group well, which the
+    caller draws down to `gen_lib.NWELL_Y0_UM`). One tap per device keeps the
+    DF.13/DF.14 20um tap distance true however long the row grows. The
+    substrate strap is fed from the first NMOS source on `vss`, the well strap
+    from the `well_island` tap on `vdd`, which also gets its Nplus redrawn
+    with the extension NP.5 requires."""
+    taps: dict[str, list[tuple[float, float]]] = {"nfet": [], "pfet": []}
+    vss_feed = None
+    for d, p in mos:
+        flavor = _mos_params(d)["flavor"]
+        x0, _, x1, _ = p.comp_um
+        taps[flavor].append((x0, x1))
+        implant, tap_implant = (
+            (gen_lib.NPLUS, gen_lib.PPLUS) if flavor == "nfet" else (gen_lib.PPLUS, gen_lib.NPLUS)
+        )
+        c.add_implant(implant, p.comp_um, gen_lib.MOS_IMPLANT_MARGIN_UM)
+        c.add_body_tap(tap_implant, x0, x1)
+        if flavor == "nfet" and vss_feed is None and d.nodes[2] == "vss":
+            vss_feed = p.port_abs("U0_S")
+
+    c.add_implant(gen_lib.NPLUS, well.comp_um, gen_lib.TAP_IMPLANT_MARGIN_UM)
+    if vss_feed is None:
+        raise ValueError("no NMOS source on vss to feed the substrate taps")
+    c.add_tap_strap(taps["nfet"], vss_feed[0], vss_feed[1])
+    wx0, wy0, wx1, wy1 = well.comp_um
+    # Feed from inside the island's bottom Metal1 arm.
+    c.add_tap_strap(taps["pfet"], (wx0 + wx1) / 2.0, wy0 + gen_lib.WIRE_WIDTH_UM / 2.0)
+
+
 def _drawn_res_length_um(d: Device) -> float:
-    """The length `klt gen res_array` draws a schematic resistor at: its
+    """The length the layout draws a schematic resistor at: its
     `r_length` snapped to the manufacturing grid (issue #677). The one
     definition of a resistor's drawn length -- `_res_params` draws it and
     `resistor_length_deltas` reports it against the schematic value."""
@@ -271,20 +317,17 @@ def _drawn_res_length_um(d: Device) -> float:
 
 
 def _res_params(d: Device) -> dict:
-    """`klt gen res_array` params for one schematic resistor instance.
+    """`Composer.place_high_sheet_resistor` size for one schematic resistor.
 
-    Length and width are snapped to the manufacturing grid: the generator
-    rounds only to the 1 nm database unit, so an unsnapped `r_length` puts
-    this resistor's own vertices -- and, through `Row`'s cursor, every
-    later block in its cell -- off the 0.005 um grid. The LVS reference is
+    Length and width are snapped to the manufacturing grid, so this
+    resistor's own vertices -- and, through `Row`'s cursor, every later block
+    in its cell -- stay on the 0.005 um grid. The LVS reference is
     unaffected: it is written from the schematic value, and
     `layout/run_checks.sh` compares the two under `options.parameter_tolerance`.
     """
     return {
         "length_um": _drawn_res_length_um(d),
         "width_um": snap_um(d.param_um("r_width")),
-        "num": 1,
-        "dummy": 0,
     }
 
 
@@ -384,7 +427,6 @@ def build_rcosc_bias(devices: dict) -> tuple[Composer, list[str]]:
         pins=_BIAS_PINS,
         well_anchor="p1",
         pin_column_fn=pin_column,
-        expected_resistors=4,
     )
 
 
@@ -465,7 +507,6 @@ def build_rcosc_trim_bank(devices: dict) -> tuple[Composer, list[str]]:
         pins=_TRIM_PINS,
         well_anchor="pw0",
         pin_column_fn=pin_column,
-        expected_resistors=9,
     )
 
 
@@ -491,7 +532,6 @@ def _build_channel_routed_cell(
     pins: list[str],
     well_anchor: str,
     pin_column_fn: Callable[[Row, dict, float], dict],
-    expected_resistors: int = 0,
 ) -> tuple[Composer, list[str]]:
     """The channel-routed leaf-cell construction all four leaf cells share.
 
@@ -501,10 +541,8 @@ def _build_channel_routed_cell(
     the composer name, the placement order, the routing-channel track order,
     the boundary-pin list, which block anchors the shared n-well, where each
     pin pad lands (`pin_column_fn`, handed the well tap's column for the
-    cells that export `vdd` from it), and the
-    number of resistors the high-sheet-rho patch must rewrite (0 for the
-    all-MOS cells, which skip it). The construction around them -- one `Row`
-    of `mos_array`/`res_array` blocks, one n-well from the `well_anchor`
+    cells that export `vdd` from it). The construction around them -- one `Row`
+    of `mos_array`/resistor blocks, one n-well from the `well_anchor`
     block through a `well_island` vdd tap, one metal1 terminal column per
     device terminal and one metal2 track per net (`Channel`), one pin pad per
     net -- is identical and lives only here, so a change to it cannot be made
@@ -519,7 +557,7 @@ def _build_channel_routed_cell(
     for name in order:
         d = devices[name]
         if d.model == "ppolyf_u_1k":
-            placed[name] = row.place("res_array", _res_params(d), name.lower()[1:])
+            placed[name] = row.place_resistor(_res_params(d), name.lower()[1:])
         else:
             placed[name] = row.place("mos_array", _mos_params(d), name.lower()[1:])
 
@@ -542,7 +580,12 @@ def _build_channel_routed_cell(
         "pwell_tap",
     )
     well_x1 = row.right_um["pwell_tap"] - COL_OFFSET_UM + 0.5
-    c.draw_nwell(well_x0, -0.65, well_x1, row.top_um + 0.5)
+    c.draw_nwell(well_x0, gen_lib.NWELL_Y0_UM, well_x1, row.top_um + 0.5)
+    _add_implants_and_taps(
+        c,
+        [(devices[n], placed[n]) for n in order if devices[n].model != "ppolyf_u_1k"],
+        p_well,
+    )
 
     ch = Channel(
         c,
@@ -560,9 +603,8 @@ def _build_channel_routed_cell(
     # `nodes` is the schematic's own terminal order -- [a, b, bulk] for the
     # resistor calls and [d, g, s, b] for the MOS calls -- so every net
     # below is read from the netlist, never retyped. MOS bulk (body)
-    # terminals are not routed: NMOS bodies extract to the deck's
-    # synthesized `vsubs` and the PMOS bodies take their `vdd` identity from
-    # the drawn well tap above, exactly as the LVS reference models them.
+    # terminals are not routed here: they are reached through the body taps
+    # `_add_implants_and_taps` drew above.
     for name in order:
         key = name.lower()[1:]
         d = devices[name]
@@ -590,14 +632,6 @@ def _build_channel_routed_cell(
     for net in pins:
         pins_um[net] = ch.pin_pad(net, pin_column[net], pad_y, gen_lib.METAL1_LABEL)
 
-    if expected_resistors:
-        # MUST be the end of the build: relaunched PCell re-evaluation wipes
-        # the markers `patch_high_sheet_resistors()` draws if any `klt gen`
-        # call happens after it (see `place_gds`'s docstring).
-        patched = c.patch_high_sheet_resistors()
-        assert patched == expected_resistors, (
-            f"{cell_name}: expected {expected_resistors} resistors patched, got {patched}"
-        )
     # Pin coordinates, for `build_rcosc_top` to route to when it instantiates
     # this cell -- reported from the same pads the labels were placed on,
     # never re-measured off the written GDS.
@@ -759,7 +793,7 @@ def build_rcosc_top(devices: dict, ctx: dict) -> tuple[Composer, list[str]]:
     and exposes metal1 pin pads *above* its own top track, so nothing this
     level draws can cross anything a sub-cell drew.
 
-    `CTIMING` is the one hand-drawn device in the design: `klt gen cap_array`
+    `CTIMING` is drawn from base layers: `klt gen cap_array`
     refuses gf180mcu outright, even though `klt extract`'s curated gf180mcu
     deck recognises all three of the PDK's MiM densities -- see
     `gen_lib.Composer.add_mim_cap` and `layout/README.md`."""
@@ -803,7 +837,10 @@ def build_rcosc_top(devices: dict, ctx: dict) -> tuple[Composer, list[str]]:
         "pwell_tap",
     )
     well_x1 = row.right_um["pwell_tap"] - COL_OFFSET_UM + 0.5
-    c.draw_nwell(well_x0, -0.65, well_x1, row.top_um + 0.5)
+    c.draw_nwell(well_x0, gen_lib.NWELL_Y0_UM, well_x1, row.top_um + 0.5)
+    _add_implants_and_taps(
+        c, [(devices[n], placed[n]) for n in _TOP_NFETS + _TOP_PFETS], p_well
+    )
 
     ctiming = devices["XCTIMING"]
     cap_bottom, cap_top = row.place_mim_cap(
@@ -859,12 +896,6 @@ def build_rcosc_top(devices: dict, ctx: dict) -> tuple[Composer, list[str]]:
         pin_column[f"t{i}"] = sub_pin_xy("XXTRIM", f"t{i}")[0]
     for net in _TOP_PINS:
         ch.pin_pad(net, pin_column[net], pad_y, gen_lib.METAL2_LABEL)
-
-    # MUST be the last thing this function does, after every `klt gen` call:
-    # an imported sub-cell is a live PCell proxy that KLayout re-evaluates --
-    # wiping this marker -- on the next generation. See `place_gds`'s docstring.
-    patched = c.patch_high_sheet_resistors()
-    assert patched == 13, f"expected 13 resistors patched, got {patched}"
     return c, _TOP_PINS
 
 
@@ -873,24 +904,11 @@ def _write_reference_netlist_bias(devices: dict, path: Path, ctx: dict) -> None:
         "* LVS reference for layout/cells/rcosc_bias.gds -- generated by",
         "* layout/build_cells.py from design/netlist/rcosc_top.spice.",
         "*",
-        "* Every resistor/nfet's bulk terminal is tied to 'vsubs', not 'vss',",
-        "* matching klt's gf180mcu curated extraction deck: gf180mcu has no",
-        "* distinct tap layer, so every NMOS body / resistor bulk terminal is",
-        "* unconditionally tied to the deck's synthesized substrate_net global",
-        "* ('vsubs') regardless of drawn geometry (klayout_tools/decks/",
-        "* gf180mcu.py; klayout_tools/lvs.py's _body_net_warnings docstring).",
-        "* The schematic (design/rcosc_bias.sch) ties these same bulk terminals",
-        "* to 'vss' for correct SPICE simulation -- this is a disclosed LVS-",
-        "* reference-only modeling accommodation for that documented deck",
-        "* limitation, not a schematic or spec change (mirrors gf180-temp-por's",
-        "* lvs_reference.py: 'the deck ties every drawn resistor's bulk to its",
-        "* substrate global' -- see layout/README.md for the full rationale).",
-        "* The pfet bulk terminals are NOT rewritten: this cell draws a real",
-        "* n-well tap ('klt gen well_island', see build_rcosc_bias) tying the",
-        "* shared PMOS well to vdd, so the layout genuinely reports those",
-        "* bodies on the vdd net and the schematic's own vdd bulk connection",
-        "* compares directly, no accommodation needed (same construction as",
-        "* rcosc_comparator's, see the comparator's reference header).",
+        "* Bulk terminals are the schematic's own nets. NMOS and resistor bulks",
+        "* are 'vss' because the layout draws P+ substrate taps on vss (issue",
+        "* #674), which klt's curated gf180mcu deck joins to its substrate net;",
+        "* a missing or floating tap leaves them on the synthesized 'vsubs' and",
+        "* LVS mismatches. PMOS bulks are 'vdd' through drawn, tapped n-wells.",
         "* N2 is written 'W=16u nf=1' rather than the schematic's",
         "* 'W=16u nf=8' -- the same device (gf180mcu's W is the total channel",
         "* width), respelled because klt's reference normalizer rejects nf>1;",
@@ -906,28 +924,26 @@ def _write_reference_netlist_bias(devices: dict, path: Path, ctx: dict) -> None:
     path.write_text("\n".join(lines))
 
 
-def _bias_subckt(devices: dict, vsubs_pin: bool = False) -> list[str]:
+def _bias_subckt(devices: dict) -> list[str]:
     """The re-spun bias cell's LVS reference cards (issue #44): the unchanged
     RBA/RBB/RBC ladder plus issue #39's beta-multiplier core -- RZ, N1, the
     8-finger N2, the P1/P2 pfet mirror and SEED. Terminal nets come from the
     netlist's own `nodes` (including the internal `pb` PMOS gate bus and
-    `n2s` degeneration node), never retyped; `_mos_ref_card` applies the two
-    disclosed reference-form rewrites (NMOS body -> `vsubs`, `nf>1` respelled
-    `nf=1` at the schematic's total W -- N2's eight drawn fingers fold back
-    together via `klt lvs`'s `options.combine_devices: ["nfet"]`,
-    `run_checks.sh`). The PMOS bulk terminals are NOT rewritten: this cell
-    draws a real n-well tap tying the PMOS well to `vdd`, so the layout
-    genuinely reports those bodies on the `vdd` net."""
-    lines = [
-        ".SUBCKT rcosc_bias vdd vss vh vl ibias pb" + (" vsubs" if vsubs_pin else "")
-    ]
-    for name in ("XRBA", "XRBB", "XRBC", "XRZ"):
-        d = devices[name]
-        r_ohm = _res_r_ohm(d.param_um("r_length"), d.param_um("r_width"))
-        lines.append(f"R${d.name[1:]} {d.nodes[0]} {d.nodes[1]} vsubs {r_ohm:.6g} ppolyf_u_1k")
+    `n2s` degeneration node), never retyped; `_mos_ref_card` applies the one
+    disclosed reference-form rewrite (`nf>1` respelled `nf=1` at the
+    schematic's total W -- N2's eight drawn fingers fold back together via
+    `klt lvs`'s `options.combine_devices: ["nfet"]`, `run_checks.sh`)."""
+    lines = [".SUBCKT rcosc_bias vdd vss vh vl ibias pb"]
+    lines += [_res_ref_card(devices[name]) for name in ("XRBA", "XRBB", "XRBC", "XRZ")]
     lines += [_mos_ref_card(name, devices[name]) for name in ("XN1", "XN2", "XP1", "XP2", "XSEED")]
     lines.append(".ENDS")
     return lines
+
+
+def _res_ref_card(d: Device) -> str:
+    """One plain R-element reference line, bulk on the schematic's own net."""
+    r_ohm = _res_r_ohm(d.param_um("r_length"), d.param_um("r_width"))
+    return f"R${d.name[1:]} {d.nodes[0]} {d.nodes[1]} {d.nodes[2]} {r_ohm:.6g} ppolyf_u_1k"
 
 
 def _write_reference_netlist_trim_bank(devices: dict, path: Path, ctx: dict) -> None:
@@ -935,21 +951,16 @@ def _write_reference_netlist_trim_bank(devices: dict, path: Path, ctx: dict) -> 
         "* LVS reference for layout/cells/rcosc_trim_bank.gds -- generated by",
         "* layout/build_cells.py from design/netlist/rcosc_top.spice.",
         "* See rcosc_bias's reference netlist header (layout/build_cells.py)",
-        "* for why resistor bulk terminals are 'vsubs' here (not the",
-        "* schematic's 'vss') and resistors are plain R-elements.",
+        "* for the bulk nets and why resistors are plain R-elements.",
         "* Post-#43 (issue #50's re-spin) 'vdd' is a new pin and 'vss' is a",
-        "* real routed net again, not a bulk-only tie: the per-bit complement",
-        "* inverter's nfet sources sit on 'vss', its pfet sources (and the",
-        "* eight transmission-gate pfet bodies, through the cell's one drawn",
-        "* n-well tap) sit on 'vdd', so both stay in the pin list. NMOS and",
-        "* resistor bulk terminals still extract to the deck's synthesized",
-        "* 'vsubs'; the pfet bulk terminals are written 'vdd' as the schematic",
-        "* ties them, matched by the layout's drawn, tapped well.",
+        "* real routed net: the per-bit complement inverter's nfet sources and",
+        "* the substrate taps sit on 'vss', its pfet sources (and the eight",
+        "* transmission-gate pfet bodies, through the tapped n-well) on 'vdd'.",
     ] + _trim_bank_subckt(devices) + [""]
     path.write_text("\n".join(lines))
 
 
-def _trim_bank_subckt(devices: dict, vsubs_pin: bool = False) -> list[str]:
+def _trim_bank_subckt(devices: dict) -> list[str]:
     res_order = ["XRFIX"] + [f"XR{i}" for i in range(8)]
     mos_order = (
         [f"XSW{i}" for i in range(8)]
@@ -957,14 +968,8 @@ def _trim_bank_subckt(devices: dict, vsubs_pin: bool = False) -> list[str]:
         + [f"XNINV{i}" for i in range(8)]
         + [f"XPINV{i}" for i in range(8)]
     )
-    lines = [
-        ".SUBCKT rcosc_trim_bank p m vss t0 t1 t2 t3 t4 t5 t6 t7 vdd"
-        + (" vsubs" if vsubs_pin else "")
-    ]
-    for name in res_order:
-        d = devices[name]
-        r_ohm = _res_r_ohm(d.param_um("r_length"), d.param_um("r_width"))
-        lines.append(f"R${name[1:]} {d.nodes[0]} {d.nodes[1]} vsubs {r_ohm:.6g} ppolyf_u_1k")
+    lines = [".SUBCKT rcosc_trim_bank p m vss t0 t1 t2 t3 t4 t5 t6 t7 vdd"]
+    lines += [_res_ref_card(devices[name]) for name in res_order]
     lines += [_mos_ref_card(name, devices[name]) for name in mos_order]
     lines.append(".ENDS")
     return lines
@@ -973,13 +978,10 @@ def _trim_bank_subckt(devices: dict, vsubs_pin: bool = False) -> list[str]:
 def _mos_ref_card(name: str, d: Device) -> str:
     """One MOS subckt-call line for an LVS reference netlist.
 
-    Two disclosed rewrites of the schematic's own card, both forced by the
-    reference form `klt lvs` can read and neither a schematic change:
+    Disclosed rewrites of the schematic's own card, forced by the reference
+    form `klt lvs` can read and neither a schematic change (every node,
+    bulk included, is the schematic's own):
 
-    * an NMOS body node is rewritten to `vsubs` (the deck's synthesized
-      substrate global -- see `_write_reference_netlist_bias`'s header for the
-      full rationale); a PMOS body node is left alone, because this layout
-      draws a real, tied n-well for it.
     * `nf` is written as 1 with `W` left at the schematic's *total* width.
       `klt`'s subckt-call normalizer (`klayout_tools/netlist_normalize.py`)
       rejects `nf>1` outright rather than carrying it, since the plain-element
@@ -1001,31 +1003,23 @@ def _mos_ref_card(name: str, d: Device) -> str:
       every cell rather than the trim bank needing its own.
     """
     d_net, g_net, s_net, b_net = d.nodes
-    if not d.model.startswith("pfet"):
-        b_net = "vsubs"
     return (
         f"{name} {d_net} {g_net} {s_net} {b_net} {d.model} "
         f"L={d.param_um('l'):.6g}u W={d.param_um('w'):.6g}u nf=1"
     )
 
 
-def _comparator_subckt(devices: dict, vsubs_pin: bool = False) -> list[str]:
+def _comparator_subckt(devices: dict) -> list[str]:
     return (
-        [
-            ".SUBCKT rcosc_comparator vdd vss ibias inp inn out"
-            + (" vsubs" if vsubs_pin else "")
-        ]
+        [".SUBCKT rcosc_comparator vdd vss ibias inp inn out"]
         + [_mos_ref_card(name, devices[name]) for name in _CMP_ORDER]
         + [".ENDS"]
     )
 
 
-def _comparator_p_subckt(devices: dict, vsubs_pin: bool = False) -> list[str]:
+def _comparator_p_subckt(devices: dict) -> list[str]:
     return (
-        [
-            ".SUBCKT rcosc_comparator_p vdd vss pb inp inn out"
-            + (" vsubs" if vsubs_pin else "")
-        ]
+        [".SUBCKT rcosc_comparator_p vdd vss pb inp inn out"]
         + [_mos_ref_card(name, devices[name]) for name in _CMPP_ORDER]
         + [".ENDS"]
     )
@@ -1035,13 +1029,8 @@ def _write_reference_netlist_comparator_p(devices: dict, path: Path, ctx: dict) 
     lines = [
         "* LVS reference for layout/cells/rcosc_comparator_p.gds -- generated by",
         "* layout/build_cells.py from design/netlist/rcosc_top.spice.",
-        "* Same accommodations as rcosc_comparator's reference (see its header",
-        "* and rcosc_bias's): every *NMOS* bulk terminal reads 'vsubs' here",
-        "* rather than the schematic's 'vss' (the deck's synthesized substrate",
-        "* global), while the five PMOS bulk terminals are NOT rewritten -- this",
-        "* cell draws a real n-well tap ('klt gen well_island') tying the shared",
-        "* PMOS well to vdd, so the layout genuinely reports those bodies on",
-        "* the vdd net. The three multi-finger pfets (MPTAIL W=16u nf=4, and",
+        "* See rcosc_bias's reference netlist header for the bulk nets.",
+        "* The three multi-finger pfets (MPTAIL W=16u nf=4, and",
         "* the W=8u nf=4 pair MPINN/MPINP) are written nf=1 at the schematic's",
         "* total W -- gf180mcu's W is the total channel width -- because klt's",
         "* reference normalizer rejects nf>1; the drawn fingers are folded back",
@@ -1056,11 +1045,7 @@ def _write_reference_netlist_comparator(devices: dict, path: Path, ctx: dict) ->
         "* LVS reference for layout/cells/rcosc_comparator.gds -- generated by",
         "* layout/build_cells.py from design/netlist/rcosc_top.spice.",
         "* See rcosc_bias's reference netlist header (layout/build_cells.py)",
-        "* for why every *NMOS* bulk terminal reads 'vsubs' here rather than",
-        "* the schematic's 'vss'. The three PMOS bulk terminals are NOT",
-        "* rewritten: this cell draws a real n-well tap ('klt gen well_island')",
-        "* tying the shared PMOS well to vdd, so the layout genuinely reports",
-        "* those bodies on the vdd net and no accommodation is needed.",
+        "* for the bulk nets.",
         "* MTAIL is written 'W=16u nf=1' rather than the schematic's",
         "* 'W=16u nf=8' -- the same device (gf180mcu's W is the total channel",
         "* width), respelled because klt's reference normalizer rejects nf>1;",
@@ -1077,10 +1062,8 @@ def _write_reference_netlist_top(devices: dict, path: Path, ctx: dict) -> None:
     instantiating them) so it reads as the schematic does, and flattened by
     `klt lvs`'s `options.flatten_reference` at compare time to meet the
     layout side, which `klt extract` always emits flat. Every accommodation
-    the three sub-block references already document applies here unchanged and
-    consistently across the hierarchy -- NMOS/resistor bulk on `vsubs`, PMOS
-    bulk on the real drawn well, resistors and the MiM capacitor as plain
-    elements."""
+    the sub-block references already document applies here unchanged --
+    resistors and the MiM capacitor as plain elements."""
     by_cell = ctx["__devices_by_cell__"]
     trim_pins = " ".join(ctx["__subckt_pins__"]["rcosc_trim_bank"])
     ctiming = devices["XCTIMING"]
@@ -1093,8 +1076,7 @@ def _write_reference_netlist_top(devices: dict, path: Path, ctx: dict) -> None:
         "* references in layout/lvs_ref/ (same generator functions), so the",
         "* hierarchy is verified against exactly what each cell was verified",
         "* against on its own. See those files' headers, and layout/README.md,",
-        "* for the 'vsubs' bulk-tie accommodation and the plain-element",
-        "* resistor/capacitor form.",
+        "* for the bulk nets and the plain-element resistor/capacitor form.",
         "* CTIMING is a plain C element whose value is the deck's own two-term",
         "* area+perimeter law for the gf180mcu MiM density this design commits",
         f"* to ({MIM_CAP_CLASS}, c_cox={MIM_AREA_CAP_F_UM2:g} F/um^2 /",
@@ -1104,32 +1086,32 @@ def _write_reference_netlist_top(devices: dict, path: Path, ctx: dict) -> None:
         f"* `klt extract --deck-option mim_cap={MIM_CAP_CLASS}`.",
         "",
     ]
-    lines += _bias_subckt(by_cell["rcosc_bias"], vsubs_pin=True)
-    lines += _trim_bank_subckt(by_cell["rcosc_trim_bank"], vsubs_pin=True)
-    lines += _comparator_subckt(by_cell["rcosc_comparator"], vsubs_pin=True)
-    lines += _comparator_p_subckt(by_cell["rcosc_comparator_p"], vsubs_pin=True)
+    lines += _bias_subckt(by_cell["rcosc_bias"])
+    lines += _trim_bank_subckt(by_cell["rcosc_trim_bank"])
+    lines += _comparator_subckt(by_cell["rcosc_comparator"])
+    lines += _comparator_p_subckt(by_cell["rcosc_comparator_p"])
 
     lines.append(
         ".SUBCKT rcosc_top " + " ".join(ctx["__subckt_pins__"]["rcosc_top"])
     )
     bias_nodes = " ".join(devices["XXBIAS"].nodes)
-    lines.append(f"XXBIAS {bias_nodes} vsubs rcosc_bias")
+    lines.append(f"XXBIAS {bias_nodes} rcosc_bias")
     trim_net_of = dict(
         zip(ctx["__subckt_pins__"]["rcosc_trim_bank"], devices["XXTRIM"].nodes, strict=True)
     )
     lines.append(
         "XXTRIM "
         + " ".join(trim_net_of[p] for p in trim_pins.split())
-        + " vsubs rcosc_trim_bank"
+        + " rcosc_trim_bank"
     )
     lines.append(
         f"C$CTIMING {ctiming.nodes[0]} {ctiming.nodes[1]} {c_f:.6g} {MIM_CAP_CLASS}"
     )
     lines.append(
-        f"XXCMPH " + " ".join(devices["XXCMPH"].nodes) + " vsubs rcosc_comparator"
+        f"XXCMPH " + " ".join(devices["XXCMPH"].nodes) + " rcosc_comparator"
     )
     lines.append(
-        f"XXCMPL " + " ".join(devices["XXCMPL"].nodes) + " vsubs rcosc_comparator_p"
+        f"XXCMPL " + " ".join(devices["XXCMPL"].nodes) + " rcosc_comparator_p"
     )
     for name in ["XMDISCH"] + _TOP_NFETS[1:] + _TOP_PFETS:
         lines.append(_mos_ref_card(name, devices[name]))

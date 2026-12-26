@@ -1,15 +1,17 @@
 """Offline tests for sim/supply-em/gen_tap_iq_requests.py (issue #658).
 
-A hand-written flat deck and a tap map are turned into the probed deck, and
-the requests, without the PDK, ``klt`` or a simulator. The last test runs the
-generator with its committed defaults, against the committed deck and map.
+Exercise the generator on synthetic fixtures and the committed deck and tap
+map. Both CLI request modes run without the PDK, ``klt`` or a simulator.
 
 Run (CI: .github/workflows/offline-suites.yml, supply-em-offline):
 
     python3 -I -m pytest -p no:cacheprovider sim/supply-em/test_gen_tap_iq_requests.py
 """
+import hashlib
 import importlib.util
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -20,7 +22,7 @@ gen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gen)
 
 DECK = """* cell rcosc_top
-.SUBCKT rcosc_top vdd vss clk
+.SUBCKT rcosc_top vdd vss clk t0 t1 t2 t3 t4 t5 t6 t7
 * device instance $1 r0 *1 0,0 nfet
 X$1 a__t0 vdd__t0 vss__t0 vsubs nfet_03v3 L=0.5U W=2U
 * device instance $2 r0 *1 0,0 nfet
@@ -50,7 +52,7 @@ def test_every_arm_keeps_its_own_node_and_the_tap_sums_them():
     text, pins = gen.probed_dut(DECK, MAP)
     lines = text.splitlines()
     assert pins == ["pq_vdd_t00", "pq_vdd_t01", "pq_vss_t00"], "an empty tap gets no pin"
-    assert lines[1].endswith("clk pq_vdd_t00 pq_vdd_t01 pq_vss_t00")
+    assert lines[1].endswith("t7 pq_vdd_t00 pq_vdd_t01 pq_vss_t00")
     assert "X$1 a__t0 Vvdd_t00_0_n Vvss_t00_0_n vsubs nfet_03v3 L=0.5U W=2U" in lines
     assert "X$2 Vvdd_t00_0_n Vvdd_t01_0_n vss__t1 vsubs nfet_03v3 L=0.5U W=2U" in lines
     src = [l for l in lines if l.startswith("V")]
@@ -75,6 +77,27 @@ def test_an_arm_under_two_taps_is_refused(tmp_path):
         gen.probed_dut(DECK, ghost)
 
 
+@pytest.mark.parametrize("args", [(), ("--units", "tt:0x00")], ids=["per-code", "set"])
+def test_cli_defaults_generate_from_the_committed_layout(tmp_path, args):
+    subprocess.run(
+        [sys.executable, "-I", str(HERE / "gen_tap_iq_requests.py"), str(tmp_path), *args],
+        check=True,
+    )
+    record = dict(line.split(": ", 1) for line in (tmp_path / "dut.txt").read_text().splitlines())
+    layout = gen.REPO / "layout" / "cells" / "rcosc_top.gds"
+    assert record["gds_sha256"] == hashlib.sha256(layout.read_bytes()).hexdigest()
+    deck = gen.REPO / record["source_dut"]
+    assert record["source_dut_sha256"] == hashlib.sha256(deck.read_bytes()).hexdigest()
+    assert record["source_dut_sha256"] == gen.load_map()["deck_sha256"]
+    requests = {path.name for path in tmp_path.glob("request_*.json")}
+    if args:
+        assert requests == {"request_units_v36.json"}
+        request = json.loads((tmp_path / "request_units_v36.json").read_text())
+        assert len(request["corners"]["units"]) == 2
+    else:
+        assert requests == {f"request_c{code:02X}_v36_{proc}.json" for code in gen.CODES for proc in gen.PROCS}
+
+
 def test_generate_writes_one_request_per_code_and_process(tmp_path, monkeypatch):
     deck = tmp_path / "deck.spice"
     deck.write_text(DECK)
@@ -97,6 +120,8 @@ def test_generate_writes_one_request_per_code_and_process(tmp_path, monkeypatch)
     assert "VT0 t0 0 DC 3.6" in tb and "VT1 t1 0 DC 0" in tb and "I=-i(VDD)" in tb
     rec = (run / "dut.txt").read_text()
     assert f"source_dut_sha256: {gen.hashlib.sha256(deck.read_bytes()).hexdigest()}" in rec
+    assert "substrate_model: as-extracted" in rec
+    assert "Vsubstrate_return" not in (run / "rcosc_top_probed.spice").read_text()
 
 
 def _map_at(tmp_path):
@@ -108,6 +133,17 @@ def _map_at(tmp_path):
     return p
 
 
+def test_defaults_generate_requests_for_the_committed_layout(tmp_path):
+    gds = gen.REPO / "layout" / "cells" / "rcosc_top.gds"
+    assert gen.load_map()["gds_sha256"] == gen.hashlib.sha256(gds.read_bytes()).hexdigest()
+    assert gen.generate(tmp_path, codes=(0xA3,), procs=("tt",)) == ["request_cA3_v36_tt.json"]
+    deck = (tmp_path / "rcosc_top_probed.spice").read_text().splitlines()
+    bench = (tmp_path / "tb_cA3_v36.spice").read_text().splitlines()
+    pins = next(line.split()[2:] for line in deck if line.startswith(".SUBCKT rcosc_top "))
+    nodes = next(line.split()[1:-1] for line in bench if line.startswith("XXDUT "))
+    assert ["0" if pin == "vss" else pin for pin in pins] == nodes
+
+
 def test_generate_refuses_a_map_built_from_another_deck(tmp_path, monkeypatch):
     deck = tmp_path / "deck.spice"
     deck.write_text(DECK)
@@ -116,6 +152,41 @@ def test_generate_refuses_a_map_built_from_another_deck(tmp_path, monkeypatch):
     m.write_text(m.read_text().replace(gen.hashlib.sha256(DECK.encode()).hexdigest(), "0" * 64))
     with pytest.raises(AssertionError, match="not built from this deck"):
         gen.generate(tmp_path / "run", map_path=m, deck=deck)
+
+
+def test_regenerating_requests_cannot_change_the_runs_recorded_map(tmp_path, monkeypatch):
+    deck = tmp_path / "deck.spice"
+    deck.write_text(DECK)
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    tap_map = _map_at(tmp_path)
+    run = tmp_path / "run"
+    gen.generate(run, map_path=tap_map, deck=deck, codes=(0x4D,))
+    record = (run / "dut.txt").read_bytes()
+    cells = [(0x4D, "ff", 85.0)]
+    gen.generate_set(run, cells, map_path=tap_map, deck=deck)
+    request = (run / gen.SET_REQUEST).read_bytes()
+
+    changed = json.loads(tap_map.read_text())
+    changed["gds_sha256"] = "1" * 64
+    tap_map.write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="different DUT provenance"):
+        gen.generate_set(run, [(0xFF, "ff", 85.0)], map_path=tap_map, deck=deck)
+
+    assert (run / "dut.txt").read_bytes() == record
+    assert (run / gen.SET_REQUEST).read_bytes() == request
+
+
+def test_cannot_assign_provenance_to_an_existing_unrecorded_run(tmp_path, monkeypatch):
+    deck = tmp_path / "deck.spice"
+    deck.write_text(DECK)
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    run = tmp_path / "run"
+    (run / "art").mkdir(parents=True)
+
+    with pytest.raises(ValueError, match="without DUT provenance"):
+        gen.generate(run, map_path=_map_at(tmp_path), deck=deck, codes=(0x4D,))
+
+    assert list(run.iterdir()) == [run / "art"]
 
 
 def test_a_set_request_is_one_job_with_each_cell_a_unit_and_its_code_on_the_trim_sources(tmp_path, monkeypatch):
@@ -154,13 +225,54 @@ def test_a_set_request_is_one_job_with_each_cell_a_unit_and_its_code_on_the_trim
         gen.generate_set(tmp_path / "again", cells + [cells[0]], map_path=_map_at(tmp_path), deck=deck)
 
 
-def test_the_committed_defaults_build_both_forms_from_the_deck_the_tap_map_pins(tmp_path):
-    """The regression of #695: the default deck is the extraction the committed map was built from."""
-    want = json.loads(gen.MAP.read_text())["deck_sha256"]
-    assert gen.hashlib.sha256(gen.DUT.read_bytes()).hexdigest() == want, f"{gen.DUT} is not the deck {gen.MAP} pins"
-    assert gen.generate_set(tmp_path / "set", [(0x00, "tt", 27.0)]) == [gen.SET_REQUEST]
-    assert gen.generate(tmp_path / "per") == [f"request_c{c:02X}_v36_{p}.json" for c in gen.CODES for p in gen.PROCS]
-    for run in ("set", "per"):
-        rec = (tmp_path / run / "dut.txt").read_text()
-        assert f"source_dut: {gen.DUT.relative_to(gen.REPO)}\n" in rec
-        assert f"source_dut_sha256: {want}\n" in rec
+def test_the_default_deck_is_the_one_the_committed_tap_map_was_built_from():
+    want = gen.load_map(gen.MAP)["deck_sha256"]
+    assert gen.hashlib.sha256(gen.DUT.read_bytes()).hexdigest() == want, "repoint DUT with the tap map"
+
+
+def test_both_benches_record_and_measure_the_lumped_parasitic_return(tmp_path):
+    per, units = tmp_path / "per", tmp_path / "units"
+    gen.generate(per, codes=(0xFF,), procs=("ff",))
+    gen.generate_set(units, [(0xFF, "ff", 85)])
+    for run, bench in [(per, "tb_cFF_v36.spice"), (units, gen.SET_NETLIST)]:
+        assert '.include "rcosc_top_probed.spice"' in (run / bench).read_text()
+        assert "XXDUT vdd 0 clk" in (run / bench).read_text()
+        assert "substrate_model: ideal-vsubs-to-vss" in (run / "dut.txt").read_text()
+        lines = (run / "rcosc_top_probed.spice").read_text().splitlines()
+        assert lines.count("Vsubstrate_return vsubs vss 0") == 1
+        measured = [line for line in lines if "i(Vsubstrate_return)" in line]
+        assert len(measured) == 1 and measured[0].startswith("Bint_vss_substrate ")
+        assert measured[0].endswith("+i(Vsubstrate_return))")
+
+
+def test_regeneration_cannot_relabel_an_existing_runs_substrate_model(tmp_path):
+    gen.generate(tmp_path, codes=(0xFF,), procs=("ff",))
+    path = tmp_path / "dut.txt"
+    old = path.read_text().split("substrate_model:")[0]
+    path.write_text(old)
+    with pytest.raises(ValueError, match="Use a new run directory"):
+        gen.generate_set(tmp_path, [(0xFF, "ff", 85)])
+    assert path.read_text() == old and not (tmp_path / gen.SET_REQUEST).exists()
+
+
+def test_substrate_arms_share_one_integrator_on_the_committed_deck():
+    data = gen.load_map()
+    vss = data["nets"]["vss"]
+    shared = vss["shared_substrate"]
+    assert shared["risers"] == [f"vss_t{k:02d}" for k in range(5)]
+    assert len(shared["fed_terminals"]) == 59
+    assert all(t[3] == "bulk" for t in shared["fed_terminals"])
+    assert all(t[3] != "bulk" for tap in vss["taps"] for t in tap["fed_terminals"])
+    text, pins = gen.probed_dut(gen.DUT.read_text(), data)
+    assert pins.count("pq_vss_substrate") == 1
+    assert [m["name"] for m in gen.measurements(pins)].count("i_vss_substrate") == 1
+    lines = text.splitlines()
+    integrator = next(line for line in lines if line.startswith("Bint_vss_substrate "))
+    assert integrator.count("i(Vvss_substrate_") == 59
+    assert "i(Vvss_t" not in integrator
+    devices = {line.split()[0]: line.split() for line in lines if line.startswith("X$")}
+    for dev, idx, arm, _ in shared["fed_terminals"]:
+        node = devices[dev][1 + idx]
+        assert node.startswith("Vvss_substrate_")
+        assert f"{node.removesuffix('_n')} {node} {arm} 0" in lines
+    assert devices["X$26"][3].startswith("Vvss_t04_")

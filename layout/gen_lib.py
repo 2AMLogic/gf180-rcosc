@@ -8,13 +8,9 @@ single composing `klayout.db.Layout`, places it at a caller-chosen offset,
 and provides simple Manhattan-wire and pin-label helpers so a build script
 can wire the placed devices together into a real subcircuit.
 
-Why generated primitives instead of hand-drawn geometry: `klt gen`'s
-`mos_array`/`res_array` generators already produce DRC-clean, PDK-rule-aware
-unit devices (contacts, enclosures, spacing) for gf180mcu -- hand-drawing
-the same geometry from scratch would just re-derive the same rules with more
-risk of a DRC miss. See `layout/README.md` for the full rationale and the
-`klt gen res_array` gf180mcu high-sheet-rho flavor gap this module works
-around (`_patch_high_sheet_resistor_marker` below).
+The pinned `mos_array` generator supplies the unit devices and ports.
+We extend the gate geometry before placement (issue #675). The high-sheet
+resistors and MiM capacitor use base layers directly.
 
 Issue #27 adds three things `rcosc_comparator`/`rcosc_top` need and the two
 single-row, metal1-only cells of #13 did not:
@@ -29,12 +25,12 @@ single-row, metal1-only cells of #13 did not:
   real supply rail, instead of extracting with a floating body.
 * a hand-drawn **MiM capacitor** (:meth:`Composer.add_mim_cap`) -- `klt gen
   cap_array` has no gf180mcu plate layers (see `layout/README.md`), so this
-  is the one device in this design drawn from base layers rather than
-  generated.
+  uses base layers directly.
 """
 
 from __future__ import annotations
 
+import math
 import os
 import tempfile
 from dataclasses import dataclass, field
@@ -58,8 +54,16 @@ _GRID_DBU = int(round(MANUFACTURING_GRID_UM / DBU_UM))
 METAL1 = (34, 0)
 METAL1_LABEL = (34, 10)
 RES_MK = (110, 5)
-RESISTOR_HI = (62, 0)  # high-sheet-rho marker; see _patch_high_sheet_resistor_marker
+RESISTOR_HI = (62, 0)  # high-sheet-rho marker (the PDK's `Resistor` layer)
+POLY2 = (30, 0)
+CONTACT = (33, 0)
+PPLUS = (31, 0)
+SAB = (49, 0)
 NWELL = (21, 0)
+COMP = (22, 0)
+NPLUS = (32, 0)
+PPLUS = (31, 0)
+CONTACT = (33, 0)
 
 # BEOL stack (EXTRACTION_DECK.metals / .vias / .metal_labels, decks/gf180mcu.py).
 VIA1 = (35, 0)
@@ -83,14 +87,121 @@ MIM_L_MK = (117, 10)
 #: Minimum DRC dimensions this module's own hand-drawn geometry has to clear
 #: (klayout_tools/decks/gf180mcu.py `DRC_DECK`, transcribed here only as the
 #: sizes the helpers below draw at -- `klt drc` remains the authority).
+# High-sheet-rho (`ppolyf_u_1k`) resistor geometry, issue #676. The values are
+# those of the PDK's own `draw_ppolyf_u_high_Rs_res` PCell (libs.tech/klayout/
+# tech/pymacros/cells/draw_res.py), except the contact cut and metal1 pad,
+# which keep the size and position `klt gen res_array` drew before.
+#: Poly beyond RES_MK at each end (the P+ doped, salicided contact head).
+HRES_HEAD_UM = 0.64
+#: SAB beyond RES_MK: along the body (= the exact HRES.10 Pplus/SAB overlap)
+#: and across it (HRES.9 minimum 0.28).
+HRES_SAB_EXT_LEN_UM = 0.10
+HRES_SAB_EXT_WID_UM = 0.28
+#: Pplus beyond the head's poly, on the three sides away from the body.
+HRES_PPLUS_ENC_UM = 0.18
+#: `Resistor` (62/0) beyond the poly, all round (HRES.4 minimum 0.4).
+HRES_RESISTOR_ENC_UM = 0.40
+HRES_CONTACT_UM = 0.22
+HRES_PAD_UM = 0.42  # metal1 head pad, along the body
+#: SB.13 minimum SAB area; a short body gets a wider SAB to reach it.
+SAB_MIN_AREA_UM2 = 2.0
+
 VIA_SIZE_UM = 0.26  # via{1,2,3,4}.width.1
-WIRE_WIDTH_UM = 0.42  # >= metal1.width.1 (0.23) and metal{2..5}.width.1 (0.28)
+WIRE_WIDTH_UM = 0.42  # >= metal1.width.1 (0.23) and metal{2..4}.width.1 (0.28)
+#: Width of the Metal5 jumper off a MiM top plate (`Composer.add_mim_cap`).
+#: `WIRE_WIDTH_UM`'s check does not cover it: in this 5LM stack Metal5 is the
+#: top metal, whose rules are the PDK deck's own `rule_decks/metaltop.rb` --
+#: `rule_decks/metal.rb` runs `metal5.width.1` only when a metal level is not
+#: the top one -- and its minimum width (`MT.1`) is 0.44 um for
+#: `metal_top=9K`. Drawn with margin, like the other hand-drawn dimensions.
+TOP_METAL_WIDTH_UM = 0.46
 #: Bottom-plate (Metal4) overlap of the MiM top plate: mim.enclosing.fusetop.1
 #: ("MIMTM.3", 0.6 um). Drawn with margin.
 MIM_PLATE_MARGIN_UM = 1.0
 #: Minimum spacing from the MiM virtual bottom plate to any other Metal4:
 #: mim.space.1 ("MIMTM.1", 1.2 um). Drawn with margin.
 MIM_KEEPOUT_UM = 2.0
+
+# -- source/drain implant and body taps (issue #674) ------------------------
+# `klt gen` at the geometry pin draws no Nplus/Pplus, so both are drawn here.
+
+#: Implant extension beyond a transistor's COMP. >= 0.16um (NP.5b/PP.5b) and,
+#: >= 0.23um around the channel (NP.5a/PP.5a).
+MOS_IMPLANT_MARGIN_UM = 0.23
+#: Implant extension beyond a body tap's COMP (NP.5di/PP.5dii: 0.16um).
+TAP_IMPLANT_MARGIN_UM = 0.16
+#: y of every body tap's COMP, below the device row (rows sit on y = 0). The top
+#: keeps the tap's implant >= 0.32um from any channel (NP.12/PP.12).
+TAP_COMP_Y0_UM = -1.40
+TAP_COMP_Y1_UM = -0.80
+TAP_Y_UM = (TAP_COMP_Y0_UM + TAP_COMP_Y1_UM) / 2.0  # contact row and strap
+#: Bottom edge of a PMOS group's n-well, clear of its n+ taps (DF.4d: 0.12um).
+NWELL_Y0_UM = -1.90
+CONTACT_SIZE_UM = 0.22  # contact.width.1
+CONTACT_PITCH_UM = 0.50  # CO.2: space >= 0.25um
+CONTACT_INSET_UM = 0.10  # >= comp enclosure of contact, 0.07um
+
+
+# -- MOS gate geometry under the 0.4.0 pin (issue #675) ------------------------
+#
+# The pinned generator ends the gate poly flush with COMP (PL.4: >= 0.22um),
+# leaves 0.10um from a source/drain contact to the gate (CO.7: >= 0.15um) and
+# rests the gate landing pad on the COMP edge, so a gate shorter than the pad
+# leaves pad shoulders there (PL.5a/b: >= 0.1um). It has no parameter for any of
+# the three, so its two layout helpers are wrapped here, at the source: the
+# drawn boxes, the reported ports and the bbox then all move together and the
+# routing in `build_cells.py` follows. Editing shapes after generation would
+# not (ports would stay put). `layout/check_gate_geometry.py` guards the result.
+# This requires klayout-tools==0.4.0 internals (`ktgen._sd_pad_gate_offset_um`,
+# `_mos_unit_layout`, `_mos_finger_positions`); revisit it when the pin moves (#204).
+GATE_END_CAP_UM = 0.25
+#: Added between each gate and its source/drain segments: the generator's own
+#: 0.10um contact enclosure plus this is the contact-to-gate space.
+GATE_SD_OFFSET_UM = 0.05
+GATE_PAD_ACTIVE_CLEARANCE_UM = 0.1
+
+_klt_sd_offset = ktgen._sd_pad_gate_offset_um
+_klt_mos_unit_layout = ktgen._mos_unit_layout
+
+
+def _sd_offset(l_um: float) -> float:
+    return max(_klt_sd_offset(l_um), GATE_SD_OFFSET_UM)
+
+
+def _mos_unit_layout(
+    w_um, l_um, fingers, gate_contact=False, finger_topology="series",
+    gate_pad_clearance_um=0.0,
+):
+    unit = _klt_mos_unit_layout(
+        w_um, l_um, fingers, gate_contact, finger_topology,
+        max(gate_pad_clearance_um, GATE_PAD_ACTIVE_CLEARANCE_UM),
+    )
+    # End caps. The bottom end has none at all; the top end of a series device
+    # runs into its gate pad, which is narrower than a long (> 0.42um) gate, so
+    # the stripe is carried up at full width too. A strapped device's stripes
+    # already run far past COMP into the gate comb.
+    _, diff_y0, _, diff_y1 = unit["boxes_um"]["active"][0]
+    _, stripes, _ = ktgen._mos_finger_positions(l_um, fingers)
+    for x0, x1 in stripes:
+        unit["boxes_um"]["poly"].append((x0, diff_y0 - GATE_END_CAP_UM, x1, diff_y0))
+        if unit["finger_topology"] == "series":
+            unit["boxes_um"]["poly"].append((x0, diff_y1, x1, diff_y1 + GATE_END_CAP_UM))
+    return unit
+
+
+ktgen._sd_pad_gate_offset_um = _sd_offset
+ktgen._mos_unit_layout = _mos_unit_layout
+
+
+def _read_keeping_cells_apart(layout: kdb.Layout, path: str) -> None:
+    """`Layout.read`, renaming on a cell-name clash. Separate builds reuse
+    generator cell names ("mos_array$1"), and a plain read would merge their
+    shapes into one cell."""
+    load = kdb.LoadLayoutOptions()
+    load.cell_conflict_resolution = (
+        kdb.LoadLayoutOptions.CellConflictResolution.RenameCell
+    )
+    layout.read(path, load)
 
 
 def _um_to_dbu(value_um: float) -> int:
@@ -99,15 +210,22 @@ def _um_to_dbu(value_um: float) -> int:
     Every hand-drawn shape, pin label and instance placement goes through
     here (issue #677), so the row cursor, the channel tracks and the device
     ports may be any float: what reaches the GDS is on `MANUFACTURING_GRID_UM`.
-    The sizes this module draws with (`WIRE_WIDTH_UM`, `VIA_SIZE_UM`, the
-    MiM margins and the channel pitch) are whole multiples of the grid, so a
-    snapped centre keeps every shape's own width."""
+    The sizes this module draws with (`WIRE_WIDTH_UM`, `TOP_METAL_WIDTH_UM`,
+    `VIA_SIZE_UM`, the MiM margins and the channel pitch) are whole multiples
+    of the grid, so a snapped centre keeps every shape's own width."""
     return int(round(value_um / MANUFACTURING_GRID_UM)) * _GRID_DBU
 
 
 def snap_um(value_um: float) -> float:
     """`value_um` rounded to the nearest multiple of `MANUFACTURING_GRID_UM`."""
     return _um_to_dbu(value_um) * DBU_UM
+
+
+def _hres_length_dbu(length_um: float) -> int:
+    """A high-sheet resistor's body length in database units. Half-nm ties
+    round up. Callers pass lengths already snapped to the manufacturing grid
+    (`snap_um`, issue #677)."""
+    return math.floor(length_um / DBU_UM + 0.5 + 1e-6)
 
 
 @dataclass
@@ -124,6 +242,9 @@ class Placed:
     x0_um: float
     y0_um: float
     ports: dict[str, Port] = field(default_factory=dict)
+    #: Bounding box of the cell's drawn COMP in the composing layout's frame
+    #: (`None` for a resistor, which has none).
+    comp_um: tuple[float, float, float, float] | None = None
 
     def port_abs(self, port_name: str) -> tuple[float, float, float]:
         """(x_um, y_um, width_um) of `port_name` in the composing layout's
@@ -142,8 +263,6 @@ class Composer:
         self.top = self.layout.create_cell(top_cell_name)
         self.li_metal1 = self.layout.layer(*METAL1)
         self.li_label = self.layout.layer(*METAL1_LABEL)
-        self.li_res_mk = self.layout.layer(*RES_MK)
-        self.li_resistor_hi = self.layout.layer(*RESISTOR_HI)
         self._tmpdir = tempfile.mkdtemp(prefix="rcosc_gen_")
         self._unique = 0
         self._imported: dict[str, str] = {}  # cell name -> source GDS (place_gds)
@@ -158,7 +277,9 @@ class Composer:
         rotation -- every cell this build script places is used
         right-side-up)."""
         self._unique += 1
-        cell_name = f"{label}_{self._unique}"
+        # Prefixed with the composing cell so the name cannot collide with one
+        # arriving inside an imported sub-cell.
+        cell_name = f"{self.top.name}_{label}_{self._unique}"
         out_path = os.path.join(self._tmpdir, f"{cell_name}.gds")
         resp = ktgen.generate(
             {
@@ -168,7 +289,7 @@ class Composer:
                 "options": {"cell_name": cell_name, "output": out_path},
             }
         )
-        self.layout.read(out_path)
+        _read_keeping_cells_apart(self.layout, out_path)
         placed_cell = self.layout.cell(cell_name)
         assert placed_cell is not None, f"{cell_name} did not import"
         inst = kdb.CellInstArray(
@@ -181,7 +302,14 @@ class Composer:
             p["name"]: Port(p["x_um"], p["y_um"], p["width_um"])
             for p in resp["ports"]
         }
-        return Placed(x0_um, y0_um, ports)
+        comp = placed_cell.bbox_per_layer(self.layout.layer(*COMP))
+        comp_um = None
+        if not comp.empty():
+            comp_um = (
+                x0_um + comp.left * DBU_UM, y0_um + comp.bottom * DBU_UM,
+                x0_um + comp.right * DBU_UM, y0_um + comp.top * DBU_UM,
+            )
+        return Placed(x0_um, y0_um, ports, comp_um)
 
     def peek_bbox(self, generator: str, params: dict) -> tuple[float, float, float, float]:
         """Run `klt gen <generator>` with `params` and return its bbox
@@ -204,6 +332,83 @@ class Composer:
         )
         b = resp["bbox_um"]
         return (b["x0"], b["y0"], b["x1"], b["y1"])
+
+    # -- gf180mcu high-sheet-rho resistor (hand-drawn, issue #676) ----------
+
+    def peek_high_sheet_resistor(
+        self, length_um: float, width_um: float
+    ) -> tuple[float, float, float, float]:
+        """The poly extent (x0,y0,x1,y1 in um) of the resistor
+        `place_high_sheet_resistor()` draws, for row placement. The implant and
+        marker layers overhang it by at most `HRES_RESISTOR_ENC_UM`."""
+        total = _hres_length_dbu(length_um) + 2 * _um_to_dbu(HRES_HEAD_UM)
+        return (0.0, 0.0, total * DBU_UM, width_um)
+
+    def place_high_sheet_resistor(
+        self,
+        length_um: float,
+        width_um: float,
+        x0_um: float,
+        y0_um: float,
+        label: str,
+    ) -> Placed:
+        """Draw one `ppolyf_u_1k` resistor (1000 ohm/sq, DR-0003 sec 5.1/6.1)
+        with its poly's lower-left corner at (x0_um, y0_um). `length_um` is the
+        body length: the RES_MK length, i.e. the space between the two Pplus
+        heads.
+
+        Drawn from base layers because `klt gen res_array` at this script's
+        geometry pin only has the P+ doped `ppolyf_u` shape (Pplus over the
+        whole body), which is not this device and which LVS cannot tell apart
+        (issue #676; `check_hres.py` is what guards it). The cell is plain
+        geometry, not a PCell proxy, so it survives later `klt gen` calls."""
+        self._unique += 1
+        cell = self.layout.create_cell(f"{label}_{self._unique}")
+        length = _hres_length_dbu(length_um)
+        width = _um_to_dbu(width_um)
+        head = _um_to_dbu(HRES_HEAD_UM)
+        total = length + 2 * head
+
+        def box(layer: tuple[int, int], x0: int, y0: int, x1: int, y1: int) -> None:
+            cell.shapes(self.layout.layer(*layer)).insert(kdb.Box(x0, y0, x1, y1))
+
+        box(POLY2, 0, 0, total, width)
+        box(RES_MK, head, 0, head + length, width)
+
+        sab_len = _um_to_dbu(HRES_SAB_EXT_LEN_UM)
+        sab_x0, sab_x1 = head - sab_len, head + length + sab_len
+        sab_h = width + 2 * _um_to_dbu(HRES_SAB_EXT_WID_UM)
+        min_h = math.ceil(SAB_MIN_AREA_UM2 / DBU_UM**2 / (sab_x1 - sab_x0))
+        sab_h = max(sab_h, min_h)
+        sab_h += (width - sab_h) % (2 * _GRID_DBU)  # stay centred, on grid
+        sab_y0 = (width - sab_h) // 2
+        box(SAB, sab_x0, sab_y0, sab_x1, sab_y0 + sab_h)
+
+        pp = _um_to_dbu(HRES_PPLUS_ENC_UM)
+        box(PPLUS, -pp, -pp, head, width + pp)
+        box(PPLUS, head + length, -pp, total + pp, width + pp)
+
+        enc = _um_to_dbu(HRES_RESISTOR_ENC_UM)
+        box(RESISTOR_HI, -enc, -enc, total + enc, width + enc)
+
+        pad = _um_to_dbu(HRES_PAD_UM)
+        half_cut = _um_to_dbu(HRES_CONTACT_UM) // 2
+        for pad_x0 in (0, total - pad):
+            box(METAL1, pad_x0, 0, pad_x0 + pad, width)
+            cx, cy = pad_x0 + pad // 2, width // 2
+            box(CONTACT, cx - half_cut, cy - half_cut, cx + half_cut, cy + half_cut)
+
+        self.top.insert(
+            kdb.CellInstArray(
+                cell.cell_index(), kdb.Trans(_um_to_dbu(x0_um), _um_to_dbu(y0_um))
+            )
+        )
+        mid_y = width_um / 2.0
+        ports = {
+            "R0_A": Port(HRES_PAD_UM / 2.0, mid_y, width_um),
+            "R0_B": Port(total * DBU_UM - HRES_PAD_UM / 2.0, mid_y, width_um),
+        }
+        return Placed(x0_um, y0_um, ports)
 
     # -- wiring -------------------------------------------------------------
 
@@ -289,8 +494,8 @@ class Composer:
         """Drop one minimum-size via cut centred at (x_um, y_um). Every via
         level in this PDK is the same 0.26um square (`via{1,2,3,4}.width.1`);
         the conductors above and below are the caller's own wires, which are
-        `WIRE_WIDTH_UM` (0.42um) wide and so clear both enclosure rules
-        (0.0um below Via1, 0.01um everywhere else) by 0.08um."""
+        at least `WIRE_WIDTH_UM` (0.42um) wide and so clear both enclosure
+        rules (0.0um below Via1, 0.01um everywhere else) by at least 0.08um."""
         half = VIA_SIZE_UM / 2.0
         self.draw_box(layer, x_um - half, y_um - half, x_um + half, y_um + half)
 
@@ -312,6 +517,63 @@ class Composer:
             self.draw_box(
                 metal_layer, x_um - half, y_um - half, x_um + half, y_um + half
             )
+
+    # -- implant + body taps (hand-drawn, issue #674) -----------------------
+
+    def add_implant(
+        self,
+        layer: tuple[int, int],
+        comp_um: tuple[float, float, float, float],
+        margin_um: float,
+    ) -> None:
+        """Cover `comp_um` with `layer` (Nplus or Pplus), extended `margin_um`
+        on every side and snapped outward to the 5nm manufacturing grid.
+
+        Drawn in this composer's own top cell, never into the imported
+        generator cell, which KLayout may re-evaluate (see `place_gds`)."""
+        x0, y0, x1, y1 = (_um_to_dbu(v) for v in comp_um)
+        m = _um_to_dbu(margin_um)
+        g = _um_to_dbu(MANUFACTURING_GRID_UM)
+        self.top.shapes(self.layout.layer(*layer)).insert(
+            kdb.Box(
+                (x0 - m) // g * g, (y0 - m) // g * g,
+                -((-x1 - m) // g) * g, -((-y1 - m) // g) * g,
+            )
+        )
+
+    def add_body_tap(self, implant: tuple[int, int], x0_um: float, x1_um: float) -> None:
+        """Draw one body tap below the device row, spanning `x0_um`..`x1_um`:
+        COMP, its implant (`PPLUS` = substrate tap, `NPLUS` = n-well tap) and
+        a row of contacts. `add_tap_strap` supplies the Metal1."""
+        x0 = snap_um(x0_um)
+        x1 = snap_um(x1_um)
+        self.draw_box(COMP, x0, TAP_COMP_Y0_UM, x1, TAP_COMP_Y1_UM)
+        self.add_implant(
+            implant, (x0, TAP_COMP_Y0_UM, x1, TAP_COMP_Y1_UM), TAP_IMPLANT_MARGIN_UM
+        )
+        usable = x1 - x0 - 2 * CONTACT_INSET_UM - CONTACT_SIZE_UM
+        assert usable >= 0, f"tap {x0}..{x1} is too narrow for a contact"
+        count = int(usable / CONTACT_PITCH_UM + 1e-9) + 1
+        half = CONTACT_SIZE_UM / 2.0
+        first = x0 + CONTACT_INSET_UM
+        for i in range(count):
+            cx = first + i * CONTACT_PITCH_UM
+            self.draw_box(
+                CONTACT, cx, TAP_Y_UM - half, cx + CONTACT_SIZE_UM, TAP_Y_UM + half
+            )
+
+    def add_tap_strap(
+        self, spans_um: list[tuple[float, float]], feed_x_um: float, feed_y_um: float
+    ) -> None:
+        """Join the taps at `spans_um` with one Metal1 strap and feed it from
+        (feed_x_um, feed_y_um), a point on the supply's own Metal1, with a
+        straight vertical drop."""
+        half = WIRE_WIDTH_UM / 2.0
+        x = snap_um(feed_x_um)
+        lo = min([snap_um(a) for a, _ in spans_um] + [x - half])
+        hi = max([snap_um(b) for _, b in spans_um] + [x + half])
+        self.wire_segment(lo, TAP_Y_UM, hi, TAP_Y_UM, WIRE_WIDTH_UM)
+        self.wire_segment(x, TAP_Y_UM - half, x, snap_um(feed_y_um), WIRE_WIDTH_UM)
 
     # -- MiM capacitor (hand-drawn: `klt gen cap_array` has no gf180mcu plates)
 
@@ -340,7 +602,9 @@ class Composer:
         is no via above Metal5, so the only way back down to metal1 is a
         Metal5 jumper out to a second Via4 landing on ordinary Metal4 --
         placed `MIM_KEEPOUT_UM` clear of the virtual bottom plate so
-        `mim.space.1` (MIMTM.1, 1.2um) still holds."""
+        `mim.space.1` (MIMTM.1, 1.2um) still holds. The jumper and its landing
+        are `TOP_METAL_WIDTH_UM` wide: Metal5 is the top metal here, and its
+        own minimum is wider than `WIRE_WIDTH_UM`."""
         x1_um = x0_um + plate_w_um
         y1_um = y0_um + plate_h_um
         mid_y = (y0_um + y1_um) / 2.0
@@ -358,42 +622,21 @@ class Composer:
         top_via_x = (x0_um + x1_um) / 2.0
         jumper_x = x1_um + m + MIM_KEEPOUT_UM
         half = WIRE_WIDTH_UM / 2.0
+        top_half = TOP_METAL_WIDTH_UM / 2.0
         self.via(VIA4, top_via_x, mid_y)
-        # Overhang both ends by half a wire width: a Metal5 run ending exactly
-        # on its via's centre leaves the cut hanging over the edge
+        # Overhang both ends by half the jumper's width: a Metal5 run ending
+        # exactly on its via's centre leaves the cut hanging over the edge
         # (`metal5.enclosing.via4.1`, 0.01um).
         self.wire_segment(
-            top_via_x - half, mid_y, jumper_x + half, mid_y, WIRE_WIDTH_UM, METAL5
+            top_via_x - top_half, mid_y, jumper_x + top_half, mid_y, TOP_METAL_WIDTH_UM, METAL5
         )
         self.via(VIA4, jumper_x, mid_y)
-        self.draw_box(METAL4, jumper_x - half, mid_y - half, jumper_x + half, mid_y + half)
+        self.draw_box(
+            METAL4, jumper_x - top_half, mid_y - top_half, jumper_x + top_half, mid_y + top_half
+        )
 
         bottom_x = x0_um - m + half
         return ((bottom_x, mid_y), (jumper_x, mid_y))
-
-    # -- gf180mcu high-sheet-rho resistor patch ------------------------------
-
-    def patch_high_sheet_resistors(self) -> int:
-        """Draw the gf180mcu `Resistor` (62/0) high-sheet-rho marker over
-        every `RES_MK` (110/5) box in every imported cell, so `klt extract`
-        recognises each `res_array`-drawn resistor as `ppolyf_u_1k`
-        (1000 ohm/sq, this design's device -- DR-0003 sec 5.1/6.1) instead of
-        the generator's only available flavor, the base `ppolyf_u`
-        (~350 ohm/sq, klayout_tools.decks.gf180mcu.EXTRACTION_DECK's
-        un-flavored entry). `klt gen res_array` has no gf180mcu flavor
-        param that draws this marker (filed as klayout-tools#1550) -- this
-        is the one-line workaround this build script applies to every
-        generated resistor cell before writing the final GDS. Returns the
-        number of markers patched (a build with 0 patched resistors is a
-        build-script bug, not a clean run -- callers should assert this is
-        nonzero)."""
-        patched = 0
-        for cell in self.layout.each_cell():
-            boxes = [s.bbox() for s in cell.shapes(self.li_res_mk).each()]
-            for box in boxes:
-                cell.shapes(self.li_resistor_hi).insert(box)
-                patched += 1
-        return patched
 
     # -- sub-cell instantiation (hierarchical composition) --------------------
 
@@ -429,24 +672,12 @@ class Composer:
         one, so a second read would both duplicate every shape and re-add the
         labels this method had just stripped.
 
-        **Imported `klt gen` cells come back as live PCell proxies.** A
-        generated cell round-trips through GDS carrying its PCell context
-        (`PCELL=mos_array`, `P(well_present)=true`, ... in the stream), so
-        KLayout re-reads it as a proxy and *re-evaluates it from those
-        parameters* -- discarding anything drawn into it after generation --
-        the next time the PCell library is touched, which the very next
-        `klt gen` call in the same process does. Concretely: every
-        high-sheet-rho resistor marker `patch_high_sheet_resistors()` had
-        drawn into an imported sub-cell disappeared the moment the composing
-        script generated its next device, silently turning 1k ohm/sq resistors
-        back into 350's at extraction time (DRC stays clean; only the
-        extracted resistance changes, by 2.9x). The caller's defence is to
-        re-apply `patch_high_sheet_resistors()` *after* the last generation in
-        the cell -- which every builder in `build_cells.py` already does as
-        its final step."""
+        Sub-cell GDS written by :meth:`write` stores no PCell context.
+        KLayout therefore preserves the gate extensions and the plain
+        high-sheet resistor cells when importing the hierarchy."""
         if cell_name not in self._imported:
             before = {c.name for c in self.layout.each_cell()}
-            self.layout.read(gds_path)
+            _read_keeping_cells_apart(self.layout, gds_path)
             imported = [c for c in self.layout.each_cell() if c.name not in before]
             for label_layer in (METAL1_LABEL, METAL2_LABEL, METAL3_LABEL):
                 li = self.layout.layer(*label_layer)
@@ -478,6 +709,10 @@ class Composer:
     def write(self, path: str) -> None:
         opts = kdb.SaveLayoutOptions()
         opts.gds2_write_timestamps = False
+        # No PCell context: with it, a reader that has klt's PCell library
+        # loaded re-draws every generated cell from its parameters with *its
+        # own* generator, discarding the gate extensions (issue #675).
+        opts.write_context_info = False
         self.layout.write(path, opts)
 
 

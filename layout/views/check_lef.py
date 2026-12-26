@@ -27,8 +27,9 @@ committed ``layout/cells/rcosc_top.gds``, written through
   GDS, not carrying the passing verdicts, or reporting ``PORT`` rectangles
   that differ from the LEF's;
 * a fact ``layout/README.md`` restates that differs: the LEF header
-  statements, the strap ``PORT`` rectangles and the N-well and diffusion
-  insets per side.
+  statements, pin labels and metal extents, free tracks per routing layer,
+  strap ``PORT`` rectangles, well, COMP and implant insets, or the
+  same-implant spacing and resulting boundary gaps.
 
     python3 -I layout/views/check_lef.py [--lef P] [--gds P] [--socket P]
                                        [--report P] [--readme P]
@@ -40,6 +41,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -64,9 +66,12 @@ SUPPLY_USE = ("POWER", "GROUND")
 # Both mirrors are legal placements, a 90-degree turn is not declared:
 # layout/README.md, "Orientations".
 SYMMETRY = ["X", "Y"]
-# The two layers the keep-away table in layout/README.md measures, by the
-# row label the table gives each.
-KEEP_AWAY_ROWS = {"N-well (21/0)": (21, 0), "Diffusion, COMP (22/0)": (22, 0)}
+# Row labels and drawing layers of the placement guide's inset table.
+KEEP_AWAY_ROWS = {
+    "N-well (21/0)": (21, 0), "Diffusion, COMP (22/0)": (22, 0),
+    "Pplus (31/0)": (31, 0), "Nplus (32/0)": (32, 0),
+}
+IMPLANT_SPACE_UM = 0.400  # PP.2, NP.2
 HEADER_KEYS = ("CLASS", "ORIGIN", "FOREIGN", "SIZE", "SYMMETRY")
 
 
@@ -277,6 +282,15 @@ def _um(values) -> str:
     return "(" + ", ".join(f"{v:.4f}".rstrip("0").rstrip(".") for v in values) + ")"
 
 
+def documented_pin(readme, entry):
+    """GDS label and LEF Metal2 extents in the integration guide's pin table."""
+    number = r"(-?\d+(?:\.\d+)?)"
+    row = re.search(rf"^\| `{re.escape(entry['name'])}` \| `{entry['direction']}` / `{entry['use']}` "
+                    rf"\| \({number}, {number}\) \| x {number} to {number}, y {number} to {number} \|",
+                    readme, re.M)
+    return tuple(map(float, row.groups())) if row else None
+
+
 # --------------------------------------------------------------------------- #
 # the checks
 # --------------------------------------------------------------------------- #
@@ -311,7 +325,9 @@ def validate(lef_path, gds_path, socket_path, report_path, readme_path):
         foreign_name, x, y = macro["foreign"]
         if foreign_name != TOP:
             errors.append(f"FOREIGN names {foreign_name}: expected the GDS cell {TOP}")
-        if (x, y) != gds.origin_um:
+        # In database units, as for SIZE: -1900 * 0.001 != -1.9 as floats.
+        if tuple(round(v / gds.dbu) for v in (x, y)) != tuple(
+                round(v / gds.dbu) for v in gds.origin_um):
             errors.append(f"FOREIGN point {_um((x, y))} um: expected the GDS lower-left "
                           f"{_um(gds.origin_um)} um")
     if macro["size"] is None:
@@ -384,6 +400,10 @@ def validate(lef_path, gds_path, socket_path, report_path, readme_path):
                 span = riser_span.get(pin_name, (containing[0][0], containing[0][2]))
                 riser_span[pin_name] = (min(span[0], *(r[0] for r in containing)),
                                         max(span[1], *(r[2] for r in containing)))
+                extent = (entry["x"], entry["y"], *riser_span[pin_name],
+                          min(r[1] for r in containing), max(r[3] for r in containing))
+                if documented_pin(readme, entry) != extent:
+                    errors.append(f"{README}: pin table for {pin_name} differs from its GDS label or LEF PORT")
             elif pin["use"] in SUPPLY_USE:
                 if len(containing) == 1:
                     strap_ports[pin_name] = (lef_layer, containing[0])
@@ -476,6 +496,11 @@ def validate(lef_path, gds_path, socket_path, report_path, readme_path):
             errors.append(f"{README}: no table row restates the LEF `{key}` statement")
         elif header[key] is not None and found.group(1) != header[key]:
             errors.append(f"{README}: restates `{key}` as {found.group(1)!r}, the LEF says {header[key]!r}")
+    free_tracks = sorted((layer["layer"], layer["free_tracks"]) for layer in report.get("routing_resource", []))
+    documented_tracks = sorted((layer, int(count)) for layer, count in
+                               re.findall(r"^\| (Metal[1-5]) \| (\d+) \|$", readme, re.M))
+    if documented_tracks != free_tracks:
+        errors.append(f"{README}: lists free tracks {documented_tracks}, the abstract report gives {free_tracks}")
     documented = {}
     for found in re.finditer(r"^\| `(?P<pin>\w+)` \| `(?P<layer>\w+) RECT (?P<x0>[\d.]+) (?P<y0>[\d.]+) "
                              r"(?P<x1>[\d.]+) (?P<y1>[\d.]+)` \|$", readme, re.M):
@@ -486,9 +511,6 @@ def validate(lef_path, gds_path, socket_path, report_path, readme_path):
         if pin_name in documented and documented[pin_name] != port:
             errors.append(f"{README}: documents the {pin_name} strap PORT as {documented[pin_name]}, the LEF's is {port}")
 
-    def close(documented_value: float, measured: float) -> bool:
-        return abs(documented_value - measured) <= 0.005 + 1e-9
-
     for row, layer in KEEP_AWAY_ROWS.items():
         found = re.search(rf"^\| {re.escape(row)} \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) \|$", readme, re.M)
         if not found:
@@ -497,9 +519,24 @@ def validate(lef_path, gds_path, socket_path, report_path, readme_path):
         measured = gds.inset_um(layer)
         sides = ("west", "east", "south", "north")
         for side, text_value, value in zip(sides, found.groups(), measured):
-            if not close(float(text_value), value):
+            if not math.isclose(float(text_value), value, rel_tol=0, abs_tol=gds.dbu / 2):
                 errors.append(f"{README}: restates the {row} inset on the {side} as {text_value} um, "
                               f"the GDS measures {value:.3f} um")
+
+    for implant, rule, row in (("Pplus", "PP.2", "Pplus (31/0)"), ("Nplus", "NP.2", "Nplus (32/0)")):
+        pair = f"{implant} and {implant}"
+        spacing = re.search(rf"^\| {pair} \| {re.escape(rule)} \| ([\d.]+) \|$", readme, re.M)
+        if not spacing or float(spacing[1]) != IMPLANT_SPACE_UM:
+            errors.append(f"{README}: {pair} requires {IMPLANT_SPACE_UM:.3f} um ({rule})")
+        # Facing implant reaches the neighbour's boundary. The guide groups
+        # west, east and north in one column and gives south separately.
+        gap = re.search(rf"^\| {pair} \| ([\d.]+) \| ([\d.]+) \|$", readme, re.M)
+        west, east, south, north = gds.inset_um(KEEP_AWAY_ROWS[row])
+        required = [max(0.0, IMPLANT_SPACE_UM - inset) for inset in (west, east, north, south)]
+        if not gap or [round(v / gds.dbu) for v in required] != [
+            round(float(gap[i]) / gds.dbu) for i in (1, 1, 1, 2)
+        ]:
+            errors.append(f"{README}: boundary gaps for {pair} disagree with {rule} and the GDS insets")
 
     if errors:
         return errors, None

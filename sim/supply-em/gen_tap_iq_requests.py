@@ -4,24 +4,25 @@
 The tap map (``layout/power/rcosc_top.supply-taps.json``, from
 ``layout/power/supply_taps.py``) says which device terminals of a flat
 extraction each supply tap feeds. This generator writes a PROBED COPY of that
-extraction in which every tap's current is measured directly:
+extraction with one integrator per exclusive tap and one for the shared
+substrate return. The latter measures all substrate bulks together, leaving
+the split among their contacted risers unknown.
 
-  - each star arm the map puts under a tap (``vdd__tK``, one arm per terminal
-    copy) gets its own 0 V source into that tap's integrator node, and the
+  - each star arm (``vdd__tK``, one arm per terminal copy) gets its own
+    0 V source into its measurement group's integrator node, and the
     terminals on the arm are re-terminated onto the source. No two arms share
     a node, so every star resistor keeps its own current and the parasitic
     network is not perturbed: a 0 V source is an ideal short;
-  - each tap's charge is integrated on 1 nF inside the subckt (the #347
+  - each group's charge is integrated on 1 nF inside the subckt (the #347
     scheme), on the same clk-edge 5 -> 25 window as the total, and exposed as
-    pin ``pq_<tap>``. The total is the DR-0044 ``iq_run`` integrator on
+    pin ``pq_<group>``. The total is the DR-0044 ``iq_run`` integrator on
     ``-i(VDD)``;
   - one ``klt sim`` request per trim code and process (its units are the
     temperatures), on the batch backend with ``capacity_wait_s: 600``; or,
     with ``--units``, one request for the whole set (below).
 
-Sign: a tap's integrator accumulates the current the tap delivers to its
-devices on ``vdd`` and the current its devices return on ``vss``, both
-positive.
+Sign: the integrators accumulate the current delivered to devices on
+``vdd`` and the current devices return on ``vss``, both positive.
 
 Launches nothing. Usage:
 
@@ -42,15 +43,18 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-sys.path.insert(0, str(REPO / "sim" / "row45-rerun"))
+sys.path.insert(0, str(REPO / "sim" / "pvt-postlayout"))
 from _request_builder import build_request  # noqa: E402
 from harness.bench import INTEG_LINES, STAT_PARAMS, fosc_meas, iq_run_measurements, trim_pin_sources  # noqa: E402
+from pex_pvt_sweep import EXTRACT_PINS, reorder_extracted_header  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
+from tap_model import probe_groups, substrate_model, substrate_probe  # noqa: E402
 
-# the extraction of the committed layout: the tap map pins it and the GDS by sha256
-DUT = REPO / "sim" / "pvt-postlayout" / "results" / "20261225T182919Z-klt-pex" / "rcosc_top.pex.spice"
+# The committed tap map pins this extraction and its source GDS by SHA-256.
+DUT = REPO / "sim" / "pvt-postlayout" / "results" / "20261226T045955Z-extract" / "rcosc_top.pex.spice"
 MAP = REPO / "layout" / "power" / "rcosc_top.supply-taps.json"
 VDD = 3.6            # the worst supply the specification grades
 CODES = (0x00, 0x4D, 0x80, 0xA3, 0xBC, 0xC0, 0xE0, 0xF0, 0xFF)
@@ -70,20 +74,25 @@ DEV_COMMENT = re.compile(r"\* device instance (\S+) ")
 
 def load_map(path=MAP):
     m = json.loads(Path(path).read_text())
-    taps = [t for net in m["nets"].values() for t in net["taps"]]
+    taps = [t for net in m["nets"].values() for t in probe_groups(net)]
     assert len({t["id"] for t in taps}) == len(taps), "tap ids repeat"
     arm_owner = {}
+    terminals = set()
     for t in taps:
         for dev, idx, arm, _ in t["fed_terminals"]:
             assert arm_owner.setdefault(arm, t["id"]) == t["id"], f"{arm} is under two taps"
+            if (dev, idx) in terminals:
+                raise ValueError(f"{dev}[{idx}] is measured twice")
+            terminals.add((dev, idx))
     return m
 
 
 def probed_dut(text, m):
-    """The probed copy: one 0 V source per (tap, arm) and one integrator per tap."""
+    """One 0 V source per arm and one integrator per measurement group."""
     rewrite, sources, pins = {}, {}, []
+    substrate = substrate_probe(m)
     for net, n in m["nets"].items():
-        for t in n["taps"]:
+        for t in probe_groups(n):
             arms = sorted({arm for _, _, arm, _ in t["fed_terminals"]})
             if not arms:
                 continue
@@ -109,23 +118,28 @@ def probed_dut(text, m):
         if raw.startswith(".SUBCKT") and pins:
             raw += " " + " ".join(pins)
         if not inserted and raw.startswith(".ENDS") and sources:
-            out += ["* per-tap supply probes (analysis only, issue #658): every star arm under a tap is",
+            out += ["* supply probes (analysis only, issue #658): each star arm in a measurement group is",
                     "* re-terminated through its own 0 V source (an ideal short; no two arms share a node,",
-                    "* so the parasitic star keeps every arm's own current). Each tap's charge is integrated",
-                    "* on 1 nF over the same edge-5-to-25 window as the total; v(pq_<tap>) is the pin."]
+                    "* so the parasitic star keeps every arm's own current). Each group's charge is integrated",
+                    "* on 1 nF over the same edge-5-to-25 window as the total; v(pq_<group>) is the pin."]
             for net, n in m["nets"].items():
                 sign = "-" if net == "vdd" else ""
-                for t in n["taps"]:
+                for t in probe_groups(n):
                     srcs = sources.get(t["id"], [])
                     if not srcs:
                         continue
                     out += [f"{name} {name}_n {arm} 0" for name, arm in srcs]
-                    out += [f"Bint_{t['id']} 0 pq_{t['id']} I=" + sign + "(" + "+".join(f"i({name})" for name, _ in srcs) + ")",
+                    currents = [f"i({name})" for name, _ in srcs]
+                    if t["id"] == substrate:
+                        out += ["* Lump the drawn P+ ties into an ideal return from the parasitic substrate to VSS.",
+                                "Vsubstrate_return vsubs vss 0"]
+                        currents.append("i(Vsubstrate_return)")
+                    out += [f"Bint_{t['id']} 0 pq_{t['id']} I={sign}(" + "+".join(currents) + ")",
                             f"Cint_{t['id']} pq_{t['id']} 0 1n", f"Rint_{t['id']} pq_{t['id']} 0 1e15",
                             f".ic v(pq_{t['id']})=0"]
             inserted = True
         out.append(raw)
-    want = sum(len(t["fed_terminals"]) for n in m["nets"].values() for t in n["taps"])
+    want = sum(len(t["fed_terminals"]) for n in m["nets"].values() for t in probe_groups(n))
     assert inserted and nterm == want, f"probed DUT: rewrote {nterm} terminals, the map wants {want}"
     return "\n".join(out) + "\n", pins
 
@@ -138,11 +152,11 @@ def bench_lines(code, pins, dut="rcosc_top_probed.spice", header=None):
          "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 " + " ".join(pins) + " rcosc_top",
          f"VDD vdd 0 DC {VDD:g}",
          *trim_pin_sources(code, VDD)]
-    return "\n".join(L) + "\n" + INTEG_LINES + "* tap integrators are inside the probed DUT; pins pq_<tap> expose v(pq_<tap>)\n"
+    return "\n".join(L) + "\n" + INTEG_LINES + "* integrators are inside the probed DUT; pins pq_<group> expose v(pq_<group>)\n"
 
 
 def measurements(pins):
-    """The total's and every tap's measurements, on the same window for all."""
+    """The total and every measurement group, on the same window for all."""
     m = VDD / 2
 
     def meas(name, expr, unit):
@@ -188,16 +202,29 @@ def make_set_request(cells, pins, netlist=SET_NETLIST):
 
 def write_deck(out: Path, m, deck, map_path):
     """The probed deck and its record; the probed deck's tap pins."""
-    assert hashlib.sha256(Path(deck).read_bytes()).hexdigest() == m["deck_sha256"], \
+    source = Path(deck).read_bytes()
+    assert hashlib.sha256(source).hexdigest() == m["deck_sha256"], \
         "the tap map was not built from this deck; rerun layout/power/supply_taps.py"
-    probed, pins = probed_dut(Path(deck).read_text(), m)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "rcosc_top_probed.spice").write_text(probed)
-    (out / "dut.txt").write_text(
+    # The extractor can emit alphabetical pins. Our XXDUT uses schematic order.
+    ordered = reorder_extracted_header(source.decode(), EXTRACT_PINS.split(","))
+    probed, pins = probed_dut(ordered, m)
+    provenance = (
         f"source_dut: {Path(deck).relative_to(REPO)}\nsource_dut_sha256: {m['deck_sha256']}\n"
         f"gds_sha256: {m['gds_sha256']}\n"
         f"probed_dut: rcosc_top_probed.spice\nprobed_dut_sha256: {hashlib.sha256(probed.encode()).hexdigest()}\n"
-        f"tap_map: {Path(map_path).relative_to(REPO)}\ntap_map_sha256: {hashlib.sha256(Path(map_path).read_bytes()).hexdigest()}\n")
+        f"tap_map: {Path(map_path).relative_to(REPO)}\ntap_map_sha256: {hashlib.sha256(Path(map_path).read_bytes()).hexdigest()}\n"
+        f"substrate_model: {substrate_model(m)}\n")
+    out.mkdir(parents=True, exist_ok=True)
+    record = out / "dut.txt"
+    if not record.exists() and any(out.iterdir()):
+        raise ValueError(f"{out} contains files without DUT provenance. Use a fresh run directory.")
+    try:
+        with record.open("x") as stream:
+            stream.write(provenance)
+    except FileExistsError:
+        if record.read_text() != provenance:
+            raise ValueError(f"{record} records different DUT provenance. Use a new run directory.") from None
+    (out / "rcosc_top_probed.spice").write_text(probed)
     return pins
 
 

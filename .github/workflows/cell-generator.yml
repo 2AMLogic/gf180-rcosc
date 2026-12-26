@@ -104,3 +104,18 @@ jobs:
           uv run --no-project \
             --with "klayout-tools==0.4.0" --with "klayout==0.30.12" \
             python3 layout/build_cells.py --check
+
+      # Check implant polarity and enclosure, and trace each body tap
+      # through contacts and metal to its supply (issue #674).
+      - name: check_implants.py (implants and body taps, with negative controls)
+        run: |
+          uv run --no-project --with "klayout==0.30.12" --with pytest \
+            python -m pytest -q layout/test_check_implants.py
+
+      # Gate end cap, contact-to-gate and gate-pad space (issue #675): the
+      # pinned curated deck has no rule for any of the three. Reads the
+      # committed GDS only.
+      - name: check_gate_geometry.py (PL.4 / CO.7 / PL.5)
+        run: |
+          uv run --no-project --with "klayout==0.30.12" \
+            python3 layout/check_gate_geometry.py
