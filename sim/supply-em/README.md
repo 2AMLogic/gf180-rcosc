@@ -62,8 +62,18 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 
 ## The taps of the committed layout
 
-The deck is `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.pex.spice`,
-whose report pins the committed GDS by sha256. Every riser is 0.42 um wide at
+The committed tap map records the hashes of the grid-snapped gate redraw with the widened jumper
+(`gds_sha256`, `e2820e21…`) and its `20261226T020520Z-klt-pex` extraction
+(`deck_sha256`, `6f12f68d…`). It resolves eight `vdd` and ten `vss` taps.
+The refused 36-cell request in `results/20261225T175900Z-tap-iq-gate675/`
+records the earlier, pre-grid-snap GDS (`b52a8df8…`) in `dut.txt`. Generate a
+fresh request for the committed layout using the commands under **Runs**.
+
+## Tap geometry and measurements before the redraw
+
+The positions, currents, ratios and ratings below describe the layout
+extracted in `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/`
+(GDS `2452839b…`). Every riser is 0.42 um wide at
 its narrowest and every Via2 on a rail is one 0.26 um cut. The latch devices'
 risers look 2.18 um (`vdd`) or 2.03 um (`vss`) wide in a bounding box, but
 only a 0.42 um tall foot at the device is that wide; the column above it is
@@ -96,27 +106,53 @@ only: zero mean over whole periods.
 
 ## Runs
 
-```
+From the repository root, verify the committed map, then generate the full
+36-cell request in a new directory (nine codes × two processes × two
+temperatures). The generator writes the input hashes to `dut.txt` and
+requires the same provenance when adding requests to an existing run.
+
+```bash
 uv run --no-project --with klayout python3 -I layout/power/supply_taps.py \
-  --deck sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.pex.spice \
-  --out layout/power/rcosc_top.supply-taps.json [--check]
-python3 -I sim/supply-em/gen_tap_iq_requests.py sim/supply-em/results/<runid>
-cd sim/supply-em/results/<runid> && klt sim --batch-set request_*.json --backend batch \
-  --format json --wait-for-capacity 600 --capacity-retries 4 --portable-paths -o "$PWD/art"
-python3 -I sim/supply-em/gen_tap_iq_requests.py sim/supply-em/results/<runid> \
-  --units ff:0xFF,0x00,0xA3 --units tt:0x00,0xA3,0xBC,0xC0,0xE0,0xF0
-cd sim/supply-em/results/<runid> && klt sim request_units_v36.json --backend batch \
-  --format json --wait-for-capacity 600 --portable-paths -o "$PWD/art-units/request_units"
-python3 -I sim/supply-em/em_report.py sim/supply-em/results/<run A>/art \
-  sim/supply-em/results/<run B>/table.md --also sim/supply-em/results/<run B>/art \
-  --also sim/supply-em/results/<run B>/art-units \
-  --json sim/supply-em/results/<run B>/verdict.json
+  --deck sim/pvt-postlayout/results/20261226T020520Z-klt-pex/rcosc_top.pex.spice \
+  --out layout/power/rcosc_top.supply-taps.json --check
+run="sim/supply-em/results/$(date -u +%Y%m%dT%H%M%SZ)-tap-iq"
+codes=0x00,0x4D,0x80,0xA3,0xBC,0xC0,0xE0,0xF0,0xFF
+mkdir "$run" && python3 -I sim/supply-em/gen_tap_iq_requests.py "$run" \
+  --units "ff:$codes" --units "tt:$codes"
 ```
 
-`em_report.py` takes one results directory, and `--also` one or more whose
-cells join the same report (a cell reported under two directories is
-refused). It reads a set request's units the same way: a unit's code is the
-code its `supply_v` on `VT0`..`VT7` encodes.
+Submit that directory's request to the batch fleet. Once its report is
+available, grade the new run and use its table to update the measurements.
+
+```bash
+(cd "$run" && klt sim request_units_v36.json --backend batch --format json \
+  --wait-for-capacity 600 --portable-paths -o "$PWD/art-units/request_units" \
+  > units_report.json 2> units_stderr.txt)
+python3 -I sim/supply-em/em_report.py "$run/art-units" "$run/table.md" \
+  --json "$run/verdict.json"
+```
+
+For one request per code and process, generate in a separate fresh directory
+and submit the requests together.
+
+```bash
+run="sim/supply-em/results/$(date -u +%Y%m%dT%H%M%SZ)-tap-iq-per-code"
+mkdir "$run" && python3 -I sim/supply-em/gen_tap_iq_requests.py "$run"
+(cd "$run" && klt sim --batch-set request_*.json --backend batch --format json \
+  --wait-for-capacity 600 --capacity-retries 4 --portable-paths -o "$PWD/art")
+```
+
+`em_report.py` takes one artifact directory and accepts additional directories
+via `--also`. Each directory's parent must contain the run's original
+`dut.txt`, with a `tap_map_sha256` that matches the selected map file. The
+report rejects a missing or mismatched hash and duplicate cells. A set
+request's unit gets its trim code from its `supply_v` on `VT0`..`VT7`.
+
+The three December 24 runs below use the map from commit `427cea415`.
+To reproduce their combined report, extract the original map with
+`git show 427cea415:layout/power/rcosc_top.supply-taps.json > historical-map.json`
+and pass `--map historical-map.json` with the three artifact directories
+listed in the archived `table.md`.
 
 - `results/20261224T043910Z-tap-iq-w25r20/`: nine trim codes (`0x00`, `0x4D`,
   `0x80`, `0xA3`, `0xBC`, `0xC0`, `0xE0`, `0xF0`, `0xFF`) at `ff` and `tt`,
@@ -239,8 +275,7 @@ graded corner, `ff` / 3.6 V / 85 C (uA; a ratio is against the 85 C limit):
   graded corner at `0xFF`, by 9 %; what they need is a layout change that
   re-opens the DRC, LVS, ERC and extraction evidence, which is an operator's
   scheduling decision. The record is
-  [DR-0057](../../spec/decision-records/0057-supply-taps-against-the-gf180mcu-limits-the-ladder-tap-and-its-return-over-their-85c-via-limit-at-trim-0xff-every-other-tap-inside-the-pin-via2-over-it-from-trim-0xe0-when-fed-through-the-pin.md). Until it is taken, the
-  committed layout is rated through `0xF0`.
+  [DR-0057](../../spec/decision-records/0057-supply-taps-against-the-gf180mcu-limits-the-ladder-tap-and-its-return-over-their-85c-via-limit-at-trim-0xff-every-other-tap-inside-the-pin-via2-over-it-from-trim-0xe0-when-fed-through-the-pin.md). That layout was rated through `0xF0`.
 - The `tt` cells read 289 to 912 uA total; the `vss` sum equals the `vdd` sum
   at every cell, and both equal `iq_run`.
 

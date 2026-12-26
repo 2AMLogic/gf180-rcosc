@@ -150,6 +150,11 @@ mkdir -p "$REPORTS_DIR"
 echo "== building layout/cells/*.gds from klt gen primitives =="
 "${PYTHON[@]}" "$LAYOUT_DIR/build_cells.py"
 
+# MOSFET gate end cap, contact-to-gate and gate-pad space (issue #675): the
+# pinned curated deck has no rule for any of the three.
+echo "== layout/cells/*.gds: gate geometry (PL.4 / CO.7 / PL.5) =="
+"${PYTHON[@]}" "$LAYOUT_DIR/check_gate_geometry.py"
+
 # Manufacturing grid (issue #677): every vertex of every rebuilt cell on
 # gf180mcu's 0.005 um grid. The pinned geometry build's curated deck below
 # (KLT_VERSION_EXPECTED) has no grid rule -- which is how 4820 off-grid

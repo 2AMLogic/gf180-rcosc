@@ -100,6 +100,68 @@ MIM_PLATE_MARGIN_UM = 1.0
 MIM_KEEPOUT_UM = 2.0
 
 
+# -- MOS gate geometry under the 0.4.0 pin (issue #675) ------------------------
+#
+# The pinned generator ends the gate poly flush with COMP (PL.4: >= 0.22um),
+# leaves 0.10um from a source/drain contact to the gate (CO.7: >= 0.15um) and
+# rests the gate landing pad on the COMP edge, so a gate shorter than the pad
+# leaves pad shoulders there (PL.5a/b: >= 0.1um). It has no parameter for any of
+# the three, so its two layout helpers are wrapped here, at the source: the
+# drawn boxes, the reported ports and the bbox then all move together and the
+# routing in `build_cells.py` follows. Editing shapes after generation would
+# not (ports would stay put). `layout/check_gate_geometry.py` guards the result.
+# This requires klayout-tools==0.4.0 internals (`ktgen._sd_pad_gate_offset_um`,
+# `_mos_unit_layout`, `_mos_finger_positions`); revisit it when the pin moves (#204).
+GATE_END_CAP_UM = 0.25
+#: Added between each gate and its source/drain segments: the generator's own
+#: 0.10um contact enclosure plus this is the contact-to-gate space.
+GATE_SD_OFFSET_UM = 0.05
+GATE_PAD_ACTIVE_CLEARANCE_UM = 0.1
+
+_klt_sd_offset = ktgen._sd_pad_gate_offset_um
+_klt_mos_unit_layout = ktgen._mos_unit_layout
+
+
+def _sd_offset(l_um: float) -> float:
+    return max(_klt_sd_offset(l_um), GATE_SD_OFFSET_UM)
+
+
+def _mos_unit_layout(
+    w_um, l_um, fingers, gate_contact=False, finger_topology="series",
+    gate_pad_clearance_um=0.0,
+):
+    unit = _klt_mos_unit_layout(
+        w_um, l_um, fingers, gate_contact, finger_topology,
+        max(gate_pad_clearance_um, GATE_PAD_ACTIVE_CLEARANCE_UM),
+    )
+    # End caps. The bottom end has none at all; the top end of a series device
+    # runs into its gate pad, which is narrower than a long (> 0.42um) gate, so
+    # the stripe is carried up at full width too. A strapped device's stripes
+    # already run far past COMP into the gate comb.
+    _, diff_y0, _, diff_y1 = unit["boxes_um"]["active"][0]
+    _, stripes, _ = ktgen._mos_finger_positions(l_um, fingers)
+    for x0, x1 in stripes:
+        unit["boxes_um"]["poly"].append((x0, diff_y0 - GATE_END_CAP_UM, x1, diff_y0))
+        if unit["finger_topology"] == "series":
+            unit["boxes_um"]["poly"].append((x0, diff_y1, x1, diff_y1 + GATE_END_CAP_UM))
+    return unit
+
+
+ktgen._sd_pad_gate_offset_um = _sd_offset
+ktgen._mos_unit_layout = _mos_unit_layout
+
+
+def _read_keeping_cells_apart(layout: kdb.Layout, path: str) -> None:
+    """`Layout.read`, renaming on a cell-name clash. Separate builds reuse
+    generator cell names ("mos_array$1"), and a plain read would merge their
+    shapes into one cell."""
+    load = kdb.LoadLayoutOptions()
+    load.cell_conflict_resolution = (
+        kdb.LoadLayoutOptions.CellConflictResolution.RenameCell
+    )
+    layout.read(path, load)
+
+
 def _um_to_dbu(value_um: float) -> int:
     """Micrometres to database units, snapped to the manufacturing grid.
 
@@ -165,7 +227,9 @@ class Composer:
         rotation -- every cell this build script places is used
         right-side-up)."""
         self._unique += 1
-        cell_name = f"{label}_{self._unique}"
+        # Prefixed with the composing cell so the name cannot collide with one
+        # arriving inside an imported sub-cell.
+        cell_name = f"{self.top.name}_{label}_{self._unique}"
         out_path = os.path.join(self._tmpdir, f"{cell_name}.gds")
         resp = ktgen.generate(
             {
@@ -175,7 +239,7 @@ class Composer:
                 "options": {"cell_name": cell_name, "output": out_path},
             }
         )
-        self.layout.read(out_path)
+        _read_keeping_cells_apart(self.layout, out_path)
         placed_cell = self.layout.cell(cell_name)
         assert placed_cell is not None, f"{cell_name} did not import"
         inst = kdb.CellInstArray(
@@ -402,8 +466,12 @@ class Composer:
         patched = 0
         for cell in self.layout.each_cell():
             boxes = [s.bbox() for s in cell.shapes(self.li_res_mk).each()]
+            marked = [s.bbox() for s in cell.shapes(self.li_resistor_hi).each()]
             for box in boxes:
-                cell.shapes(self.li_resistor_hi).insert(box)
+                # An imported sub-cell is plain geometry that already carries
+                # its marker; count it, but do not draw it twice.
+                if box not in marked:
+                    cell.shapes(self.li_resistor_hi).insert(box)
                 patched += 1
         return patched
 
@@ -441,24 +509,15 @@ class Composer:
         one, so a second read would both duplicate every shape and re-add the
         labels this method had just stripped.
 
-        **Imported `klt gen` cells come back as live PCell proxies.** A
-        generated cell round-trips through GDS carrying its PCell context
-        (`PCELL=mos_array`, `P(well_present)=true`, ... in the stream), so
-        KLayout re-reads it as a proxy and *re-evaluates it from those
-        parameters* -- discarding anything drawn into it after generation --
-        the next time the PCell library is touched, which the very next
-        `klt gen` call in the same process does. Concretely: every
-        high-sheet-rho resistor marker `patch_high_sheet_resistors()` had
-        drawn into an imported sub-cell disappeared the moment the composing
-        script generated its next device, silently turning 1k ohm/sq resistors
-        back into 350's at extraction time (DRC stays clean; only the
-        extracted resistance changes, by 2.9x). The caller's defence is to
-        re-apply `patch_high_sheet_resistors()` *after* the last generation in
-        the cell -- which every builder in `build_cells.py` already does as
-        its final step."""
+        **A sub-cell GDS written by** :meth:`write` **is plain geometry**: it
+        stores no PCell context, so an imported cell is not re-drawn from
+        generator parameters and keeps everything drawn into it, including the
+        resistor markers. This says nothing about GDS written by klt itself (the
+        temporary file `_generate_and_place` reads back): generated cells still
+        need the builders' final `patch_high_sheet_resistors()` call."""
         if cell_name not in self._imported:
             before = {c.name for c in self.layout.each_cell()}
-            self.layout.read(gds_path)
+            _read_keeping_cells_apart(self.layout, gds_path)
             imported = [c for c in self.layout.each_cell() if c.name not in before]
             for label_layer in (METAL1_LABEL, METAL2_LABEL, METAL3_LABEL):
                 li = self.layout.layer(*label_layer)
@@ -490,6 +549,10 @@ class Composer:
     def write(self, path: str) -> None:
         opts = kdb.SaveLayoutOptions()
         opts.gds2_write_timestamps = False
+        # No PCell context: with it, a reader that has klt's PCell library
+        # loaded re-draws every generated cell from its parameters with *its
+        # own* generator, discarding the patches made here (issue #675).
+        opts.write_context_info = False
         self.layout.write(path, opts)
 
 
