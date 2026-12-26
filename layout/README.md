@@ -17,12 +17,10 @@ comparator cell is the pending follow-up in that series.
 
 **Not DRC clean under the PDK deck (2026-12-25, issue #672).** Every "DRC
 clean" in this file refers to the older curated deck, which lacks the rules
-`rcosc_top` violates (#675, #676, #678; #674 is fixed). See
-[`drc-crosscheck/2026-12-25/`](drc-crosscheck/2026-12-25/README.md), and its
-[rerun on the grid-snapped GDS](drc-crosscheck/2026-12-25-grid/README.md)
-(issue #677), and the
-[run on the current GDS](drc-crosscheck/2026-12-25-merged/README.md) with both
-fixes in.
+`rcosc_top` violates. Gate geometry (#675), resistor layers (#676) and die-level
+density still produce markers. The combined layout clears the implant and
+tap rules (#674), the grid rules (#677) and the top-metal width rule (#678).
+See the [current cross-check](drc-crosscheck/2026-12-26-merged/README.md).
 
 **Current with the issue #337 `w2.5r75` trim bank (adopted by the operator
 ruling of 2026-12-06, [DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md);
@@ -393,7 +391,10 @@ drawn n-well with a `well_island` tap on `vdd`). What
   gaps" below) — `CTIMING` is the one device in this design drawn from base
   layers (Metal4 bottom plate, inset FuseTop top plate with `CAP_MK`/
   `MIM_L_MK`, `Via4` up to `Metal5`) rather than a `klt gen` primitive,
-  sized to clear `mim.enclosing.fusetop.1`/`mim.space.1` with margin.
+  sized to clear `mim.enclosing.fusetop.1`/`mim.space.1` with margin. Its
+  Metal5 jumper is wider than the other wiring (`TOP_METAL_WIDTH_UM`): in
+  this 5LM stack Metal5 is the top metal, whose own minimum width is wider
+  than `metal5.width.1` — see "Top-metal width" below.
 
 See `gen_lib.py`'s and `build_cells.py`'s module docstrings for the exact
 floorplan and geometric constants (`ROW_GAP_UM`, `TRACK_PITCH_UM`, etc.) of
@@ -468,6 +469,17 @@ included for completeness — one worked as documented, needing no new issue):
   deck-option flavour selection (see below), just without `cap_array`'s
   row-layout/`matched_group_id` conveniences (moot here: `CTIMING` is a
   single fixed-size capacitor, not a matched array).
+- **[klayout-tools#10758](https://github.com/2AMLogic/klayout-tools/issues/10758)**
+  (*closed upstream 2026-12-24*): the curated `gf180mcu` deck graded
+  Metal5 as an ordinary inner level on the 5LM variants
+  (`metal5.width.1`, 0.28 um) where the PDK's own deck applies the
+  top-metal rules (`MT.1`, 0.44 um for `metal_top=9K`), and disclosed
+  none of it. Neither the geometry pin `run_checks.sh` runs nor the
+  released build the DRC cross-check ran has the fix, so a `clean` from
+  either says nothing about the top metal. Found here as the MiM
+  jumper's `MT.1` marker (issue #678); worked around by drawing it
+  `TOP_METAL_WIDTH_UM` wide, guarded by `layout/test_gen_lib.py` (see
+  "Top-metal width").
 - **(worked, not a gap)** `klt extract --deck-option
   mim_cap=cap_mim_1f0_m4m5_noshield` (`rcosc_top`'s `DECK_OPTIONS` in
   `run_checks.sh`) correctly selects this design's `cap_mim_1f0fF` MiM
@@ -655,6 +667,34 @@ post-layout evidence re-run on this GDS
 ([`sim/pvt-postlayout`](../sim/pvt-postlayout/README.md)) is expected to
 reproduce the previous campaign's deltas, not shift them.
 
+## Top-metal width (issue #678)
+
+**The Metal5 jumper off the MiM top plate is 0.46 um wide
+(`gen_lib.TOP_METAL_WIDTH_UM`), not the 0.42 um every other wire is drawn
+at.** In this block's 5LM stack Metal5 is the top metal. The PDK's own deck
+runs its numbered `metal5` rules only where a metal level is *not* the top
+one (`rule_decks/metal.rb`), and the top metal's own deck
+(`rule_decks/metaltop.rb`) requires 0.44 um for `metal_top=9K` (`MT.1`).
+`WIRE_WIDTH_UM`'s check is against `metal{2..4}.width.1` (0.28 um), and the
+pinned curated deck `run_checks.sh` runs has no top-metal rule at all, so a
+0.42 um jumper passed both while the PDK deck reported `MT.1` on it
+([cross-check](drc-crosscheck/2026-12-25/README.md)). Until issue #678 the
+jumper was drawn at `WIRE_WIDTH_UM`.
+
+The [cross-check on the rebuilt GDS](drc-crosscheck/2026-12-25-top-metal/README.md)
+reports no `MT.1`, `MT.2a`, `MT.2b` or `MT.4` marker (all four are among the
+771 categories the deck checked), and no other rule appeared or changed
+count. The curated report is unchanged rule for rule. `layout/test_gen_lib.py`
+guards the width on the geometry `add_mim_cap` draws, since the curated deck
+`run_checks.sh` runs would accept the old one; CI runs it with the grid
+checker (`manufacturing-grid-offline`).
+
+The jumper and the Metal4 pad it lands on are the easternmost shapes of the
+block, so the wider jumper moves the east edge by 0.02 um: `rcosc_top.gds`
+is now x 0 to 1042.655, and the LEF `SIZE` and the socket outline in the
+next section follow it. The other four cells are byte-identical, and the
+extraction is unchanged apart from provenance: the MiM capacitor is still
+one `cap_mim_1f0_m4m5_noshield` of the same value on the same nets.
 
 ## LEF abstract and placement rules (`layout/views/`)
 
@@ -678,7 +718,7 @@ the committed GDS limits what the abstract can promise, that is filed as
 
 ### The frame and the header
 
-The GDS bounding box is x 0 to 1042.635 and y **-1.90** to 110.69. Its
+The GDS bounding box is x 0 to 1042.655 and y **-1.90** to 110.69. Its
 lower-left corner is not at the origin, because the body taps of the bottom
 row (issue #674) and the n-wells around them lie below the device row. The LEF
 puts that corner at
@@ -692,7 +732,7 @@ merges a DEF through) lands the GDS content on the placed `SIZE` box.
 | `CLASS` | `BLOCK` |
 | `ORIGIN` | `0 0` |
 | `FOREIGN` | `rcosc_top 0.0000 -1.9000` |
-| `SIZE` | `1042.6350 BY 112.5900` |
+| `SIZE` | `1042.6550 BY 112.5900` |
 | `SYMMETRY` | `X Y` |
 
 `check_lef.py` reads this table and the pin, strap and keep-away tables below. A
@@ -800,7 +840,7 @@ GDS resolved into supply taps, checked against the GDS and the extraction of
 it.** It identifies exclusive terminal feeds and the risers reaching the
 shared substrate. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
 extraction of that GDS,
-`sim/pvt-postlayout/results/20261225T213924Z-extract/rcosc_top.pex.spice`.
+`sim/pvt-postlayout/results/20261226T020500Z-extract/rcosc_top.pex.spice`.
 
 | | |
 |---|---|
@@ -882,8 +922,8 @@ How far inside the `SIZE` box the nearest drawn shape of each layer stays:
 
 | Layer | West | East | South | North |
 |---|---|---|---|---|
-| N-well (21/0) | 398.93 | 27.71 | 0.00 | 21.21 |
-| Diffusion, COMP (22/0) | 316.13 | 28.36 | 0.50 | 50.69 |
+| N-well (21/0) | 398.93 | 27.73 | 0.00 | 21.21 |
+| Diffusion, COMP (22/0) | 316.13 | 28.38 | 0.50 | 50.69 |
 
 - Neither layer crosses the boundary.
 - **The n-well touches the south edge**: five well islands of the bottom row

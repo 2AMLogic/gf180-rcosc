@@ -76,7 +76,7 @@ def test_snap_keeps_a_shape_round_its_own_centre_on_grid():
     gen_lib = _load("gen_lib", HERE / "gen_lib.py")
     grid = round(gen_lib.MANUFACTURING_GRID_UM / gen_lib.DBU_UM)
     for centre_um in (10.0, 10.001, 10.002, 10.0025, 10.003, 10.004, 10.007, 123.4567):
-        for half_um in (gen_lib.WIRE_WIDTH_UM / 2, gen_lib.VIA_SIZE_UM / 2):
+        for half_um in (gen_lib.WIRE_WIDTH_UM / 2, gen_lib.TOP_METAL_WIDTH_UM / 2, gen_lib.VIA_SIZE_UM / 2):
             lo, hi = gen_lib._um_to_dbu(centre_um - half_um), gen_lib._um_to_dbu(centre_um + half_um)
             assert lo % grid == 0 and hi % grid == 0
             assert hi - lo == round(2 * half_um / gen_lib.DBU_UM)

@@ -230,7 +230,7 @@ class Row:
         margin = gen_lib.MIM_PLATE_MARGIN_UM
         x0 = self.cursor_um + margin
         bottom, top = self.c.add_mim_cap(x0, self.y_um + margin, width_um, length_um)
-        occupied_right = top[0] + 0.21
+        occupied_right = top[0] + gen_lib.TOP_METAL_WIDTH_UM / 2.0
         self.left_um[label] = snap_um(self.cursor_um - COL_OFFSET_UM)
         self.right_um[label] = snap_um(occupied_right + COL_OFFSET_UM)
         self.top_um = max(self.top_um, snap_um(self.y_um + 2 * margin + length_um))

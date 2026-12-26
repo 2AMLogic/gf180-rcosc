@@ -88,7 +88,14 @@ MIM_L_MK = (117, 10)
 #: (klayout_tools/decks/gf180mcu.py `DRC_DECK`, transcribed here only as the
 #: sizes the helpers below draw at -- `klt drc` remains the authority).
 VIA_SIZE_UM = 0.26  # via{1,2,3,4}.width.1
-WIRE_WIDTH_UM = 0.42  # >= metal1.width.1 (0.23) and metal{2..5}.width.1 (0.28)
+WIRE_WIDTH_UM = 0.42  # >= metal1.width.1 (0.23) and metal{2..4}.width.1 (0.28)
+#: Width of the Metal5 jumper off a MiM top plate (`Composer.add_mim_cap`).
+#: `WIRE_WIDTH_UM`'s check does not cover it: in this 5LM stack Metal5 is the
+#: top metal, whose rules are the PDK deck's own `rule_decks/metaltop.rb` --
+#: `rule_decks/metal.rb` runs `metal5.width.1` only when a metal level is not
+#: the top one -- and its minimum width (`MT.1`) is 0.44 um for
+#: `metal_top=9K`. Drawn with margin, like the other hand-drawn dimensions.
+TOP_METAL_WIDTH_UM = 0.46
 #: Bottom-plate (Metal4) overlap of the MiM top plate: mim.enclosing.fusetop.1
 #: ("MIMTM.3", 0.6 um). Drawn with margin.
 MIM_PLATE_MARGIN_UM = 1.0
@@ -122,9 +129,9 @@ def _um_to_dbu(value_um: float) -> int:
     Every hand-drawn shape, pin label and instance placement goes through
     here (issue #677), so the row cursor, the channel tracks and the device
     ports may be any float: what reaches the GDS is on `MANUFACTURING_GRID_UM`.
-    The sizes this module draws with (`WIRE_WIDTH_UM`, `VIA_SIZE_UM`, the
-    MiM margins and the channel pitch) are whole multiples of the grid, so a
-    snapped centre keeps every shape's own width."""
+    The sizes this module draws with (`WIRE_WIDTH_UM`, `TOP_METAL_WIDTH_UM`,
+    `VIA_SIZE_UM`, the MiM margins and the channel pitch) are whole multiples
+    of the grid, so a snapped centre keeps every shape's own width."""
     return int(round(value_um / MANUFACTURING_GRID_UM)) * _GRID_DBU
 
 
@@ -322,8 +329,8 @@ class Composer:
         """Drop one minimum-size via cut centred at (x_um, y_um). Every via
         level in this PDK is the same 0.26um square (`via{1,2,3,4}.width.1`);
         the conductors above and below are the caller's own wires, which are
-        `WIRE_WIDTH_UM` (0.42um) wide and so clear both enclosure rules
-        (0.0um below Via1, 0.01um everywhere else) by 0.08um."""
+        at least `WIRE_WIDTH_UM` (0.42um) wide and so clear both enclosure
+        rules (0.0um below Via1, 0.01um everywhere else) by at least 0.08um."""
         half = VIA_SIZE_UM / 2.0
         self.draw_box(layer, x_um - half, y_um - half, x_um + half, y_um + half)
 
@@ -430,7 +437,9 @@ class Composer:
         is no via above Metal5, so the only way back down to metal1 is a
         Metal5 jumper out to a second Via4 landing on ordinary Metal4 --
         placed `MIM_KEEPOUT_UM` clear of the virtual bottom plate so
-        `mim.space.1` (MIMTM.1, 1.2um) still holds."""
+        `mim.space.1` (MIMTM.1, 1.2um) still holds. The jumper and its landing
+        are `TOP_METAL_WIDTH_UM` wide: Metal5 is the top metal here, and its
+        own minimum is wider than `WIRE_WIDTH_UM`."""
         x1_um = x0_um + plate_w_um
         y1_um = y0_um + plate_h_um
         mid_y = (y0_um + y1_um) / 2.0
@@ -448,15 +457,18 @@ class Composer:
         top_via_x = (x0_um + x1_um) / 2.0
         jumper_x = x1_um + m + MIM_KEEPOUT_UM
         half = WIRE_WIDTH_UM / 2.0
+        top_half = TOP_METAL_WIDTH_UM / 2.0
         self.via(VIA4, top_via_x, mid_y)
-        # Overhang both ends by half a wire width: a Metal5 run ending exactly
-        # on its via's centre leaves the cut hanging over the edge
+        # Overhang both ends by half the jumper's width: a Metal5 run ending
+        # exactly on its via's centre leaves the cut hanging over the edge
         # (`metal5.enclosing.via4.1`, 0.01um).
         self.wire_segment(
-            top_via_x - half, mid_y, jumper_x + half, mid_y, WIRE_WIDTH_UM, METAL5
+            top_via_x - top_half, mid_y, jumper_x + top_half, mid_y, TOP_METAL_WIDTH_UM, METAL5
         )
         self.via(VIA4, jumper_x, mid_y)
-        self.draw_box(METAL4, jumper_x - half, mid_y - half, jumper_x + half, mid_y + half)
+        self.draw_box(
+            METAL4, jumper_x - top_half, mid_y - top_half, jumper_x + top_half, mid_y + top_half
+        )
 
         bottom_x = x0_um - m + half
         return ((bottom_x, mid_y), (jumper_x, mid_y))

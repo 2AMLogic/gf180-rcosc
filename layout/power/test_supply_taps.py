@@ -25,7 +25,7 @@ st = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(st)
 
 GDS = REPO / "layout" / "cells" / "rcosc_top.gds"
-DECK = REPO / "sim" / "pvt-postlayout" / "results" / "20261225T213924Z-extract" / "rcosc_top.pex.spice"
+DECK = REPO / "sim" / "pvt-postlayout" / "results" / "20261226T020500Z-extract" / "rcosc_top.pex.spice"
 MAP = HERE / "rcosc_top.supply-taps.json"
 
 DECK_TEXT = """* cell rcosc_top

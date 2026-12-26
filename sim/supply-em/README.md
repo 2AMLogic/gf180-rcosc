@@ -78,7 +78,7 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 
 ## The taps of the committed layout
 
-The deck is `sim/pvt-postlayout/results/20261225T213924Z-extract/rcosc_top.pex.spice`,
+The deck is `sim/pvt-postlayout/results/20261226T020500Z-extract/rcosc_top.pex.spice`,
 extracted from the committed GDS. The measurements below cover the previous
 layout (deck `20261219T162816Z-klt-pex`, before #674). The current layout
 awaits a new EM run. Its 46 NMOS bodies and 13 resistor bulks form the
@@ -121,7 +121,7 @@ only: zero mean over whole periods.
 
 ```
 uv run --no-project --with klayout python3 -I layout/power/supply_taps.py \
-  --deck sim/pvt-postlayout/results/20261225T213924Z-extract/rcosc_top.pex.spice \
+  --deck sim/pvt-postlayout/results/20261226T020500Z-extract/rcosc_top.pex.spice \
   --out layout/power/rcosc_top.supply-taps.json [--check]
 python3 -I sim/supply-em/gen_tap_iq_requests.py sim/supply-em/results/<runid>
 cd sim/supply-em/results/<runid> && klt sim --batch-set request_*.json --backend batch \
