@@ -447,11 +447,35 @@ The next extraction includes the widened #678 jumper as well
 The batch client lacked its AWS submission profile and stopped before uploading
 the first request. That extraction predates the body taps. Item 7 remains open.
 
-**To re-cite**, use that directory's `COMMAND.txt` with a capacity wait
-of at least 600 s (`--wait-for-capacity 600`) and all output paths in a new
-run directory. After a successful 27-point run, add item 7 back to
-`block-manifest.json` pinned to the new report's layout hash, set
-`ITEM7_WITHDRAWN = False` and re-point
+**The attempt on the current GDS (2026-12-26, #693).**
+[`sim/pvt-postlayout/results/20261226T065843Z-klt-pex/`](../sim/pvt-postlayout/results/20261226T065843Z-klt-pex/COMMAND.txt)
+reran the item-7 command on `fee9a23c…` as a `--submit-only` run with a
+capacity wait of 600 s or longer per window, from a client of the published
+runner's own build. The
+extraction ran on the client and is byte-identical to the raw extraction
+above; every launch of the first leg was refused `batch_no_capacity` from
+06:59 to 08:44 UTC (48 to 96 vCPU running, 160 to 224 vCPU of launches in
+flight and 64 vCPU held by two durable request holds of finished jobs, against
+the fleet's 224 vCPU budget; `submit-attempts.txt`, and
+2am#10366 for the holds). No leg was submitted, so no `klt pex` report exists
+and item 7 stays withdrawn.
+
+**The trim half did run, on that extraction** —
+[`sim/pvt-postlayout/results/20261226T071133Z-klt-trim/`](../sim/pvt-postlayout/results/20261226T071133Z-klt-trim/summary.md),
+the `klt-trim` bench of the [post-layout README](../sim/pvt-postlayout/README.md):
+three fleet jobs, 66 codes at each of the 27 points. The extracted trim range
+is 14.68–27.23 MHz at code `0x00` to 70.81–125.48 MHz at `0xFF`, so 48.000 MHz
+is inside the range at every point, but the staircase steps +0.732 to
++2.685 %/code at the target against the ratified 0.314 %/code (row 3), and at
+seven points a carry dip drops it back below 48.000 MHz. That is a
+characterization, not a post-trim accuracy verdict, and it re-grades
+nothing: the spec rows stay item 5's.
+
+**To re-cite**, re-run that directory's `COMMAND.txt`: the `--submit-only`
+step skips any leg its `artifacts/pex-submit.json` already records, and
+`--attach` then writes the report. After a successful 27-point run, add
+item 7 back to `block-manifest.json` pinned to the new report's layout hash,
+set `ITEM7_WITHDRAWN = False` and re-point
 `PINNED_ARTIFACTS["7"]` in `verify-report.py`, and re-grade. The rest of this
 section describes the 2026-12-19 report, of the previous GDS.
 

@@ -14,6 +14,11 @@ sim/pvt-postlayout/
   README.md               this file
   pex_pvt_sweep.py         the driver (issue #28)
   run-pex-pvt-sweep.sh     wrapper: regenerates netlists, then runs pex_pvt_sweep.py
+  klt-pex/                 the item-7 `klt pex` requests, testbenches and
+                            schematic DUT (gen_requests.py)
+  klt-trim/                the post-layout trim-sweep requests and testbenches
+                            (gen_requests.py) and its analyzer (analyze.py),
+                            issue #693
   corners/<runid>/         raw ngspice logs, one per (side, operating point)
   results/<runid>/         results.csv, manifest.json, summary.md, plus the
                             extracted netlist (rcosc_top.pex.spice) and the
@@ -129,20 +134,20 @@ against `2AMLogic/klayout-tools` per `CLAUDE.md`'s friction protocol
 | `20261225T224525Z-klt-pex` | **Refused by the fleet, diagnostic only, not cited.** The same command as the first rerun (`--wait-for-capacity 600`) on the GDS with the widened MiM top-metal jumper (issue #678, sha256 `179407db…`): the extraction ran on the client (`rcosc_top.pex.spice`; the MiM capacitor is the same device on the same nets) and the first leg's launch (`klt-sim-3b796da4897d`, schematic side of `request_v30`) was refused five times in its 600 s capacity wait with `batch_no_capacity`: 32 vCPU running, 224 vCPU of launches in flight and 800 vCPU held by 25 other waiting launches, against the fleet's 224 vCPU Spot budget (`stderr.txt`). The job never left `pending`; `rcosc_top.klt-pex.json` is empty. Against the three runs above's, the extraction differs only in the order the parasitic-star nodes of three nets are numbered in, and in the parasitics of the MiM top-plate net, where the jumper sits: every parasitic resistance of that net is 0.03 % lower, its capacitance to the substrate 0.02 % higher and its coupling capacitance to `vss` 1.6 aF (1.2 %) higher. |
 | [`20261226T020500Z-extract`](results/20261226T020500Z-extract/README.md) | Raw parasitic extraction of the combined #674 and #678 GDS (`aa52f585…`). |
 | [20261226T031609Z-extract](results/20261226T031609Z-extract/README.md) | Extraction of the gate redraw with body taps (GDS `3fe9f782…`). This extraction predates the high-sheet resistor redraw. |
-| [20261226T045955Z-extract](results/20261226T045955Z-extract/README.md) | Current GDS with high-sheet resistors and body taps (`fee9a23c…`). Supplies the tap map and as-drawn trim bench. The final PVT and trim campaign is tracked in #693. |
+| [20261226T045955Z-extract](results/20261226T045955Z-extract/README.md) | Current GDS with high-sheet resistors and body taps (`fee9a23c…`). Supplies the tap map and as-drawn trim bench. |
+| `20261226T065843Z-klt-pex` | **Refused by the fleet, diagnostic only, not cited.** The item-7 command (`--submit-only`, client `klayout-tools==0.10.0`, the published runner's own build) rerun on that GDS for #693: the extraction ran on the client (`rcosc_top.pex.spice`, byte-identical to `20261226T045955Z-extract`'s) and the first leg's launch (schematic side of `request_v30`) was refused `batch_no_capacity` in every capacity window from 06:59 to 08:44 UTC — 48 to 96 vCPU running, 160 to 224 vCPU of launches in flight and 64 vCPU held by two durable requests of finished jobs (2am#10366), against the fleet's 224 vCPU Spot budget. `submit-attempts.txt` keeps the six 600 s windows (33 refused launches); the two 1500 s windows before them were stopped with their client output not kept. No leg was submitted; no `klt pex` report exists and item 7 stays withdrawn. |
+| [20261226T071133Z-klt-trim](results/20261226T071133Z-klt-trim/summary.md) | Post-layout trim sweep on the extraction of the run above, on the fleet (the `klt-trim` layer below): three jobs (`klt-sim-939d77b409c4`, `klt-sim-869554bbca7a`, `klt-sim-f631b8819102`), 594 units each, 1782 finite passing `fosc` over the 27 points; each request's launch was refused `batch_no_capacity` repeatedly before one was admitted (`v*/submit-attempts.txt`). f(0x00) 14.68–27.23 MHz against f(0xFF) 70.81–125.48 MHz: **48.000 MHz is inside the extracted trim range at all 27 points**, and so is the ratified 28.8–67.2 MHz window. At the target the staircase steps **+0.732 to +2.685 %/code, missing the ratified 0.314 %/code at all 34 rising crossings**, and at 7 points a carry dip (`0xBC`->`0xC0`, −13.6 to −16.6 %) takes the frequency back below 48.000 MHz before it rises again. The sampled code nearest the target sits 0.04 % to 2.81 % off it. Not a post-trim accuracy verdict. |
 
 ## `klt pex` layer (issue #70)
 
-For the final-layout PVT and trim campaign in #693, the bench models the
-contacted P+ substrate as equipotential with the DUT's `vss` pin. The PVT
-templates connect the extractor's global `vsubs` to that pin (node 0) with
-`Vsubstrate_return vsubs 0 0`. The schematic uses no `vsubs` net. The raw
-parasitic deck retains its 1 TΩ DC reference. Use the same boundary
-condition in the trim bench after confirming the final GDS substrate ties.
-Record `substrate_model: ideal-vsubs-to-vss`, the bench and the extraction
-hashes with both results. This lumped model omits substrate spreading
-resistance. The December 19 campaign below used the original extracted
-substrate boundary condition.
+Since issue #693 the bench models the contacted P+ substrate as equipotential
+with the DUT's `vss` pin (`substrate_model: ideal-vsubs-to-vss`). The PVT
+templates and the `klt-trim` testbenches connect the extractor's global
+`vsubs` to that pin (node 0) with `Vsubstrate_return vsubs 0 0`. The
+schematic uses no `vsubs` net. The raw parasitic deck retains its 1 TΩ DC
+reference. This lumped model omits substrate spreading resistance. The
+December 19 campaign below used the original extracted substrate boundary
+condition: its testbenches predate the tie.
 
 `klt-pex/` holds the grader-readable item-7 layer (`signoff/README.md`):
 `gen_requests.py` writes three requests (one per VDD, tt/ff/ss x -40/27/85 C),
@@ -221,6 +226,40 @@ single-corner probe in `results/20261008T220500Z/klt-pex-probe/` (tt / 27 C
 the first finite `klt pex` output; its testbench carries an absolute include
 path. Command: `COMMAND.txt` in each results directory.
 
+## `klt-trim` layer (issue #693)
+
+The `klt pex` requests hold trim code `0xA3`, so the item-7 report says
+nothing about the trim range or its resolution post-layout. `klt-trim/`
+answers that on the campaign's own extraction: `gen_requests.py` writes one
+`klt sim` request per VDD over the extracted netlist (`netlist_source:
+extracted`, `.include` of `results/<runid>-klt-pex/rcosc_top.pex.spice`, the
+`klt pex -o` output), each the whole process x temperature grid with the
+trim code as a `corners.params` axis on a top-level `.param code`. The
+testbench is the `klt pex` one -- same `XXDUT` line, same
+`ideal-vsubs-to-vss` substrate tie, same `ta`/`tb`/`fosc` cards -- with the
+eight trim pins driven by `VT<i> t<i> 0 DC {<vdd>*b<i>}`, the bits decoded
+from `code` by `floor` arithmetic, so the `alterparam` + `reset` the axis
+applies re-drives them exactly as the static `VT<i>` cards do. 66 codes per
+point (every fourth, `0xFF`, and `0xA3` to cross-check the campaign), 27
+points, 1782 units, `tran 200p 2400n` (at code `0x00` the slow extracted
+corners free-run near 15 MHz and edge 25 falls past the campaign's 1200 ns
+window). Per-corner logs are not kept; each report carries every
+measurement, its batch job identity and the sha256 of the testbench and the
+extraction in its `netlist_closure`.
+
+`analyze.py` reads the three reports of a run, refuses a report that is not
+the evidence it claims (a missing or failing grid point, a job that is not
+`done` with exit 0 and `runner_compatibility: match`, a closure that does
+not name the committed testbench and one common extraction) and writes
+`trim.csv`, `analysis.json` and `summary.md` into the run directory: the
+range per point (f at `0x00` and `0xFF`), whether 48.000 MHz is inside it,
+and where it is, the bracketing sampled codes, the per-code step between
+them and the nearer code's residual -- graded against the ratified figures
+`sim/pvt/pvt_sweep.py` carries, misses reported as misses. It also
+cross-checks the `0xA3` point against the `klt pex` campaign's extracted
+leg. `test_klt_trim.py` covers the decode, the committed inputs and the
+analyzer on synthetic fixtures.
+
 ## PDK revision provenance (issue #65)
 
 New manifests carry `pdk_revision` (an open_pdks commit, or `"unknown"` with
@@ -247,4 +286,10 @@ unavailable. The 27-point simulation report is empty.
 
 The combined gate and resistor layout before body taps (`8c4f7a17…`) has an
 [as-drawn extraction](../row4-hres/results/20261226T025627Z-extract-as-drawn/)
-that predates the current tap map. The 27-point campaign on the current GDS remains open under #693.
+that predates the current tap map. On the current GDS the 27-point `klt pex`
+campaign was refused again on 2026-12-26 (`20261226T065843Z-klt-pex`, above)
+and the trim sweep landed all three VDD legs; the PVT rerun remains open
+under #693 until the fleet admits its launches. Each run directory's
+`COMMAND.txt` is the command to re-run: the `klt pex` `--submit-only` skips
+the legs its `artifacts/pex-submit.json` already records, and `--attach`
+then collects.
