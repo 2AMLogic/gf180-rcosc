@@ -11,7 +11,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "sim" / "pvt-postlayout"))
 from pex_pvt_sweep import EXTRACT_PINS, reorder_extracted_header  # noqa: E402
 
-EXTRACTION = HERE / "results" / "20261225T214700Z-extract-as-drawn"
+EXTRACTION = HERE / "results" / "20261226T021200Z-extract-as-drawn"
 GDS = REPO / "layout" / "cells" / "rcosc_top.gds"
 
 

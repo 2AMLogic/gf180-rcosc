@@ -43,7 +43,7 @@ def _replace_once(text: str, old: str, new: str) -> str:
 def test_committed_view_passes():
     errors, summary = _run()
     assert errors == []
-    assert summary.startswith("PASS: MACRO rcosc_top, CLASS BLOCK, SIZE 1048.3550 BY 111.3400 um")
+    assert summary.startswith("PASS: MACRO rcosc_top, CLASS BLOCK, SIZE 1048.3750 BY 111.3400 um")
 
 
 def test_drawn_metal_outside_the_abstract_fails(tmp_path):
@@ -71,7 +71,7 @@ def test_metal_removed_from_the_gds_fails(tmp_path):
 
 
 @pytest.mark.parametrize("old, new, named", [
-    ("SIZE 1048.3550 BY 111.3400 ;", "SIZE 1048.3550 BY 112.3400 ;", "SIZE (1048.355, 112.34)"),
+    ("SIZE 1048.3750 BY 111.3400 ;", "SIZE 1048.3750 BY 112.3400 ;", "SIZE (1048.375, 112.34)"),
     ("FOREIGN rcosc_top 0.0000 -0.6500 ;", "FOREIGN rcosc_top 0.0000 0.0000 ;", "FOREIGN point (0, 0) um"),
     ("SYMMETRY X Y ;", "SYMMETRY X Y R90 ;", "SYMMETRY ['X', 'Y', 'R90']: layout/README.md declares"),
     ("CLASS BLOCK ;", "CLASS CORE ;", "CLASS CORE: expected BLOCK"),
@@ -165,8 +165,8 @@ def test_the_readme_must_restate_the_view(tmp_path):
                                     "`Metal3 RECT 0.0000 101.3200 1020.2850 101.7400`"))
     assert any(e.startswith("layout/README.md: documents the vdd strap PORT as") for e in _run(readme=readme)[0])
 
-    readme.write_text(_replace_once(text, "| N-well (21/0) | 400.69 | 27.71 | 0.00 | 21.21 |",
-                                    "| N-well (21/0) | 400.69 | 27.71 | 1.00 | 21.21 |"))
+    readme.write_text(_replace_once(text, "| N-well (21/0) | 400.69 | 27.73 | 0.00 | 21.21 |",
+                                    "| N-well (21/0) | 400.69 | 27.73 | 1.00 | 21.21 |"))
     assert any(e == "layout/README.md: restates the N-well (21/0) inset on the south as 1.00 um, "
                "the GDS measures 0.000 um" for e in _run(readme=readme)[0])
 

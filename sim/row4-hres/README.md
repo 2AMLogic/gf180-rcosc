@@ -2,8 +2,8 @@
 
 **Rows 1–4 still need measurements on the committed layout.** The
 current `layout/cells/rcosc_top.gds` includes the manufacturing-grid snap
-([#677](https://github.com/2AMLogic/gf180-rcosc/issues/677)) and hashes to
-`6714db219fee8c80a09be81d93e16bf8cc18f3d364e226308e0069df00e71e25`.
+([#677](https://github.com/2AMLogic/gf180-rcosc/issues/677)) and widened MiM top-metal jumper (#678). Its SHA-256 is
+`6edb63c0ba4bda4f51fb880c5f4d4729be2bc3ecf987914fbf5e5a64636ed915`.
 
 The as-drawn extraction identifies 13 `ppolyf_u_1k` resistors, including the
 3.440 µm RFIX. The row 1–4 benches use this deck with only its top-level pin
@@ -11,10 +11,12 @@ list reordered. The supply-tap map uses the raw deck. The December 26 Spot
 calibration attempt stopped at S3 upload for all 15 requests. The Codex
 worker lacked the `batch-runner-submit` profile, so zero jobs launched and
 both `ss` endpoints remain unmeasured on this GDS.
-[As-drawn extraction](results/20261225T214700Z-extract-as-drawn/) ·
-[Batch report](results/20261226T020239Z-as-drawn-calib/batch-report.json)
+[As-drawn extraction](results/20261226T021200Z-extract-as-drawn/) ·
+[Batch report](results/20261226T021457Z-as-drawn-calib/batch-report.json)
 
-The earlier [P3 sensitivity model](results/20261225T234559Z-extract-p3/)
+The [first calibration attempt](results/20261226T020239Z-as-drawn-calib/) used
+the grid-snapped layout before the jumper widening (`6714db21…`) and likewise
+launched zero jobs. The earlier [P3 sensitivity model](results/20261225T234559Z-extract-p3/)
 applies the proposed DR-0023 scale factor of 0.70 to nine ladder resistors
 (RFIX 2.408 µm). Its nine prior-code stage requests also stopped before
 launch on December 25.
@@ -69,12 +71,14 @@ Neither run produced a result, and no output of either is committed.
 
 ## Re-run on the committed GDS
 
-Use a host runtime with the `batch-runner-submit` profile and a fleet-compatible
-`klt` client. Run from the repository root. The preparation step checks the
+Run from the repository root on a host runtime with the `batch-runner-submit`
+profile and a fleet-compatible `klt` client. The worker service exports
+`KLT_BATCH_PROVISION_SCRIPT` with the path to `batch-fleet-provision.sh`.
+Set it to that script in the 2am checkout when running from an interactive shell. The preparation step checks the
 GDS and raw SPICE hashes against the extraction report. It writes a fresh
 deck with the positional pin order used by the calibration, stage and item 5
 benches. The expected deck SHA-256 is
-`8a3bc936176fb51c65069418c667f41162f588857f1aa49c66a8188a310352dd`.
+`7633b345327204ae56863b1c4956a9e231a473f8fd1f0e4dd002721771151142`.
 
 Start the 27 °C, 3.3 V calibration around the codes from the earlier as-drawn
 bank. These are scan centers only. Extend the scan in fresh directories if

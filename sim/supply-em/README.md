@@ -62,8 +62,8 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 
 ## The taps of the committed layout
 
-The as-drawn deck is `sim/row4-hres/results/20261225T214700Z-extract-as-drawn/rcosc_top.pex.spice`.
-Its extraction report pins GDS `6714db219fee…`. Every riser is 0.42 um wide at
+The as-drawn deck is `sim/row4-hres/results/20261226T021200Z-extract-as-drawn/rcosc_top.pex.spice`.
+Its extraction report pins GDS `6edb63c0ba4b…`. Every riser is 0.42 um wide at
 its narrowest and every Via2 on a rail is one 0.26 um cut. The latch devices'
 risers look 2.18 um (`vdd`) or 2.03 um (`vss`) wide in a bounding box, but
 only a 0.42 um tall foot at the device is that wide; the column above it is
@@ -98,7 +98,7 @@ only: zero mean over whole periods.
 
 ```sh
 uv run --no-project --with 'klayout==0.30.12' python3 -I layout/power/supply_taps.py \
-  --deck sim/row4-hres/results/20261225T214700Z-extract-as-drawn/rcosc_top.pex.spice \
+  --deck sim/row4-hres/results/20261226T021200Z-extract-as-drawn/rcosc_top.pex.spice \
   --out layout/power/rcosc_top.supply-taps.json --check
 run=sim/supply-em/results/$(date -u +%Y%m%dT%H%M%SZ)-tap-iq
 python3 -I sim/supply-em/gen_tap_iq_requests.py "$run"
