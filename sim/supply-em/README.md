@@ -108,7 +108,8 @@ only: zero mean over whole periods.
 
 From the repository root, verify the committed map, then generate the full
 36-cell request in a new directory (nine codes × two processes × two
-temperatures). The generator writes the input hashes to `dut.txt`.
+temperatures). The generator writes the input hashes to `dut.txt` and
+requires the same provenance when adding requests to an existing run.
 
 ```bash
 uv run --no-project --with klayout python3 -I layout/power/supply_taps.py \
@@ -141,10 +142,17 @@ mkdir "$run" && python3 -I sim/supply-em/gen_tap_iq_requests.py "$run"
   --wait-for-capacity 600 --capacity-retries 4 --portable-paths -o "$PWD/art")
 ```
 
-`em_report.py` takes one results directory, and `--also` one or more whose
-cells join the same report (a cell reported under two directories is
-refused). It reads a set request's units the same way: a unit's code is the
-code its `supply_v` on `VT0`..`VT7` encodes.
+`em_report.py` takes one artifact directory and accepts additional directories
+via `--also`. Each directory's parent must contain the run's original
+`dut.txt`, with a `tap_map_sha256` that matches the selected map file. The
+report rejects a missing or mismatched hash and duplicate cells. A set
+request's unit gets its trim code from its `supply_v` on `VT0`..`VT7`.
+
+The three December 24 runs below use the map from commit `427cea415`.
+To reproduce their combined report, extract the original map with
+`git show 427cea415:layout/power/rcosc_top.supply-taps.json > historical-map.json`
+and pass `--map historical-map.json` with the three artifact directories
+listed in the archived `table.md`.
 
 - `results/20261224T043910Z-tap-iq-w25r20/`: nine trim codes (`0x00`, `0x4D`,
   `0x80`, `0xA3`, `0xBC`, `0xC0`, `0xE0`, `0xF0`, `0xFF`) at `ff` and `tt`,

@@ -35,13 +35,15 @@ Checks asserted per cell: the taps of each net sum to the measured total
 
 The cells may come from several results directories (``--also``), as when a
 fleet's capacity refusal split one set of requests over two runs; a cell
-reported under two directories is refused. A set request (one request whose
+reported under two directories is refused. Each directory's parent run must
+pin the selected map's SHA-256 in ``dut.txt``. A set request (one request whose
 ``corners.units`` each set the bench's eight trim sources) is read the same
 way: a unit's code is the code its ``supply_v`` on ``VT0``..``VT7`` encodes.
 
 Usage: python3 -I em_report.py RESULTS_DIR OUT_MD [--also DIR ...] [--map M] [--json OUT]
 """
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -102,6 +104,21 @@ def load_envelopes(*results: Path) -> tuple:
     if skipped:
         print(f"load_envelopes: {len(skipped)} corner(s) with a failed measurement skipped: {skipped}")
     return out, per_dir
+
+
+def check_run_map(results: Path, map_path: Path, map_sha256: str) -> None:
+    """The report artifacts sit under the run directory that records their DUT."""
+    record = results.parent / "dut.txt"
+    key = "tap_map_sha256:"
+    hashes = [line.removeprefix(key).strip() for line in record.read_text().splitlines()
+              if line.startswith(key)]
+    if len(hashes) != 1 or not hashes[0]:
+        raise ValueError(f"{record}: expected one tap_map_sha256 entry")
+    if hashes[0] != map_sha256:
+        raise ValueError(
+            f"{record}: tap_map_sha256 {hashes[0]} does not match {map_path} ({map_sha256}). "
+            "Use --map with the original tap map for every input run."
+        )
 
 
 def element(name, kind, size, current_a, note=""):
@@ -269,9 +286,18 @@ def main(argv=None):
     ap.add_argument("--map", default=str(MAP))
     ap.add_argument("--json", default="")
     a = ap.parse_args(argv)
-    env, sources = load_envelopes(*[Path(d) for d in (a.results, *a.also)])
+    results = [Path(d) for d in (a.results, *a.also)]
+    map_path = Path(a.map)
+    try:
+        map_bytes = map_path.read_bytes()
+        map_sha256 = hashlib.sha256(map_bytes).hexdigest()
+        for directory in results:
+            check_run_map(directory, map_path, map_sha256)
+        m = json.loads(map_bytes)
+    except (OSError, ValueError) as exc:
+        ap.error(str(exc))
+    env, sources = load_envelopes(*results)
     assert env, f"no envelopes with report.json under {a.results}"
-    m = json.loads(Path(a.map).read_text())
     L, verdict, fails = report(env, m, sources)
     Path(a.out_md).write_text("\n".join(L) + "\n")
     if a.json:

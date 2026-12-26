@@ -757,8 +757,8 @@ cannot go stale while the view is checked.
   lef-abstract`'s default `detailed` mode on purpose: a coarse blockage would
   cover the whole block on every layer, while the block leaves its upper
   layers almost free. In the report's `routing_resource` the tracks that run
-  unobstructed from one edge to the other number 1820 on Metal4 and 122 on
-  Metal5, against 174 on Metal3, 107 on Metal2 and 38 on Metal1.
+  unobstructed from one edge to the other number 1,836 on Metal4, 122 on
+  Metal5, 175 on Metal3, 107 on Metal2 and 38 on Metal1.
 
 ### Supply strap landing
 
@@ -788,23 +788,26 @@ chip supply strap lands.
   in the pins table.
 - **What a rail and its taps may carry ([#658](https://github.com/2AMLogic/gf180-rcosc/issues/658),
   "Supply taps" below).** The nominal gf180mcu tech LEF gives Metal3 0.09 ohm
-  per square on 0.54 um, so the rails are 217 ohm (`vdd`) and 151 ohm (`vss`)
+  per square on 0.54 um, so the rails are about 219 ohm (`vdd`) and 153 ohm (`vss`)
   from end to end. Against the gf180mcu design manual's limits at 85 C, the
   top of the block's range (2.09 mA per um of width, 0.58 mA per via), one
   0.42 um rail or riser may carry 0.88 mA and one Via2 0.58 mA.
-  Measured on the extraction of this GDS at `ff` / 3.6 V / 85 C, every tap is
-  inside that limit through trim `0xF0` (the largest is comparator-H's 218 uA
-  through one Via2, 0.37 of the limit). At trim `0xFF` the ladder tap,
-  `vdd_t01`, and its return, `vss_t04`, are over it: 633 uA through one Via2
-  each, 1.09 of the limit; every other tap is inside (comparator-H's 230 uA,
-  0.40). The layout change that verdict calls for is the operator's to
-  schedule (DR-0057). The single Via2 under each supply pin is over the limit
-  from trim `0xE0` when the whole block is fed through that pin: 0.85 of the
-  limit at trim `0xC0`, 1.02 at `0xE0`, 1.23 at `0xF0`, 1.94 at `0xFF`. A
-  strap on each rail takes that current off the pin, and from `0xFF` a second
-  strap on the far side of the ladder tap keeps every rail segment inside.
-  The landing geometry states where a strap may land; what the metal carries
-  is `sim/supply-em/README.md`.
+- **Measured rating for the previous GDS (`2452839b6f43…`).** At `ff` /
+  3.6 V / 85 C, every tap was within the limit through trim `0xF0` (the
+  largest was comparator-H's 218 uA through one Via2, 0.37 of the limit). At
+  `0xFF`, the ladder tap `vdd_t01` and its return `vss_t04` each carried
+  633 uA through one Via2, 1.09 times the limit. Every other tap was within
+  its limit (comparator-H at 230 uA, 0.40). DR-0057 records the layout change
+  for the operator to schedule. With all current fed through the supply pins,
+  each pin's Via2 was at 0.85 of its limit at `0xC0`, 1.02 at `0xE0`, 1.23 at
+  `0xF0` and 1.94 at `0xFF`.
+  For that layout, feeding each rail through a strap would take the block
+  current off the pin Via2. The current calculations at `0xFF` showed that
+  a second strap beyond the ladder tap would bring every rail segment within
+  its limit. The grid-snapped gate redraw (`1554fc7258be…`)
+  awaits a rating from its fresh supply-current run. The archived
+  measurements and rerun instructions are in
+  [the supply-current bench README](../sim/supply-em/README.md).
 - **The descriptor is not `klt socket-check` clean, by design.** That verb's
   `pins` check expects a text label at every entry, so it reports the two
   strap entries as `wrong_layer`; its `outline` check passes. `check_lef.py`
@@ -822,8 +825,7 @@ rail feeds which device, so that a measured current can be followed to one
 via. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
 extracted deck,
 `sim/pvt-postlayout/results/20261225T214700Z-klt-pex/rcosc_top.pex.spice`.
-The tap map records the SHA-256 of both inputs. The currents below were
-measured on the previous layout.
+The tap map records the SHA-256 of both inputs.
 
 | | |
 |---|---|

@@ -191,13 +191,22 @@ def write_deck(out: Path, m, deck, map_path):
     assert hashlib.sha256(Path(deck).read_bytes()).hexdigest() == m["deck_sha256"], \
         "the tap map was not built from this deck; rerun layout/power/supply_taps.py"
     probed, pins = probed_dut(Path(deck).read_text(), m)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "rcosc_top_probed.spice").write_text(probed)
-    (out / "dut.txt").write_text(
+    provenance = (
         f"source_dut: {Path(deck).relative_to(REPO)}\nsource_dut_sha256: {m['deck_sha256']}\n"
         f"gds_sha256: {m['gds_sha256']}\n"
         f"probed_dut: rcosc_top_probed.spice\nprobed_dut_sha256: {hashlib.sha256(probed.encode()).hexdigest()}\n"
         f"tap_map: {Path(map_path).relative_to(REPO)}\ntap_map_sha256: {hashlib.sha256(Path(map_path).read_bytes()).hexdigest()}\n")
+    out.mkdir(parents=True, exist_ok=True)
+    record = out / "dut.txt"
+    if not record.exists() and any(out.iterdir()):
+        raise ValueError(f"{out} contains files without DUT provenance. Use a fresh run directory.")
+    try:
+        with record.open("x") as stream:
+            stream.write(provenance)
+    except FileExistsError:
+        if record.read_text() != provenance:
+            raise ValueError(f"{record} records different DUT provenance. Use a fresh run directory.") from None
+    (out / "rcosc_top_probed.spice").write_text(probed)
     return pins
 
 
