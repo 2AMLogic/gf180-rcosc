@@ -136,7 +136,7 @@ against `2AMLogic/klayout-tools` per `CLAUDE.md`'s friction protocol
 | [20261226T031609Z-extract](results/20261226T031609Z-extract/README.md) | Extraction of the gate redraw with body taps (GDS `3fe9f782…`). This extraction predates the high-sheet resistor redraw. |
 | [20261226T045955Z-extract](results/20261226T045955Z-extract/README.md) | Current GDS with high-sheet resistors and body taps (`fee9a23c…`). Supplies the tap map and as-drawn trim bench. |
 | `20261226T065843Z-klt-pex` | **Refused by the fleet, diagnostic only, not cited.** The item-7 command (`--submit-only`, client `klayout-tools==0.10.0`, the published runner's own build) rerun on that GDS for #693: the extraction ran on the client (`rcosc_top.pex.spice`, byte-identical to `20261226T045955Z-extract`'s) and the first leg's launch (schematic side of `request_v30`) was refused `batch_no_capacity` in every capacity window from 06:59 to 08:44 UTC — 48 to 96 vCPU running, 160 to 224 vCPU of launches in flight and 64 vCPU held by two durable requests of finished jobs (2am#10366), against the fleet's 224 vCPU Spot budget. `submit-attempts.txt` keeps the six 600 s windows (33 refused launches); the two 1500 s windows before them were stopped with their client output not kept. No leg was submitted; no `klt pex` report exists and item 7 stays withdrawn. |
-| [20261226T071133Z-klt-trim](results/20261226T071133Z-klt-trim/summary.md) | Post-layout trim sweep on the extraction of the run above, on the fleet (the `klt-trim` layer below): three jobs (`klt-sim-939d77b409c4`, `klt-sim-869554bbca7a`, `klt-sim-f631b8819102`), 594 units each, 1782 finite passing `fosc` over the 27 points; each request's launch was refused `batch_no_capacity` repeatedly before one was admitted (`v*/submit-attempts.txt`). f(0x00) 14.68–27.23 MHz against f(0xFF) 70.81–125.48 MHz: **48.000 MHz is inside the extracted trim range at all 27 points**, and so is the ratified 28.8–67.2 MHz window. At the target the staircase steps **+0.732 to +2.685 %/code, missing the ratified 0.314 %/code at all 34 rising crossings**, and at 7 points a carry dip (`0xBC`->`0xC0`, −13.6 to −16.6 %) takes the frequency back below 48.000 MHz before it rises again. The sampled code nearest the target sits 0.04 % to 2.81 % off it. Not a post-trim accuracy verdict. |
+| [20261226T071133Z-klt-trim, corrected analysis](results/20261226T071133Z-klt-trim/row2-reanalysis/summary.md) | Post-layout trim sweep on the extraction of the run above, on the fleet (the `klt-trim` layer below): three jobs (`klt-sim-939d77b409c4`, `klt-sim-869554bbca7a`, `klt-sim-f631b8819102`), 594 units each, 1782 finite passing `fosc` over the 27 points; each request's launch was refused `batch_no_capacity` repeatedly before one was admitted (`v*/submit-attempts.txt`). f(0x00) 14.68–27.23 MHz against f(0xFF) 70.81–125.48 MHz: **48.000 MHz is inside the extracted trim range at all 27 points**, and so is the ratified 28.8–67.2 MHz window. The 34 rising brackets around 48 MHz each span four codes. Their means are **347.449–1309.669 kHz/code** against the item-5 row 2 LSB of 150.588 kHz/code. The individual crossing steps are unmeasured. Five falling brackets cross back below 48 MHz from `0xBC` to `0xC0`, and two from `0xDC` to `0xE0`. The nearest sampled code is 0.04% to 2.81% from the target. |
 
 ## `klt pex` layer (issue #70)
 
@@ -247,18 +247,34 @@ window). Per-corner logs are not kept; each report carries every
 measurement, its batch job identity and the sha256 of the testbench and the
 extraction in its `netlist_closure`.
 
-`analyze.py` reads the three reports of a run, refuses a report that is not
-the evidence it claims (a missing or failing grid point, a job that is not
-`done` with exit 0 and `runner_compatibility: match`, a closure that does
-not name the committed testbench and one common extraction) and writes
-`trim.csv`, `analysis.json` and `summary.md` into the run directory: the
-range per point (f at `0x00` and `0xFF`), whether 48.000 MHz is inside it,
-and where it is, the bracketing sampled codes, the per-code step between
-them and the nearer code's residual -- graded against the ratified figures
-`sim/pvt/pvt_sweep.py` carries, misses reported as misses. It also
-cross-checks the `0xA3` point against the `klt pex` campaign's extracted
-leg. `test_klt_trim.py` covers the decode, the committed inputs and the
-analyzer on synthetic fixtures.
+For each VDD, `analyze.py` requires a complete grid of passing frequencies,
+a successful batch job with a matching runner, and closure records that
+match the committed testbench and the SPICE file it includes. It checks
+the extraction digest against the worker's closure as well. It reports the
+endpoint range, every sampled bracket around 48 MHz, and the nearest sampled
+code. The span mean is Δf/Δcode in Hz/code. DR-0003 sets the item-5 row 2
+LSB at 38.4 MHz / 255 = 150.588 kHz/code. At TT, 27 °C, 3.3 V, for
+example, the frequency rises from 47.9401 MHz at `0xD4` to 50.6364 MHz at
+`0xD8`. The four-code mean is 674.1 kHz/code. Measuring the three
+intervening codes would resolve the individual crossing step.
+
+The corrected `row2-reanalysis/` supersedes the original slope calculation
+in this run's top-level `analysis.json` and `summary.md`. The frequency
+measurements are in the original `trim.csv`. To reproduce the CSV and both
+corrected analysis files in a scratch directory, run
+
+```bash
+python3 sim/pvt-postlayout/klt-trim/analyze.py \
+  sim/pvt-postlayout/results/20261226T071133Z-klt-trim --output-dir "$(mktemp -d)"
+```
+
+For a new run, `--write` saves the files beside its reports. Once a
+`klt pex` report exists for this extraction, pass `--pex-report PATH` to
+compare the two benches at `0xA3`. This requires a matching extraction
+digest and one passing extracted `fosc` in the PEX `delta` rows at each of
+the 27 operating points. The absolute frequency difference at every
+compared point must be less than 0.01% of the PEX frequency. The refused
+campaign produced no PEX report for this comparison.
 
 ## PDK revision provenance (issue #65)
 
@@ -289,7 +305,44 @@ The combined gate and resistor layout before body taps (`8c4f7a17…`) has an
 that predates the current tap map. On the current GDS the 27-point `klt pex`
 campaign was refused again on 2026-12-26 (`20261226T065843Z-klt-pex`, above)
 and the trim sweep landed all three VDD legs; the PVT rerun remains open
-under #693 until the fleet admits its launches. Each run directory's
-`COMMAND.txt` is the command to re-run: the `klt pex` `--submit-only` skips
-the legs its `artifacts/pex-submit.json` already records, and `--attach`
-then collects.
+under #693 until the fleet admits its launches.
+
+### Retry the item-7 PVT campaign
+
+The refused campaign recorded zero submitted legs. Its `COMMAND.txt`
+records the original paths. From the repository root on a batch host, create
+a fresh directory for the next campaign and save its name:
+
+```bash
+run="sim/pvt-postlayout/results/$(date -u +%Y%m%dT%H%M%SZ)-klt-pex"
+mkdir -- "$run" || exit 1
+printf '%s\n' "$run"
+```
+
+Build the command in Bash with all outputs under that directory. To resume
+in a later shell, set `run` to the saved path before this block.
+
+```bash
+pex=(uvx --from "klayout-tools==0.10.0" --with "klayout==0.30.13"
+     klt pex layout/cells/rcosc_top.gds sim/pvt-postlayout/klt-pex/request_{v30,v33,v36}.json
+     --deck gf180mcu --top rcosc_top --pdk gf180mcuC
+     --deck-option poly_res=1k --deck-option mim_cap=cap_mim_1f0_m4m5_noshield
+     --pins vdd,vss,clk,t0,t1,t2,t3,t4,t5,t6,t7 --backend batch --wait-for-capacity 600
+     -o "${run:?}/rcosc_top.pex.spice" --outdir "$run/artifacts" --format json)
+```
+
+Run the submit block again after a capacity refusal. Each attempt keeps its
+own logs. Subsequent submissions reuse the legs recorded in this campaign's
+`artifacts/pex-submit.json`.
+
+```bash
+attempt=$(mktemp -d "$run/submit-XXXXXX") &&
+  "${pex[@]}" --submit-only > "$attempt/pex-submit.stdout.json" 2> "$attempt/submit-stderr.txt"
+```
+
+After all legs have been submitted, collect the report in the same campaign:
+
+```bash
+"${pex[@]}" --attach "$run/artifacts/pex-submit.json" \
+  > "$run/rcosc_top.klt-pex.json" 2> "$run/stderr.txt"
+```

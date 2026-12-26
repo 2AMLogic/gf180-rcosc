@@ -460,20 +460,20 @@ the fleet's 224 vCPU budget; `submit-attempts.txt`, and
 2am#10366 for the holds). No leg was submitted, so no `klt pex` report exists
 and item 7 stays withdrawn.
 
-**The trim half did run, on that extraction** —
-[`sim/pvt-postlayout/results/20261226T071133Z-klt-trim/`](../sim/pvt-postlayout/results/20261226T071133Z-klt-trim/summary.md),
-the `klt-trim` bench of the [post-layout README](../sim/pvt-postlayout/README.md):
-three fleet jobs, 66 codes at each of the 27 points. The extracted trim range
-is 14.68–27.23 MHz at code `0x00` to 70.81–125.48 MHz at `0xFF`, so 48.000 MHz
-is inside the range at every point, but the staircase steps +0.732 to
-+2.685 %/code at the target against the ratified 0.314 %/code (row 3), and at
-seven points a carry dip drops it back below 48.000 MHz. That is a
-characterization, not a post-trim accuracy verdict, and it re-grades
-nothing: the spec rows stay item 5's.
+**Post-layout trim on the current extraction.** The three fleet jobs measured
+66 codes at each of 27 points. Both 48.000 MHz and the ratified 28.8–67.2 MHz
+window lie between the endpoint frequencies at every point. All 34 rising
+brackets around 48 MHz span four codes. Their mean slopes are
+347.449–1309.669 kHz/code against the item-5 row 2 LSB of 150.588 kHz/code.
+The three intervening codes in each bracket are unmeasured. Seven brackets
+fall back below 48 MHz, five at `0xBC`→`0xC0` and two at `0xDC`→`0xE0`.
+[Corrected analysis of the trim sweep](../sim/pvt-postlayout/results/20261226T071133Z-klt-trim/row2-reanalysis/summary.md)
 
-**To re-cite**, re-run that directory's `COMMAND.txt`: the `--submit-only`
-step skips any leg its `artifacts/pex-submit.json` already records, and
-`--attach` then writes the report. After a successful 27-point run, add
+**To re-cite item 7**, start a fresh PVT campaign using the
+[batch submit and attach commands](../sim/pvt-postlayout/README.md#retry-the-item-7-pvt-campaign).
+The refused run has no legs to resume. Keep the extraction, artifacts,
+logs and final report under the new run directory, and resume subsequent
+submissions there. After a successful 27-point run, add
 item 7 back to `block-manifest.json` pinned to the new report's layout hash,
 set `ITEM7_WITHDRAWN = False` and re-point
 `PINNED_ARTIFACTS["7"]` in `verify-report.py`, and re-grade. The rest of this
