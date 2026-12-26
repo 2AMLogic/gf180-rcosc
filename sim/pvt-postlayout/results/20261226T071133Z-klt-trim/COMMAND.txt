@@ -1,0 +1,15 @@
+# From the repository root on a host configured for the batch fleet. Run id 20261226T071133Z.
+# Inputs: python3 sim/pvt-postlayout/klt-trim/gen_requests.py (requests, testbenches), on the
+# extraction of sim/pvt-postlayout/results/20261226T065843Z-klt-pex (rcosc_top.pex.spice).
+# Step 1 (submit each request; the receipt printed on stdout is v3x/submit.json). The fleet refused
+# the launches with batch_no_capacity (2am#10366) for most of 07:14-09:11 UTC, so each command was
+# re-run until a launch was admitted; every attempt's stderr is v3x/submit-attempts.txt. v30's stdout
+# receipt (submit.json) was deleted by mistake while its job ran; its batch-receipt.json and report.json
+# carry the same job identity (klt-sim-939d77b409c4, launched 2026-12-26T09:00:13Z).
+uvx --from "klayout-tools==0.10.0" --with "klayout==0.30.13" klt sim sim/pvt-postlayout/klt-trim/request_v30.json --backend batch --wait-for-capacity 600 --submit-only -o sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v30 --format json > sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v30/submit.json 2> sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v30/submit-stderr.txt
+uvx --from "klayout-tools==0.10.0" --with "klayout==0.30.13" klt sim sim/pvt-postlayout/klt-trim/request_v33.json --backend batch --wait-for-capacity 600 --submit-only -o sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v33 --format json > sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v33/submit.json 2> sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v33/submit-stderr.txt
+uvx --from "klayout-tools==0.10.0" --with "klayout==0.30.13" klt sim sim/pvt-postlayout/klt-trim/request_v36.json --backend batch --wait-for-capacity 600 --submit-only -o sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v36 --format json > sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v36/submit.json 2> sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v36/submit-stderr.txt
+# Step 2 (collect each job; <job id> is the `job_id` of its submit.json):
+uvx --from "klayout-tools==0.10.0" --with "klayout==0.30.13" klt sim sim/pvt-postlayout/klt-trim/request_v30.json --backend batch --attach <job id> -o sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v30 --format json > sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v30/report.json 2> sim/pvt-postlayout/results/20261226T071133Z-klt-trim/v30/stderr.txt
+# (same for request_v33.json -> v33/, request_v36.json -> v36/)
+# Step 3: python3 sim/pvt-postlayout/klt-trim/analyze.py sim/pvt-postlayout/results/20261226T071133Z-klt-trim --write

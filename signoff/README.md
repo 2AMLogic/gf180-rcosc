@@ -447,11 +447,35 @@ The next extraction includes the widened #678 jumper as well
 The batch client lacked its AWS submission profile and stopped before uploading
 the first request. That extraction predates the body taps. Item 7 remains open.
 
-**To re-cite**, use that directory's `COMMAND.txt` with a capacity wait
-of at least 600 s (`--wait-for-capacity 600`) and all output paths in a new
-run directory. After a successful 27-point run, add item 7 back to
-`block-manifest.json` pinned to the new report's layout hash, set
-`ITEM7_WITHDRAWN = False` and re-point
+**The attempt on the current GDS (2026-12-26, #693).**
+[`sim/pvt-postlayout/results/20261226T065843Z-klt-pex/`](../sim/pvt-postlayout/results/20261226T065843Z-klt-pex/COMMAND.txt)
+reran the item-7 command on `fee9a23c…` as a `--submit-only` run with a
+capacity wait of 600 s or longer per window, from a client of the published
+runner's own build. The
+extraction ran on the client and is byte-identical to the raw extraction
+above; every launch of the first leg was refused `batch_no_capacity` from
+06:59 to 08:44 UTC (48 to 96 vCPU running, 160 to 224 vCPU of launches in
+flight and 64 vCPU held by two durable request holds of finished jobs, against
+the fleet's 224 vCPU budget; `submit-attempts.txt`, and
+2am#10366 for the holds). No leg was submitted, so no `klt pex` report exists
+and item 7 stays withdrawn.
+
+**Post-layout trim on the current extraction.** The three fleet jobs measured
+66 codes at each of 27 points. Both 48.000 MHz and the ratified 28.8–67.2 MHz
+window lie between the endpoint frequencies at every point. All 34 rising
+brackets around 48 MHz span four codes. Their mean slopes are
+347.449–1309.669 kHz/code against the item-5 row 2 LSB of 150.588 kHz/code.
+The three intervening codes in each bracket are unmeasured. Seven brackets
+fall back below 48 MHz, five at `0xBC`→`0xC0` and two at `0xDC`→`0xE0`.
+[Corrected analysis of the trim sweep](../sim/pvt-postlayout/results/20261226T071133Z-klt-trim/row2-reanalysis/summary.md)
+
+**To re-cite item 7**, start a fresh PVT campaign using the
+[batch submit and attach commands](../sim/pvt-postlayout/README.md#retry-the-item-7-pvt-campaign).
+The refused run has no legs to resume. Keep the extraction, artifacts,
+logs and final report under the new run directory, and resume subsequent
+submissions there. After a successful 27-point run, add
+item 7 back to `block-manifest.json` pinned to the new report's layout hash,
+set `ITEM7_WITHDRAWN = False` and re-point
 `PINNED_ARTIFACTS["7"]` in `verify-report.py`, and re-grade. The rest of this
 section describes the 2026-12-19 report, of the previous GDS.
 
