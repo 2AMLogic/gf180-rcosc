@@ -73,7 +73,7 @@ DR-0056 calibration codes from its interior scans. The fleet refusal yielded
 no trim codes.
 
 Calibration, stage and running Iq on the **scaled-ladder P3 model** of the
-combined layout (`1554fc72…`) are still owed. Trim calibration at the as-drawn
+combined gate and top-metal layout (`e2820e21…`) are still owed. Trim calibration at the as-drawn
 resistor lengths also remains outstanding and requires a separate run on that DUT.
 
 1. From the repo root, extract the committed GDS with the pinned layout toolchain.

@@ -27,8 +27,8 @@ committed ``layout/cells/rcosc_top.gds``, written through
   GDS, not carrying the passing verdicts, or reporting ``PORT`` rectangles
   that differ from the LEF's;
 * a fact ``layout/README.md`` restates that differs: the LEF header
-  statements, the strap ``PORT`` rectangles and the N-well and diffusion
-  insets per side.
+  statements, free tracks per routing layer, strap ``PORT`` rectangles and
+  N-well and diffusion insets per side.
 
     python3 -I layout/views/check_lef.py [--lef P] [--gds P] [--socket P]
                                        [--report P] [--readme P]
@@ -476,6 +476,11 @@ def validate(lef_path, gds_path, socket_path, report_path, readme_path):
             errors.append(f"{README}: no table row restates the LEF `{key}` statement")
         elif header[key] is not None and found.group(1) != header[key]:
             errors.append(f"{README}: restates `{key}` as {found.group(1)!r}, the LEF says {header[key]!r}")
+    free_tracks = sorted((layer["layer"], layer["free_tracks"]) for layer in report.get("routing_resource", []))
+    documented_tracks = sorted((layer, int(count)) for layer, count in
+                               re.findall(r"^\| (Metal[1-5]) \| (\d+) \|$", readme, re.M))
+    if documented_tracks != free_tracks:
+        errors.append(f"{README}: lists free tracks {documented_tracks}, the abstract report gives {free_tracks}")
     documented = {}
     for found in re.finditer(r"^\| `(?P<pin>\w+)` \| `(?P<layer>\w+) RECT (?P<x0>[\d.]+) (?P<y0>[\d.]+) "
                              r"(?P<x1>[\d.]+) (?P<y1>[\d.]+)` \|$", readme, re.M):

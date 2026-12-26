@@ -43,7 +43,7 @@ def _replace_once(text: str, old: str, new: str) -> str:
 def test_committed_view_passes():
     errors, summary = _run()
     assert errors == []
-    assert summary.startswith("PASS: MACRO rcosc_top, CLASS BLOCK, SIZE 1051.1350 BY 111.4400 um")
+    assert summary.startswith("PASS: MACRO rcosc_top, CLASS BLOCK, SIZE 1051.1550 BY 111.4400 um")
 
 
 def test_drawn_metal_outside_the_abstract_fails(tmp_path):
@@ -71,7 +71,7 @@ def test_metal_removed_from_the_gds_fails(tmp_path):
 
 
 @pytest.mark.parametrize("old, new, named", [
-    ("SIZE 1051.1350 BY 111.4400 ;", "SIZE 1051.1350 BY 112.4400 ;", "SIZE (1051.135, 112.44)"),
+    ("SIZE 1051.1550 BY 111.4400 ;", "SIZE 1051.1550 BY 112.4400 ;", "SIZE (1051.155, 112.44)"),
     ("FOREIGN rcosc_top 0.0000 -0.6500 ;", "FOREIGN rcosc_top 0.0000 0.0000 ;", "FOREIGN point (0, 0) um"),
     ("SYMMETRY X Y ;", "SYMMETRY X Y R90 ;", "SYMMETRY ['X', 'Y', 'R90']: layout/README.md declares"),
     ("CLASS BLOCK ;", "CLASS CORE ;", "CLASS CORE: expected BLOCK"),
@@ -161,12 +161,15 @@ def test_the_report_must_pin_the_gds_and_pass(tmp_path):
 def test_the_readme_must_restate_the_view(tmp_path):
     readme = tmp_path / "README.md"
     text = (REPO / check_lef.README).read_text()
+    readme.write_text(_replace_once(text, "| Metal4 | 1835 |", "| Metal4 | 1836 |"))
+    assert any("free tracks" in error for error in _run(readme=readme)[0])
+
     readme.write_text(_replace_once(text, "`Metal3 RECT 0.0000 101.4200 1022.0650 101.8400`",
                                     "`Metal3 RECT 0.0000 101.4200 1023.0650 101.8400`"))
     assert any(e.startswith("layout/README.md: documents the vdd strap PORT as") for e in _run(readme=readme)[0])
 
-    readme.write_text(_replace_once(text, "| N-well (21/0) | 399.93 | 27.71 | 0.00 | 21.21 |",
-                                    "| N-well (21/0) | 399.93 | 27.71 | 1.00 | 21.21 |"))
+    readme.write_text(_replace_once(text, "| N-well (21/0) | 399.93 | 27.73 | 0.00 | 21.21 |",
+                                    "| N-well (21/0) | 399.93 | 27.73 | 1.00 | 21.21 |"))
     assert any(e == "layout/README.md: restates the N-well (21/0) inset on the south as 1.00 um, "
                "the GDS measures 0.000 um" for e in _run(readme=readme)[0])
 

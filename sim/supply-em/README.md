@@ -62,9 +62,9 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 
 ## The taps of the committed layout
 
-The committed tap map records the hashes of the grid-snapped gate redraw
-(`gds_sha256`, `1554fc72…`) and its `20261225T214700Z-klt-pex` extraction
-(`deck_sha256`, `645031ed…`). It resolves eight `vdd` and ten `vss` taps.
+The committed tap map records the hashes of the grid-snapped gate redraw with the widened jumper
+(`gds_sha256`, `e2820e21…`) and its `20261226T020520Z-klt-pex` extraction
+(`deck_sha256`, `6f12f68d…`). It resolves eight `vdd` and ten `vss` taps.
 The refused 36-cell request in `results/20261225T175900Z-tap-iq-gate675/`
 records the earlier, pre-grid-snap GDS (`b52a8df8…`) in `dut.txt`. Generate a
 fresh request for the committed layout using the commands under **Runs**.
@@ -113,7 +113,7 @@ requires the same provenance when adding requests to an existing run.
 
 ```bash
 uv run --no-project --with klayout python3 -I layout/power/supply_taps.py \
-  --deck sim/pvt-postlayout/results/20261225T214700Z-klt-pex/rcosc_top.pex.spice \
+  --deck sim/pvt-postlayout/results/20261226T020520Z-klt-pex/rcosc_top.pex.spice \
   --out layout/power/rcosc_top.supply-taps.json --check
 run="sim/supply-em/results/$(date -u +%Y%m%dT%H%M%SZ)-tap-iq"
 codes=0x00,0x4D,0x80,0xA3,0xBC,0xC0,0xE0,0xF0,0xFF
