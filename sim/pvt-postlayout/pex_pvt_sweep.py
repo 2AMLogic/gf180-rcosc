@@ -77,7 +77,6 @@ PVT_TB = REPO_ROOT / "design" / "netlist" / "pvt_tb.spice"
 GDS_PATH = REPO_ROOT / "layout" / "cells" / "rcosc_top.gds"
 PVT_RESULTS_DIR = REPO_ROOT / "sim" / "pvt" / "results"
 
-RESULTS_DIR = REPO_ROOT / "sim" / "pvt-postlayout" / "results"
 BUILD_ROOT = REPO_ROOT / "sim" / "build" / "pvt-postlayout"
 
 # Corner-endpoint subset per issue #28: 3 process x 3 temp x 3 VDD, not the

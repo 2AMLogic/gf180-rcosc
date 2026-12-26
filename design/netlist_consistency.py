@@ -28,7 +28,6 @@ PEER = "design/netlist/rcosc_top.spice"
 COPY_RE = re.compile(r"^sim/(?:.*/)?rcosc_top_schematic\.spice$")
 ARCHIVE_DIRS = ("results", "batch-attempts")
 SHA_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
-SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 _WRAP_SUBCKT = re.compile(r"^\*\*\.subckt\b", re.I)
 _WRAP_ENDS = re.compile(r"^\*\*\.ends\b", re.I)

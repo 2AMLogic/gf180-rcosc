@@ -61,7 +61,6 @@ from harness.bench import STAT_PARAMS, trim_pin_sources  # noqa: E402
 N_CODES = 256
 TRIM_BITS = 8
 PINS = ["clk"] + [f"t{i}" for i in range(TRIM_BITS)] + ["vdd", "vss"]
-VARIANTS = ("sch", "ext")
 DEFAULT_CORNERS = (("tt", 27.0, 3.3), ("ss", -40.0, 3.0), ("ff", 85.0, 3.6))
 
 # Solver / measurement settings: configurable, recorded, and written into every
