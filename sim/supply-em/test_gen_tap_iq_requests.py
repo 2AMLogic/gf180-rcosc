@@ -1,7 +1,7 @@
 """Offline tests for sim/supply-em/gen_tap_iq_requests.py (issue #658).
 
-A hand-written flat deck and a tap map are turned into the probed deck, and
-the requests, without the PDK, ``klt`` or a simulator.
+Exercise the generator on synthetic fixtures and the committed deck and tap
+map. Both CLI request modes run without the PDK, ``klt`` or a simulator.
 
 Run (CI: .github/workflows/offline-suites.yml, supply-em-offline):
 
@@ -77,10 +77,10 @@ def test_an_arm_under_two_taps_is_refused(tmp_path):
         gen.probed_dut(DECK, ghost)
 
 
-def test_cli_defaults_generate_from_the_committed_layout(tmp_path):
+@pytest.mark.parametrize("args", [(), ("--units", "tt:0x00")], ids=["per-code", "set"])
+def test_cli_defaults_generate_from_the_committed_layout(tmp_path, args):
     subprocess.run(
-        [sys.executable, "-I", str(HERE / "gen_tap_iq_requests.py"), str(tmp_path),
-         "--units", "ff:0xFF"],
+        [sys.executable, "-I", str(HERE / "gen_tap_iq_requests.py"), str(tmp_path), *args],
         check=True,
     )
     record = dict(line.split(": ", 1) for line in (tmp_path / "dut.txt").read_text().splitlines())
@@ -88,8 +88,14 @@ def test_cli_defaults_generate_from_the_committed_layout(tmp_path):
     assert record["gds_sha256"] == hashlib.sha256(layout.read_bytes()).hexdigest()
     deck = gen.REPO / record["source_dut"]
     assert record["source_dut_sha256"] == hashlib.sha256(deck.read_bytes()).hexdigest()
-    request = json.loads((tmp_path / "request_units_v36.json").read_text())
-    assert len(request["corners"]["units"]) == 2
+    assert record["source_dut_sha256"] == gen.load_map()["deck_sha256"]
+    requests = {path.name for path in tmp_path.glob("request_*.json")}
+    if args:
+        assert requests == {"request_units_v36.json"}
+        request = json.loads((tmp_path / "request_units_v36.json").read_text())
+        assert len(request["corners"]["units"]) == 2
+    else:
+        assert requests == {f"request_c{code:02X}_v36_{proc}.json" for code in gen.CODES for proc in gen.PROCS}
 
 
 def test_generate_writes_one_request_per_code_and_process(tmp_path, monkeypatch):

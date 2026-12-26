@@ -44,7 +44,6 @@ CHAIN = {f"c{i}" for i in range(1, 9)}
 TIMING = {"vc"} | CHAIN
 CMP = {"cmph_out", "cmpl_out", "qbar", "mid1", "mid2", "dpH", "dnH", "tailH",
        "dpL", "outbL", "dnL", "tailL", "clk"}
-BIAS = {"vh", "vl", "pb", "ibias", "n2s"}
 
 GROUPS = [  # removal order for the telescoping (cumulative) ablation
     "vc_groundC", "vc_couplingC", "chain_C", "cmp_latch_C", "other_C",

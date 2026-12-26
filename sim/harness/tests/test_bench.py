@@ -1,11 +1,13 @@
-"""Offline tests and defined-once guards for sim/harness/bench.py (issues #531, #573).
+"""Offline tests and defined-once guards for sim/harness/bench.py (issues #531, #573, #578, #698).
 
 ``STAT_PARAMS``, ``trim_pin_sources(code, vdd)`` and ``probe_taps(text, probes,
 note)`` consolidate the verbatim SPICE bench header, 8-bit DC trim-pin driver
 cards, and flat-extracted-DUT 1 mOhm probe-tap insertion across ``sim/`` request
 generators.  ``INTEG_LINES`` and ``iq_run_measurements(vdd)`` consolidate the
 DR-0009 running-Iq supply-current integrator bench and its ``q_a`` / ``q_b`` /
-``iq_run`` entries.  Simulator- and PDK-free.
+``iq_run`` entries.  ``fosc_meas(vdd)`` consolidates the rising-edge / frequency
+measurement triple, under the caller's timestamp names and cycle window.
+Simulator- and PDK-free.
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ INLINE_PROBE_TAPS = re.compile(
 )
 INLINE_INTEGRATOR = re.compile(r"Bint 0 qint I=-i\(VDD\)")
 INLINE_IQ_RUN_ENTRIES = re.compile(r"q_a FIND v\(qint\)|iq_run PARAM='\(q_b-q_a\)")
-INLINE_FOSC = re.compile(r"fosc PARAM='20/\(f_tb-f_ta\)'")
+INLINE_FOSC = re.compile(r"fosc PARAM='(?:\d+|\{[^}]*\})/\(\w+-\w+\)'")
 INLINE_VDD_TAG = re.compile(r"int\(round\(vdd\s*\*\s*10\)\)")
 
 FAKE_EXTRACTED_DUT = """\
@@ -154,6 +156,33 @@ def test_fosc_meas_returns_fresh_entries():
     ]
     assert first == second and first is not second
     assert all(a is not b for a, b in zip(first, second))
+
+
+def test_fosc_meas_takes_keyword_names_and_window():
+    """``ta`` / ``tb`` name the two edge-time entries; ``skip_edges`` and ``periods``
+    move both rising edges and the frequency numerator together (#698)."""
+    assert bench.fosc_meas(3.3, ta="ta", tb="tb") == [
+        {"name": "ta", "spice": ".meas tran ta WHEN v(clk)=1.6500 RISE=5", "unit": "s"},
+        {"name": "tb", "spice": ".meas tran tb WHEN v(clk)=1.6500 RISE=25", "unit": "s"},
+        {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(tb-ta)'", "unit": "Hz"},
+    ]
+    assert bench.fosc_meas(3.0, ta="ta", tb="tb", skip_edges=7, periods=13) == [
+        {"name": "ta", "spice": ".meas tran ta WHEN v(clk)=1.5000 RISE=7", "unit": "s"},
+        {"name": "tb", "spice": ".meas tran tb WHEN v(clk)=1.5000 RISE=20", "unit": "s"},
+        {"name": "fosc", "spice": ".meas tran fosc PARAM='13/(tb-ta)'", "unit": "Hz"},
+    ]
+    assert [list(e) for e in bench.fosc_meas(3.3, ta="ta", tb="tb")] == [["name", "spice", "unit"]] * 3
+    with pytest.raises(TypeError):
+        bench.fosc_meas(3.3, "ta", "tb")
+
+
+@pytest.mark.parametrize(("ta", "tb"), [
+    ("ta", "ta"), ("fosc", "tb"), ("ta", "fosc"),
+    ("TA", "ta"), ("FOSC", "tb"), ("ta", "fOsC"),
+])
+def test_fosc_meas_rejects_colliding_measurement_names(ta, tb):
+    with pytest.raises(ValueError, match="distinct"):
+        bench.fosc_meas(3.3, ta=ta, tb=tb)
 
 
 def test_integ_lines_exact_value():
