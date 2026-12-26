@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the as-drawn #676 extraction with the pin order used by the benches."""
+"""Prepare the contacted, as-drawn DUT for benches with VSS at node 0."""
 import argparse
 import hashlib
 import json
@@ -10,8 +10,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "sim" / "pvt-postlayout"))
 from pex_pvt_sweep import EXTRACT_PINS, reorder_extracted_header  # noqa: E402
+from harness.bench import PVT_SUBSTRATE_RETURN  # noqa: E402
 
-EXTRACTION = HERE / "results" / "20261226T025627Z-extract-as-drawn"
+EXTRACTION = REPO / "sim" / "pvt-postlayout" / "results" / "20261226T045955Z-extract"
 GDS = REPO / "layout" / "cells" / "rcosc_top.gds"
 
 
@@ -25,7 +26,7 @@ def prepare(extraction: Path, gds: Path, out: Path) -> None:
         raise ValueError("extraction report does not match the SPICE deck")
     dut = reorder_extracted_header(source.decode(), EXTRACT_PINS.split(","))
     with out.open("x") as f:
-        f.write(dut)
+        f.write(PVT_SUBSTRATE_RETURN + "\n" + dut)
 
 
 if __name__ == "__main__":

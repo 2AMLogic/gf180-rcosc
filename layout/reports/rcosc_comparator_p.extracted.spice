@@ -9,21 +9,21 @@
 * pin vss
 .SUBCKT rcosc_comparator_p inn inp out pb vdd vss
 * device instance $1 r0 *1 12.6,0.25 nfet
-M$1 \$3 \$8 vss vsubs nfet L=0.5U W=0.5U AS=0.235P AD=0.235P PS=1.94U PD=1.94U
+M$1 \$4 \$8 vss vss nfet L=0.5U W=0.5U AS=0.235P AD=0.235P PS=1.94U PD=1.94U
 * device instance $2 r0 *1 18.04,1 nfet
-M$2 out \$3 vss vsubs nfet L=0.5U W=2U AS=0.94P AD=0.94P PS=4.94U PD=4.94U
+M$2 out \$4 vss vss nfet L=0.5U W=2U AS=0.94P AD=0.94P PS=4.94U PD=4.94U
 * device instance $3 r0 *1 0.97,2 nfet
-M$3 \$1 \$1 vss vsubs nfet L=1U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
+M$3 \$3 \$3 vss vss nfet L=1U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
 * device instance $4 r0 *1 6.91,2 nfet
-M$4 \$8 \$1 vss vsubs nfet L=1U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
+M$4 \$8 \$3 vss vss nfet L=1U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
 * device instance $5 r0 *1 34.43,1.82 pfet
-M$5 \$1 inp \$10 vdd pfet L=0.5U W=2U AS=0.94P AD=0.52P PS=4.94U PD=2.52U
+M$5 \$3 inp \$10 vdd pfet L=0.5U W=2U AS=0.94P AD=0.52P PS=4.94U PD=2.52U
 * device instance $6 r0 *1 35.45,1.82 pfet
-M$6 \$10 inp \$1 vdd pfet L=0.5U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
+M$6 \$10 inp \$3 vdd pfet L=0.5U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
 * device instance $7 r0 *1 36.47,1.82 pfet
-M$7 \$1 inp \$10 vdd pfet L=0.5U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
+M$7 \$3 inp \$10 vdd pfet L=0.5U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
 * device instance $8 r0 *1 37.49,1.82 pfet
-M$8 \$10 inp \$1 vdd pfet L=0.5U W=2U AS=0.52P AD=0.94P PS=2.52U PD=4.94U
+M$8 \$10 inp \$3 vdd pfet L=0.5U W=2U AS=0.52P AD=0.94P PS=2.52U PD=4.94U
 * device instance $9 r0 *1 43.23,1.82 pfet
 M$9 \$8 inn \$10 vdd pfet L=0.5U W=2U AS=0.94P AD=0.52P PS=4.94U PD=2.52U
 * device instance $10 r0 *1 44.25,1.82 pfet
@@ -33,9 +33,9 @@ M$11 \$8 inn \$10 vdd pfet L=0.5U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
 * device instance $12 r0 *1 46.29,1.82 pfet
 M$12 \$10 inn \$8 vdd pfet L=0.5U W=2U AS=0.52P AD=0.94P PS=2.52U PD=4.94U
 * device instance $13 r0 *1 52.03,2 pfet
-M$13 \$3 \$8 vdd vdd pfet L=0.5U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
+M$13 \$4 \$8 vdd vdd pfet L=0.5U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
 * device instance $14 r0 *1 57.77,2 pfet
-M$14 out \$3 vdd vdd pfet L=0.5U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
+M$14 out \$4 vdd vdd pfet L=0.5U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
 * device instance $15 r0 *1 23.88,2.82 pfet
 M$15 \$10 pb vdd vdd pfet L=1U W=4U AS=1.88P AD=1.04P PS=8.94U PD=4.52U
 * device instance $16 r0 *1 25.4,2.82 pfet

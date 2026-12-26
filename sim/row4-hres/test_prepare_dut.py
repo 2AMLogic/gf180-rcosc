@@ -14,14 +14,14 @@ dut = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dut)
 
 
-def test_only_the_subcircuit_pin_order_changes(tmp_path):
+def test_prepared_dut_keeps_raw_devices_and_adds_the_contacted_substrate(tmp_path):
     source = (dut.EXTRACTION / "rcosc_top.pex.spice").read_bytes()
-    raw_header = b".SUBCKT rcosc_top clk t0 t1 t2 t3 t4 t5 t6 t7 vdd vss\n"
     bench_header = b".SUBCKT rcosc_top vdd vss clk t0 t1 t2 t3 t4 t5 t6 t7\n"
-    assert source.count(raw_header) == 1
+    assert source.count(bench_header) == 1
     path = tmp_path / "as-drawn.spice"
     subprocess.run([sys.executable, "-I", HERE / "prepare_dut.py", path], check=True)
-    expected = source.replace(raw_header, bench_header)
+    expected = dut.PVT_SUBSTRATE_RETURN.encode() + b"\n" + source
+    assert expected.splitlines().count(b"Vsubstrate_return vsubs 0 0") == 1
     assert path.read_bytes() == expected
     assert f"`{hashlib.sha256(expected).hexdigest()}`" in (HERE / "README.md").read_text()
 

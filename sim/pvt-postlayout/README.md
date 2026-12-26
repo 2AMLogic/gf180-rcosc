@@ -25,14 +25,13 @@ sim/pvt-postlayout/
 
 ```bash
 # Requires: ngspice, xschem, klt, python3, and a gf180mcuC PDK resolvable
-# the same way design/regen-netlist.sh resolves it.
-sim/pvt-postlayout/run-pex-pvt-sweep.sh
+# the same way design/regen-netlist.sh resolves it, plus the configured artifact store.
+sim/pvt-postlayout/run-pex-pvt-sweep.sh --baseline-runid 20260923T030125Z
 ```
 
 Default `--jobs` is 2 (shared hosts); grids of more than a handful of corners belong in a `klt sim` corners request (see sim/startup/README.md, Run section); this driver is for single-unit/debug use or dedicated simulation hosts.
 
-Two knobs added by issue #61, both opt-in (the default path is
-byte-identical to issue #28's flow):
+The driver accepts two options for reproducing the comparison.
 
 - `--guardrails` additionally re-verifies the current decision record's
   schematic-basis guardrails against the extracted netlist inside the same
@@ -55,16 +54,21 @@ byte-identical to issue #28's flow):
 
 ## Methodology
 
-Each of the 27 points is simulated **twice**, sharing everything (the
-`design/netlist/pvt_tb.spice` harness -- VDD/VT0..VT7 sources, transient
-measurement window) except the DUT body:
+Each of the 27 points is simulated **twice** with the supply, trim sources
+and transient measurement window from `design/netlist/pvt_tb.spice`.
 
-- **schematic side**: `design/netlist/pvt_tb.spice` unmodified -- the exact
-  netlist `sim/pvt/pvt_sweep.py` itself simulates.
-- **extracted side**: the same harness with only the embedded
-  `.subckt rcosc_top ... .ends` region swapped for `klt extract
-  --parasitics`'s own output (header pin order rewritten to match, see
-  `pex_pvt_sweep.py`'s `reorder_extracted_header` docstring).
+- **Schematic runs** use the same unmodified `design/netlist/pvt_tb.spice`
+  that `sim/pvt/pvt_sweep.py` simulates.
+- **Extracted runs** substitute the `klt extract --parasitics` DUT in
+  schematic pin order and connect its parasitic substrate to DUT VSS
+  (node 0) with `Vsubstrate_return vsubs 0 0`. The local PVT sweep, its
+  optional trim guardrails and the `klt pex` templates use the same tie.
+
+The local run's `manifest.json` records `substrate_model` as
+`ideal-vsubs-to-vss`. The `raw_extraction_sha256` identifies the archived
+`rcosc_top.pex.spice`, including its 1 TΩ shunt. The
+`extracted_harness_sha256` identifies `extracted_harness.spice`, the stored
+bench before the driver inserts the per-corner models and measurement controls.
 
 ## Why not `klt pex` / `klt sim` request JSON files verbatim
 
@@ -121,9 +125,24 @@ against `2AMLogic/klayout-tools` per `CLAUDE.md`'s friction protocol
 | `20261225T182919Z-klt-pex` | **Refused by the fleet, diagnostic only, not cited.** The first rerun of the same command on the GDS rebuilt on the manufacturing grid (issue #677, sha256 `189dc35c…`): the extraction ran on the client (`rcosc_top.pex.spice`, 99 devices) and the first leg's launch (`klt-sim-d8c9e01ddf87`, schematic side of `request_v30`) was refused three times in its 600 s capacity wait with `batch_no_capacity`: 0 vCPU running, 256 vCPU of launches in flight and 544 vCPU held by 17 other waiting launches, against the fleet's 224 vCPU Spot budget (`stderr.txt`). The job never left `pending`; `rcosc_top.klt-pex.json` is empty. |
 | `20261225T184554Z-klt-pex` | **Refused by the fleet, diagnostic only, not cited.** Same command with `--wait-for-capacity 3000`: job `klt-sim-1c2894d78d64` was refused seven times over the full 3000 s, the queue having grown to 16 vCPU running, 480 vCPU in flight and 1120 vCPU held by 35 other waiting launches (`stderr.txt`). Its client-side extraction is byte-identical to the run above's. |
 | `20261225T194100Z-klt-pex` | **Stopped while still waiting, diagnostic only, not cited.** Same command with `--wait-for-capacity 1800`, started 20:04 UTC. By then the fleet was running other tenants' jobs (112 of 224 vCPU in use), but job `klt-sim-6f64352b9e2c` was never admitted and never left `pending`; the client was stopped at 20:27 UTC when this change was committed, so `stderr.txt` records only the submission. Its extraction is byte-identical to the two runs above's. |
-| `20261225T224525Z-klt-pex` | **Refused by the fleet, diagnostic only, not cited.** The same command as the first rerun (`--wait-for-capacity 600`) on the GDS with the widened MiM top-metal jumper (issue #678, sha256 `179407db…`): the extraction ran on the client (`rcosc_top.pex.spice`; the MiM capacitor is the same device on the same nets) and the first leg's launch (`klt-sim-3b796da4897d`, schematic side of `request_v30`) was refused five times in its 600 s capacity wait with `batch_no_capacity`: 32 vCPU running, 224 vCPU of launches in flight and 800 vCPU held by 25 other waiting launches, against the fleet's 224 vCPU Spot budget (`stderr.txt`). The job never left `pending`; `rcosc_top.klt-pex.json` is empty. Against the three runs above's, the extraction differs only in the order the parasitic-star nodes of three nets are numbered in, and in the parasitics of the MiM top-plate net, where the jumper sits: every parasitic resistance of that net is 0.03 % lower, its capacitance to the substrate 0.02 % higher and its coupling capacitance to `vss` 1.6 aF (1.2 %) higher. This was the supply-tap map input before the high-sheet resistor redraw (`layout/README.md`, "Supply taps"). |
+| `20261225T213924Z-extract` | **Extraction only, not cited.** The GDS with both the #677 grid snap and the #674 implants and taps (sha256 `5db7b48d…`); the simulation launch was refused with `batch_no_capacity` (`stderr.txt`). `20261225T182200Z-extract` is the earlier #674-only extraction, of a GDS that is no longer committed. |
+| `20261225T224525Z-klt-pex` | **Refused by the fleet, diagnostic only, not cited.** The same command as the first rerun (`--wait-for-capacity 600`) on the GDS with the widened MiM top-metal jumper (issue #678, sha256 `179407db…`): the extraction ran on the client (`rcosc_top.pex.spice`; the MiM capacitor is the same device on the same nets) and the first leg's launch (`klt-sim-3b796da4897d`, schematic side of `request_v30`) was refused five times in its 600 s capacity wait with `batch_no_capacity`: 32 vCPU running, 224 vCPU of launches in flight and 800 vCPU held by 25 other waiting launches, against the fleet's 224 vCPU Spot budget (`stderr.txt`). The job never left `pending`; `rcosc_top.klt-pex.json` is empty. Against the three runs above's, the extraction differs only in the order the parasitic-star nodes of three nets are numbered in, and in the parasitics of the MiM top-plate net, where the jumper sits: every parasitic resistance of that net is 0.03 % lower, its capacitance to the substrate 0.02 % higher and its coupling capacitance to `vss` 1.6 aF (1.2 %) higher. |
+| [`20261226T020500Z-extract`](results/20261226T020500Z-extract/README.md) | Raw parasitic extraction of the combined #674 and #678 GDS (`aa52f585…`). |
+| [20261226T031609Z-extract](results/20261226T031609Z-extract/README.md) | Extraction of the gate redraw with body taps (GDS `3fe9f782…`). This extraction predates the high-sheet resistor redraw. |
+| [20261226T045955Z-extract](results/20261226T045955Z-extract/README.md) | Current GDS with high-sheet resistors and body taps (`fee9a23c…`). Supplies the tap map and as-drawn trim bench. The final PVT and trim campaign is tracked in #693. |
 
 ## `klt pex` layer (issue #70)
+
+For the final-layout PVT and trim campaign in #693, the bench models the
+contacted P+ substrate as equipotential with the DUT's `vss` pin. The PVT
+templates connect the extractor's global `vsubs` to that pin (node 0) with
+`Vsubstrate_return vsubs 0 0`. The schematic uses no `vsubs` net. The raw
+parasitic deck retains its 1 TΩ DC reference. Use the same boundary
+condition in the trim bench after confirming the final GDS substrate ties.
+Record `substrate_model: ideal-vsubs-to-vss`, the bench and the extraction
+hashes with both results. This lumped model omits substrate spreading
+resistance. The December 19 campaign below used the original extracted
+substrate boundary condition.
 
 `klt-pex/` holds the grader-readable item-7 layer (`signoff/README.md`):
 `gen_requests.py` writes three requests (one per VDD, tt/ff/ss x -40/27/85 C),
@@ -222,11 +241,10 @@ deck and `stderr.txt` are evidence, and no frequency was measured.
 
 `results/20261226T020520Z-klt-pex/` contains the extraction of the combined
 gate, grid and top-metal layout (GDS `e2820e21…`). The extracted deck
-(`6f12f68d…`) was the supply-tap input before the resistor redraw. The client could
+(`6f12f68d…`) predates the body taps. The client could
 not upload the first schematic request because its AWS submission profile was
 unavailable. The 27-point simulation report is empty.
 
-The combined gate and resistor layout (`8c4f7a17…`) has a fresh
+The combined gate and resistor layout before body taps (`8c4f7a17…`) has an
 [as-drawn extraction](../row4-hres/results/20261226T025627Z-extract-as-drawn/)
-for trim and supply-current requests. The 27-point campaign on this GDS
-remains open under #693.
+that predates the current tap map. The 27-point campaign on the current GDS remains open under #693.

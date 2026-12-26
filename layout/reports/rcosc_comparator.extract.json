@@ -1,14 +1,14 @@
 {
   "schema_version": 3,
-  "file": "/workspace/work/2amlogic-gf180-rcosc-ed3f12fc/.loom/worktrees/2amlogic-gf180-rcosc-ed3f12fc/pr-692/layout/cells/rcosc_comparator.gds",
+  "file": "layout/cells/rcosc_comparator.gds",
   "deck": "gf180mcu",
   "top": "rcosc_comparator",
   "dbu_um": 0.001,
-  "netlist_path": "/workspace/work/2amlogic-gf180-rcosc-ed3f12fc/.loom/worktrees/2amlogic-gf180-rcosc-ed3f12fc/pr-692/layout/reports/rcosc_comparator.extracted.spice",
-  "netlist_sha256": "dddc33d2b116a26028552c6efa1b8cd9207c07f008d0c5a8a697aa7c14931eb5",
+  "netlist_path": "layout/reports/rcosc_comparator.extracted.spice",
+  "netlist_sha256": "81d42b184b4dbfafb84949d2941279a84877b7430b738d259e98eb1cefba35d3",
   "status": "extracted",
   "device_count": 14,
-  "net_count": 10,
+  "net_count": 9,
   "pin_count": 6,
   "device_counts": {
     "nfet": 11,
@@ -32,9 +32,9 @@
       "class": "nfet",
       "nets": {
         "s": "vss",
-        "g": "\\$4",
+        "g": "\\$5",
         "d": "out",
-        "b": "vsubs"
+        "b": "vss"
       },
       "params": {
         "l_um": 0.5,
@@ -49,10 +49,10 @@
       "name": "$10",
       "class": "nfet",
       "nets": {
-        "s": "\\$7",
+        "s": "\\$8",
         "g": "inp",
-        "d": "\\$4",
-        "b": "vsubs"
+        "d": "\\$5",
+        "b": "vss"
       },
       "params": {
         "l_um": 0.5,
@@ -67,10 +67,10 @@
       "name": "$11",
       "class": "nfet",
       "nets": {
-        "s": "\\$7",
+        "s": "\\$8",
         "g": "inn",
-        "d": "\\$8",
-        "b": "vsubs"
+        "d": "\\$9",
+        "b": "vss"
       },
       "params": {
         "l_um": 0.5,
@@ -86,8 +86,8 @@
       "class": "pfet",
       "nets": {
         "s": "vdd",
-        "g": "\\$8",
-        "d": "\\$8",
+        "g": "\\$9",
+        "d": "\\$9",
         "b": "vdd"
       },
       "params": {
@@ -104,8 +104,8 @@
       "class": "pfet",
       "nets": {
         "s": "vdd",
-        "g": "\\$8",
-        "d": "\\$4",
+        "g": "\\$9",
+        "d": "\\$5",
         "b": "vdd"
       },
       "params": {
@@ -122,7 +122,7 @@
       "class": "pfet",
       "nets": {
         "s": "vdd",
-        "g": "\\$4",
+        "g": "\\$5",
         "d": "out",
         "b": "vdd"
       },
@@ -141,8 +141,8 @@
       "nets": {
         "s": "vss",
         "g": "ibias",
-        "d": "\\$7",
-        "b": "vsubs"
+        "d": "\\$8",
+        "b": "vss"
       },
       "params": {
         "l_um": 1.0,
@@ -157,10 +157,10 @@
       "name": "$3",
       "class": "nfet",
       "nets": {
-        "s": "\\$7",
+        "s": "\\$8",
         "g": "ibias",
         "d": "vss",
-        "b": "vsubs"
+        "b": "vss"
       },
       "params": {
         "l_um": 1.0,
@@ -177,8 +177,8 @@
       "nets": {
         "s": "vss",
         "g": "ibias",
-        "d": "\\$7",
-        "b": "vsubs"
+        "d": "\\$8",
+        "b": "vss"
       },
       "params": {
         "l_um": 1.0,
@@ -193,10 +193,10 @@
       "name": "$5",
       "class": "nfet",
       "nets": {
-        "s": "\\$7",
+        "s": "\\$8",
         "g": "ibias",
         "d": "vss",
-        "b": "vsubs"
+        "b": "vss"
       },
       "params": {
         "l_um": 1.0,
@@ -213,8 +213,8 @@
       "nets": {
         "s": "vss",
         "g": "ibias",
-        "d": "\\$7",
-        "b": "vsubs"
+        "d": "\\$8",
+        "b": "vss"
       },
       "params": {
         "l_um": 1.0,
@@ -229,10 +229,10 @@
       "name": "$7",
       "class": "nfet",
       "nets": {
-        "s": "\\$7",
+        "s": "\\$8",
         "g": "ibias",
         "d": "vss",
-        "b": "vsubs"
+        "b": "vss"
       },
       "params": {
         "l_um": 1.0,
@@ -249,8 +249,8 @@
       "nets": {
         "s": "vss",
         "g": "ibias",
-        "d": "\\$7",
-        "b": "vsubs"
+        "d": "\\$8",
+        "b": "vss"
       },
       "params": {
         "l_um": 1.0,
@@ -265,10 +265,10 @@
       "name": "$9",
       "class": "nfet",
       "nets": {
-        "s": "\\$7",
+        "s": "\\$8",
         "g": "ibias",
         "d": "vss",
-        "b": "vsubs"
+        "b": "vss"
       },
       "params": {
         "l_um": 1.0,
@@ -282,17 +282,17 @@
   ],
   "nets": [
     {
-      "name": "\\$4",
+      "name": "\\$5",
       "pin": false,
       "device_count": 4
     },
     {
-      "name": "\\$7",
+      "name": "\\$8",
       "pin": false,
       "device_count": 10
     },
     {
-      "name": "\\$8",
+      "name": "\\$9",
       "pin": false,
       "device_count": 4
     },
@@ -324,17 +324,10 @@
     {
       "name": "vss",
       "pin": true,
-      "device_count": 9
-    },
-    {
-      "name": "vsubs",
-      "pin": false,
-      "device_count": 11
+      "device_count": 20
     }
   ],
-  "warnings": [
-    "kept 1 net(s) internal: not in the declared pin set (--pins / layout.declared_pins) (vsubs) -- issue #514"
-  ],
+  "warnings": [],
   "black_box_regions": [],
   "abstracted_cells": [],
   "unmodelled_poly": [],
@@ -358,7 +351,7 @@
       }
     },
     "input": {
-      "content_hash": "sha256:a18edcbcdba5ff0b1de7aa30586addf658dcf175a2467bf027546061c7d295f8"
+      "content_hash": "sha256:1f19b65e9a0600468eae3ed39dab4e92b1ae34d93fb3150be09039e023c1f1f5"
     }
   },
   "parasitics": null,

@@ -11,14 +11,25 @@ a strap may land; this bench says what the metal it lands on carries.
   extraction of it and resolves each supply net into its taps (`layout/power/rcosc_top.supply-taps.json`):
   the rail, and per riser under the rail (one Metal2 polygon, under one or
   more Via2 cuts: the tap's `via2_cuts`) the riser and the device
-  terminals that riser alone feeds. It fails unless every tap's metal is its
-  own, the taps and the rail are the whole net, and every supply terminal of
-  the deck is fed by exactly one tap. So a tap's current is the sum of its
-  terminals' currents by Kirchhoff's current law; no metal resistance enters.
-- **Currents**: `gen_tap_iq_requests.py` writes a probed copy of that
-  extraction in which every tap's current is integrated on its own 1 nF
-  capacitor over the same 20-period window as the running-Iq bench
-  (`sim/iq-attribution`, DR-0044): each star arm under a tap gets its own 0 V
+  terminals that riser alone feeds. The tracer requires exclusive metal
+  paths and checks each body feed through a Contact cut. It locates each
+  PMOS in a connected n-well. NMOS and resistor bulks share the substrate,
+  so the map lists those terminals once in `shared_substrate` along with
+  the risers whose Metal1 reaches P+ COMP outside the wells.
+- **Substrate return.** On the contacted layout the EM bench uses
+  `ideal-vsubs-to-vss`. The extraction puts 45 parasitic capacitors
+  (2.250 pF total) on global `vsubs`, with a 1 TΩ DC reference. Five risers
+  contact the P+ substrate on `vss`. The probed copy lumps those ties into
+  one ideal short from `vsubs` to the DUT's `vss` pin and integrates the
+  current through it with the substrate bulk currents. This assumes an
+  equipotential substrate. The extraction gives no spreading resistances
+  to determine the split between the five risers. The raw extraction
+  retains the original circuit. The final PVT and trim campaign in #693
+  uses the same boundary condition (see `sim/pvt-postlayout/README.md`).
+- **Currents**: `gen_tap_iq_requests.py` writes a probed copy of the
+  extraction. Each tap's exclusive current and the shared return have
+  separate 1 nF integrators over the same 20-period window as the running-Iq
+  bench (`sim/iq-attribution`, DR-0044). Each star arm gets its own 0 V
   source, so no two arms share a node and the parasitic network is not
   perturbed. One `klt sim` request per trim code and process at 3.6 V, on the
   batch fleet; or, with `--units`, one request for a whole set, so that one
@@ -47,10 +58,15 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
   cuts taken to share its current equally; no derating of a via array is
   applied), its Metal2 riser at its narrowest width and each Via1 cut
   under the riser; per net, every rail segment between two taps and the pin
-  path, the pin's Via2 by the pin tap's cut count. The tracer follows each
-  tap's metal down to the contacts that feed its
-  terminals, inside the sub-cells, so it knows which tap carries each
-  terminal's current; it does not rate what that metal is below the riser.
+  path, the pin's Via2 by the pin tap's cut count. The net sum includes
+  the shared current once. A path carrying all of the shared return includes
+  that current in its rating. A path carrying only some of it has an
+  unresolved current and ratio. For this layout that includes the first
+  five `vss` risers, their vias, the pin Via2 and the rail segments between
+  those risers. The pin riser above Via2 carries the full net total.
+  The JSON lists `unresolved_elements`, reports `shared_substrate_ua` beside
+  exclusive `taps_ua` and gives a null combined pin ratio when either net
+  is unresolved. `pin_via2_ratio85_by_net` retains each known ratio.
   Not rated, and no claim is made about them: the width of the Metal1 (and
   any further Metal2) between a tap's Via1 cuts and its contacts inside
   `rcosc_bias`, `rcosc_trim_bank`, `rcosc_comparator` and
@@ -62,29 +78,37 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 
 ## The taps of the committed layout
 
-The as-drawn deck is `sim/row4-hres/results/20261226T025627Z-extract-as-drawn/rcosc_top.pex.spice`.
-Its extraction report pins GDS `8c4f7a17107b…`. The generator reorders the
-top-level pins to match the bench before adding probes. Every riser is 0.42 um wide at
-its narrowest and every Via2 on a rail is one 0.26 um cut. The latch devices'
+The deck is `sim/pvt-postlayout/results/20261226T045955Z-extract/rcosc_top.pex.spice`,
+extracted from the committed GDS. The measurements below cover the previous
+layout (deck `20261219T162816Z-klt-pex`, before #674). The current layout
+awaits a new EM run. Its 46 NMOS bodies and 13 resistor bulks form the
+`vss_substrate` measurement together with the parasitic return. The five P+ feeds are `vss_t00` through
+`vss_t04`. A cell boundary cannot determine their current split.
+The refused 36-cell request in `results/20261225T175900Z-tap-iq-gate675/`
+used the earlier pre-grid-snap gate redraw (`b52a8df8…`).
+
+The table lists exclusive terminals. Contact counts include body-tap cuts.
+Every riser is 0.42 um wide at its narrowest and every Via2 on a rail is
+one 0.26 um cut. The latch devices'
 risers look 2.18 um (`vdd`) or 2.03 um (`vss`) wide in a bounding box, but
 only a 0.42 um tall foot at the device is that wide; the column above it is
 0.42 um over the whole run.
 
 | Tap | Via2 at x (um) | Feeds | Via1 cuts | Contact cuts |
 |---|---|---|---|---|
-| `vdd_t00` | 0.210 | the `vdd` pin riser: the bias block (RBA's supply end, two pfet sources, their bodies) | 5 | 7 |
+| `vdd_t00` | 0.210 | the `vdd` pin riser: the bias block (RBA's supply end, two pfet sources, their bodies) | 5 | 15 |
 | `vdd_t01` | 421.520 | the trim bank's `p` pad: RFIX's supply end | 2 | 1 |
-| `vdd_t02` | 841.115 | the trim bank's `vdd` pad: eight inverter pfet sources and sixteen pfet bodies | 10 | 12 |
-| `vdd_t03` | 879.795 | comparator-H: three pfet sources and bodies | 5 | 7 |
-| `vdd_t04` | 928.425 | comparator-L: four pfet sources, and the bodies of its four pfets and eight nfets | 5 | 9 |
+| `vdd_t02` | 841.115 | trim bank `vdd` pad (eight inverter pfet sources and sixteen pfet bodies) | 10 | 52 |
+| `vdd_t03` | 879.795 | comparator-H (three pfet sources and three pfet bodies) | 5 | 16 |
+| `vdd_t04` | 928.425 | comparator-L (four pfet sources, two pfet drains and fourteen pfet bodies) | 5 | 46 |
 | `vdd_t05` | 1002.145 | latch pfet `X$70`'s source | 1 | 1 |
 | `vdd_t06` | 1013.625 | latch pfet `X$72`'s source | 1 | 1 |
-| `vdd_t07` | 1027.575 | the latch's well tap: four pfet bodies | 1 | 4 |
-| `vss_t00` | 314.850 | the `vss` pin riser: the bias block (two nfet sources, two resistor ends) | 5 | 4 |
-| `vss_t01` | 441.490 | the trim bank's `vss` pad: eight inverter nfet sources | 9 | 8 |
-| `vss_t02` | 846.895 | comparator-H: the buffer nfet's source and the eight-finger tail array | 3 | 6 |
-| `vss_t03` | 911.605 | comparator-L: four nfet sources | 5 | 4 |
-| `vss_t04` | 974.945 | the discharge switch's source: the timing capacitor's discharge | 1 | 1 |
+| `vdd_t07` | 1027.575 | four latch pfet bodies | 1 | 16 |
+| `vss_t00` | 314.850 | bias block on the `vss` pin riser (two nfet sources, two resistor ends) | 5 | 75 |
+| `vss_t01` | 441.490 | trim bank `vss` pad (eight inverter nfet sources) | 9 | 48 |
+| `vss_t02` | 846.895 | comparator-H (the buffer nfet's source, eight tail-array source/drain terminals) | 3 | 40 |
+| `vss_t03` | 911.605 | comparator-L (four nfet sources) | 5 | 18 |
+| `vss_t04` | 974.945 | top-level discharge switch's source | 1 | 16 |
 | `vss_t05` to `vss_t08` | 980.385 to 996.705 | the four latch nfets' sources | 1 each | 1 each |
 | `vss_t09` | 1032.855 | the timing capacitor's other plate | 1 | 0 |
 
@@ -103,8 +127,8 @@ temperatures). The generator writes the input hashes to `dut.txt` and
 requires the same provenance when adding requests to an existing run.
 
 ```bash
-uv run --no-project --with 'klayout==0.30.12' python3 -I layout/power/supply_taps.py \
-  --deck sim/row4-hres/results/20261226T025627Z-extract-as-drawn/rcosc_top.pex.spice \
+uv run --no-project --with klayout python3 -I layout/power/supply_taps.py \
+  --deck sim/pvt-postlayout/results/20261226T045955Z-extract/rcosc_top.pex.spice \
   --out layout/power/rcosc_top.supply-taps.json --check
 run="sim/supply-em/results/$(date -u +%Y%m%dT%H%M%SZ)-tap-iq"
 codes=0x00,0x4D,0x80,0xA3,0xBC,0xC0,0xE0,0xF0,0xFF
@@ -136,21 +160,11 @@ mkdir "$run" && python3 -I sim/supply-em/gen_tap_iq_requests.py "$run"
 `em_report.py` takes one artifact directory and accepts additional directories
 via `--also`. Each directory's parent must contain the run's original
 `dut.txt`, with a `tap_map_sha256` that matches the selected map file. The
-report rejects a missing or mismatched hash and duplicate cells. A set
+GDS hash, deck hash, probe groups and substrate model must also agree.
+The report rejects missing or mismatched provenance and duplicate cells. A set
 request's unit gets its trim code from its `supply_v` on `VT0`..`VT7`.
 
-## Historical EM runs on the December 19 extraction
-
-The combined layout awaits its own current measurements. The refused
-36-cell request in `results/20261225T175900Z-tap-iq-gate675/` used the
-pre-grid-snap GDS (`b52a8df8…`).
-
-The December 24 runs below measured GDS `2452839b6f43…` with the map from
-commit `427cea415`. To reproduce their combined report, extract the original
-map with
-`git show 427cea415:layout/power/rcosc_top.supply-taps.json > historical-map.json`
-and pass `--map historical-map.json` with the three artifact directories
-listed in the archived `table.md`.
+The historical replay command below selects the archived map for the three December 24 runs.
 
 - `results/20261224T043910Z-tap-iq-w25r20/`: nine trim codes (`0x00`, `0x4D`,
   `0x80`, `0xA3`, `0xBC`, `0xC0`, `0xE0`, `0xF0`, `0xFF`) at `ff` and `tt`,
@@ -215,7 +229,20 @@ listed in the archived `table.md`.
     queued, b's and c's among them, were cancelled by `cancel-abandoned.sh`
     (`cancelled_jobs.txt`).
 
-## Measured EM limits on GDS `2452839b6f43…`
+## Results on the previous layout
+
+The three runs used the pre-implant extraction with its original substrate
+boundary condition (`as-extracted`). Their `dut.txt` files pin the map
+archived from commit `95d04cd89`, SHA-256
+`ee99357ce75bfdf2c0381c589a109e80ea9319b9efc3ff8ae1efd59a17900f75`.
+To replay all 36 cells from the repository root, run
+
+```sh
+python3 -I sim/supply-em/em_report.py sim/supply-em/results/20261224T043910Z-tap-iq-w25r20/art /tmp/tap-table.md \
+  --also sim/supply-em/results/20261224T074700Z-tap-iq-w25r20/art \
+  --also sim/supply-em/results/20261224T150500Z-tap-iq-w25r20/art-units-e \
+  --map sim/supply-em/maps/20261224-tap-iq-w25r20.json --json /tmp/tap-verdict.json
+```
 
 `results/20261224T150500Z-tap-iq-w25r20/table.md`, all three runs, 36 cells. At the
 graded corner, `ff` / 3.6 V / 85 C (uA; a ratio is against the 85 C limit):
@@ -307,6 +334,7 @@ for the request generator (probed deck, sign per net, one request per code
 and process, the set request: one unit per cell, its code on the trim
 sources, the same measurements as the per-code request) and the report
 (limit arithmetic, the current law, the sum check, cells joined from two
-directories and a duplicate refused, the pin Via2 by code, a set request's
-units keyed by the code their trim sources encode). `layout/power/test_supply_taps.py` covers the tracer on a
+directories and a duplicate refused, the pin Via2 by code, shared substrate
+accounting and unresolved paths, a set request's units keyed by the code
+their trim sources encode). `layout/power/test_supply_taps.py` covers the tracer on a
 synthetic net and on the committed GDS; it needs the `klayout` module.

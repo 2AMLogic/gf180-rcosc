@@ -73,8 +73,12 @@ DR-0056 calibration codes from its interior scans. The fleet refusal yielded
 no trim codes.
 
 Calibration, stage and running Iq on the **scaled-ladder P3 model** of the
-combined gate, resistor and top-metal layout (`8c4f7a17…`) are still owed. Trim calibration at the as-drawn
-resistor lengths also remains outstanding and requires a separate run on that DUT.
+gate, resistor and top-metal layout (`8c4f7a17…`) remain unmeasured. To reproduce
+that setup, use the procedure below at commit `aabf34fde`. On the layout
+with body taps, #693 tracks the final-layout PVT and trim campaign. Its
+as-drawn trim bench now connects global `vsubs` to DUT `vss` with the same
+boundary condition as the PVT bench. See [the as-drawn procedure](../row4-hres/README.md). The as-drawn resistor lengths require
+a separate run from the scaled P3 model.
 
 1. From the repo root, extract the committed GDS with the pinned layout toolchain.
    Substitute fresh paths for `EXTRACT`, `SRCDIR`, `RUNDIR` and `SCRATCH` below.

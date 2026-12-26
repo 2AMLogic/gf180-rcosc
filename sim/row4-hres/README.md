@@ -1,15 +1,15 @@
 # sim/row4-hres - post-layout evidence on the redrawn high-sheet resistors (issue #676)
 
 **Rows 1–4 still need measurements on the committed layout.** The
-current `layout/cells/rcosc_top.gds` includes the MOS gate redraw (#675),
+current `layout/cells/rcosc_top.gds` includes the #674 body taps, the MOS gate redraw (#675),
 the manufacturing-grid snap
 ([#677](https://github.com/2AMLogic/gf180-rcosc/issues/677)) and widened MiM top-metal jumper (#678). Its SHA-256 is
-`8c4f7a17107b916fbed4f9617dc23bbf1c31167ad50867903c707dfffbe26a50`.
+`fee9a23ca30a63305dbaed250cd2734407efa347718dd7dc330fcafc03e68920`.
 
 The as-drawn extraction identifies 13 `ppolyf_u_1k` resistors, including the
-3.440 µm RFIX. The row 1–4 benches use this deck with only its top-level pin
-list reordered. The supply-tap map uses the raw deck.
-[Combined extraction](results/20261226T025627Z-extract-as-drawn/)
+3.440 µm RFIX. The row 1–4 benches use this deck in schematic pin order with the `ideal-vsubs-to-vss`
+boundary condition applied at testbench scope. The supply-tap map uses the raw deck.
+[Combined extraction](../pvt-postlayout/results/20261226T045955Z-extract/)
 
 All 15 December 26 calibration uploads stopped because the worker lacked
 the `batch-runner-submit` profile. That attempt used the resistor and jumper
@@ -81,9 +81,9 @@ profile and a fleet-compatible `klt` client. The worker service exports
 Set it to that script in the 2am checkout when running from an interactive
 shell. The preparation step checks the GDS and raw SPICE hashes against the
 extraction report. It writes a fresh
-deck with the positional pin order used by the calibration, stage and item 5
+deck that connects the parasitic substrate to DUT VSS and uses the positional pin order used by the calibration, stage and item 5
 benches. The expected deck SHA-256 is
-`eb766bd1c25c49d5753edc80ba8f01de97b7265f6ca2aa516133f60c3d64a17f`.
+`454c5002332353cbd3123c1af14fc726512ce3cb43b0145a5f5735e6614a1498`.
 
 Start the 27 °C, 3.3 V calibration around the codes from the earlier as-drawn
 bank. These are scan centers only. Require an exact 48 MHz hit or two

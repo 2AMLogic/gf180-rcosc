@@ -60,6 +60,10 @@ CONTACT = (33, 0)
 PPLUS = (31, 0)
 SAB = (49, 0)
 NWELL = (21, 0)
+COMP = (22, 0)
+NPLUS = (32, 0)
+PPLUS = (31, 0)
+CONTACT = (33, 0)
 
 # BEOL stack (EXTRACTION_DECK.metals / .vias / .metal_labels, decks/gf180mcu.py).
 VIA1 = (35, 0)
@@ -117,6 +121,25 @@ MIM_PLATE_MARGIN_UM = 1.0
 #: Minimum spacing from the MiM virtual bottom plate to any other Metal4:
 #: mim.space.1 ("MIMTM.1", 1.2 um). Drawn with margin.
 MIM_KEEPOUT_UM = 2.0
+
+# -- source/drain implant and body taps (issue #674) ------------------------
+# `klt gen` at the geometry pin draws no Nplus/Pplus, so both are drawn here.
+
+#: Implant extension beyond a transistor's COMP. >= 0.16um (NP.5b/PP.5b) and,
+#: >= 0.23um around the channel (NP.5a/PP.5a).
+MOS_IMPLANT_MARGIN_UM = 0.23
+#: Implant extension beyond a body tap's COMP (NP.5di/PP.5dii: 0.16um).
+TAP_IMPLANT_MARGIN_UM = 0.16
+#: y of every body tap's COMP, below the device row (rows sit on y = 0). The top
+#: keeps the tap's implant >= 0.32um from any channel (NP.12/PP.12).
+TAP_COMP_Y0_UM = -1.40
+TAP_COMP_Y1_UM = -0.80
+TAP_Y_UM = (TAP_COMP_Y0_UM + TAP_COMP_Y1_UM) / 2.0  # contact row and strap
+#: Bottom edge of a PMOS group's n-well, clear of its n+ taps (DF.4d: 0.12um).
+NWELL_Y0_UM = -1.90
+CONTACT_SIZE_UM = 0.22  # contact.width.1
+CONTACT_PITCH_UM = 0.50  # CO.2: space >= 0.25um
+CONTACT_INSET_UM = 0.10  # >= comp enclosure of contact, 0.07um
 
 
 # -- MOS gate geometry under the 0.4.0 pin (issue #675) ------------------------
@@ -219,6 +242,9 @@ class Placed:
     x0_um: float
     y0_um: float
     ports: dict[str, Port] = field(default_factory=dict)
+    #: Bounding box of the cell's drawn COMP in the composing layout's frame
+    #: (`None` for a resistor, which has none).
+    comp_um: tuple[float, float, float, float] | None = None
 
     def port_abs(self, port_name: str) -> tuple[float, float, float]:
         """(x_um, y_um, width_um) of `port_name` in the composing layout's
@@ -276,7 +302,14 @@ class Composer:
             p["name"]: Port(p["x_um"], p["y_um"], p["width_um"])
             for p in resp["ports"]
         }
-        return Placed(x0_um, y0_um, ports)
+        comp = placed_cell.bbox_per_layer(self.layout.layer(*COMP))
+        comp_um = None
+        if not comp.empty():
+            comp_um = (
+                x0_um + comp.left * DBU_UM, y0_um + comp.bottom * DBU_UM,
+                x0_um + comp.right * DBU_UM, y0_um + comp.top * DBU_UM,
+            )
+        return Placed(x0_um, y0_um, ports, comp_um)
 
     def peek_bbox(self, generator: str, params: dict) -> tuple[float, float, float, float]:
         """Run `klt gen <generator>` with `params` and return its bbox
@@ -484,6 +517,63 @@ class Composer:
             self.draw_box(
                 metal_layer, x_um - half, y_um - half, x_um + half, y_um + half
             )
+
+    # -- implant + body taps (hand-drawn, issue #674) -----------------------
+
+    def add_implant(
+        self,
+        layer: tuple[int, int],
+        comp_um: tuple[float, float, float, float],
+        margin_um: float,
+    ) -> None:
+        """Cover `comp_um` with `layer` (Nplus or Pplus), extended `margin_um`
+        on every side and snapped outward to the 5nm manufacturing grid.
+
+        Drawn in this composer's own top cell, never into the imported
+        generator cell, which KLayout may re-evaluate (see `place_gds`)."""
+        x0, y0, x1, y1 = (_um_to_dbu(v) for v in comp_um)
+        m = _um_to_dbu(margin_um)
+        g = _um_to_dbu(MANUFACTURING_GRID_UM)
+        self.top.shapes(self.layout.layer(*layer)).insert(
+            kdb.Box(
+                (x0 - m) // g * g, (y0 - m) // g * g,
+                -((-x1 - m) // g) * g, -((-y1 - m) // g) * g,
+            )
+        )
+
+    def add_body_tap(self, implant: tuple[int, int], x0_um: float, x1_um: float) -> None:
+        """Draw one body tap below the device row, spanning `x0_um`..`x1_um`:
+        COMP, its implant (`PPLUS` = substrate tap, `NPLUS` = n-well tap) and
+        a row of contacts. `add_tap_strap` supplies the Metal1."""
+        x0 = snap_um(x0_um)
+        x1 = snap_um(x1_um)
+        self.draw_box(COMP, x0, TAP_COMP_Y0_UM, x1, TAP_COMP_Y1_UM)
+        self.add_implant(
+            implant, (x0, TAP_COMP_Y0_UM, x1, TAP_COMP_Y1_UM), TAP_IMPLANT_MARGIN_UM
+        )
+        usable = x1 - x0 - 2 * CONTACT_INSET_UM - CONTACT_SIZE_UM
+        assert usable >= 0, f"tap {x0}..{x1} is too narrow for a contact"
+        count = int(usable / CONTACT_PITCH_UM + 1e-9) + 1
+        half = CONTACT_SIZE_UM / 2.0
+        first = x0 + CONTACT_INSET_UM
+        for i in range(count):
+            cx = first + i * CONTACT_PITCH_UM
+            self.draw_box(
+                CONTACT, cx, TAP_Y_UM - half, cx + CONTACT_SIZE_UM, TAP_Y_UM + half
+            )
+
+    def add_tap_strap(
+        self, spans_um: list[tuple[float, float]], feed_x_um: float, feed_y_um: float
+    ) -> None:
+        """Join the taps at `spans_um` with one Metal1 strap and feed it from
+        (feed_x_um, feed_y_um), a point on the supply's own Metal1, with a
+        straight vertical drop."""
+        half = WIRE_WIDTH_UM / 2.0
+        x = snap_um(feed_x_um)
+        lo = min([snap_um(a) for a, _ in spans_um] + [x - half])
+        hi = max([snap_um(b) for _, b in spans_um] + [x + half])
+        self.wire_segment(lo, TAP_Y_UM, hi, TAP_Y_UM, WIRE_WIDTH_UM)
+        self.wire_segment(x, TAP_Y_UM - half, x, snap_um(feed_y_um), WIRE_WIDTH_UM)
 
     # -- MiM capacitor (hand-drawn: `klt gen cap_array` has no gf180mcu plates)
 

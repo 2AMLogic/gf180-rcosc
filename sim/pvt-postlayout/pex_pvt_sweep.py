@@ -6,30 +6,16 @@ Re-runs the corner-endpoint subset of `sim/pvt/pvt_sweep.py`'s PVT campaign
 -- process = {tt, ff, ss} x temperature = {-40, +27, +85} C x
 VDD = {3.0, 3.3, 3.6} V, 27 points -- against a parasitic-annotated netlist
 extracted from the full-hierarchy `layout/cells/rcosc_top.gds` (issue #27),
-at the fixed post-#24 (DR-0009) single-code post-trim methodology's own
-calibration code (the `posttrim_spec` code from the reference corner's own
-27 C/3.3 V calibration against the ratified 48.000 MHz target -- currently
-`0xC0`, read from the most recent `sim/pvt/results/<runid>/manifest.json`
-rather than hardcoded, so this driver tracks whichever code the schematic
-campaign most recently calibrated, not a stale copy).
+at the schematic campaign's TT, 27 C, 3.3 V calibration code for the
+ratified 48.000 MHz target. Select the campaign with `--baseline-runid`;
+`20260923T030125Z` gives code `0xA3`.
 
-Each of the 27 points is simulated **twice**, sharing everything except the
-DUT body:
-
-- schematic side: `design/netlist/pvt_tb.spice` (from `design/pvt_tb.sch`),
-  byte-identical to what `sim/pvt/pvt_sweep.py` itself simulates -- this
-  doubles as a self-consistency check against the already-committed
-  schematic-level campaign (see `--baseline-runid`).
-- extracted side: the same `pvt_tb.spice` harness (VDD/VT0..VT7 sources,
-  `XXDUT` instantiation) with only the embedded `.subckt rcosc_top ...
-  .ends` body swapped for `klt extract --parasitics`'s own output --
-  mirroring `klt pex`'s documented "swap the one DUT `.include`" contract
-  (see this directory's README for why `klt pex`/`klt sim`'s JSON request
-  contract was not used verbatim -- `klt pex` has no `--deck-option`/
-  `--pins` passthrough, so it cannot select this design's non-default
-  resistor/MiM-cap flavours; using it anyway would extract against the
-  *wrong* MiM density and silently invalidate every delta this script
-  reports).
+Each point is simulated twice with the same drive and measurement window.
+The schematic side uses `design/netlist/pvt_tb.spice` as in `sim/pvt/`.
+The extracted side substitutes the `klt extract --parasitics` DUT in
+schematic pin order and connects substrate node `vsubs` to DUT VSS
+(node 0). The local sweep, its trim guardrails and the `klt pex` templates
+share this substrate model.
 
 Evidence is APPEND-ONLY (CLAUDE.md), following the exact `sim/pvt/`
 convention: a fresh UTC run id, `sim/pvt-postlayout/corners/<runid>/` (raw
@@ -82,6 +68,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "sim" / "pvt"))
 import pvt_sweep as base  # noqa: E402  (sys.path must be set up first)
 sys.path.insert(0, str(REPO_ROOT / "sim"))
+from evidence_common import sha256_file, sha256_text  # noqa: E402
+from harness.bench import PVT_SUBSTRATE_MODEL, PVT_SUBSTRATE_RETURN  # noqa: E402
 import pdk_provenance  # noqa: E402  shared PDK-revision helper (#65)
 import evidence_stage  # noqa: E402  scratch staging + artifact store (#196)
 
@@ -177,13 +165,10 @@ def find_rcosc_top_header(lines: list[str], missing: str) -> tuple[int, str, lis
     raise SystemExit(missing)
 
 
-def extract_rcosc_top_block(text: str) -> tuple[str, str, list[str]]:
+def extract_rcosc_top_block(text: str) -> tuple[list[str], list[str], list[str]]:
     """Split `text` (a `.subckt rcosc_top ... .ends` region, possibly
     followed by unrelated sibling `.subckt` blocks) into
-    ``(pins_in_order, body_lines, pin_list)``.
-
-    Returns the header's own pin list (order-preserving) and the full list
-    of body lines between the header and its matching `.ends`.
+    ``(pins_in_order, block_including_header_and_ends, all_lines)``.
     """
     lines = text.splitlines()
     start, _name, pins = find_rcosc_top_header(
@@ -226,6 +211,18 @@ def reorder_extracted_header(extracted_text: str, pin_order: list[str]) -> str:
         )
     lines[i] = f".SUBCKT {name} " + " ".join(pin_order)
     return "\n".join(lines) + "\n"
+
+
+def build_extracted_harness(schematic: str, raw_extraction: str) -> str:
+    """Swap in the extracted DUT and tie its substrate at testbench scope."""
+    pins, schematic_block, _ = extract_rcosc_top_block(schematic)
+    stripped, count = strip_capacitor_model_annotations(raw_extraction)
+    if count:
+        print(f"== stripped {count} capacitor model-flavour annotation(s) for ngspice ==", flush=True)
+    dut = reorder_extracted_header(stripped, pins).rstrip("\n")
+    return schematic.replace(
+        "\n".join(schematic_block), f"{PVT_SUBSTRATE_RETURN}\n{dut}", 1
+    )
 
 
 def run_extract(out_dir: Path) -> tuple[Path, dict]:
@@ -885,35 +882,10 @@ def main() -> None:
     )
 
     schematic_text = PVT_TB.read_text()
-    pins, top_block_lines, _all_lines = extract_rcosc_top_block(schematic_text)
-    print(f"== schematic rcosc_top pin order: {pins} ==", flush=True)
-
     extracted_spice, extract_report = run_extract(res_dir)
-    raw_extracted_text = extracted_spice.read_text()
-    stripped_text, n_stripped = strip_capacitor_model_annotations(raw_extracted_text)
-    if n_stripped:
-        print(
-            f"== stripped {n_stripped} non-simulatable capacitor model-flavour "
-            "annotation(s) from the extracted netlist (see pex_pvt_sweep.py's "
-            "CAP_MODEL_TAG_RE docstring) ==",
-            flush=True,
-        )
-        extracted_spice.write_text(stripped_text)
-    extracted_text = reorder_extracted_header(stripped_text, pins)
-
-    # Build the extracted-side harness: byte-identical pvt_tb.spice except
-    # the embedded '.subckt rcosc_top ... .ends' region is replaced by the
-    # PEX netlist's own subckt (header reordered to match). Any sibling
-    # '.subckt rcosc_bias/...' blocks that originally followed are left in
-    # place, unreferenced -- an unused .subckt declaration is inert in
-    # ngspice, and leaving them keeps this a single contiguous-region
-    # substitution rather than a line-by-line rewrite.
-    top_block_text = "\n".join(top_block_lines)
-    if top_block_text not in schematic_text:
-        sys.exit("ERROR: could not locate the exact rcosc_top block to substitute")
-    extracted_side_text = schematic_text.replace(
-        top_block_text, extracted_text.rstrip("\n"), 1
-    )
+    extracted_side_text = build_extracted_harness(schematic_text, extracted_spice.read_text())
+    (res_dir / "extracted_harness.spice").write_text(extracted_side_text)
+    sides = [("schematic", schematic_text), ("extracted", extracted_side_text)]
 
     points = [
         base.Point(p, t, v, code)
@@ -925,10 +897,7 @@ def main() -> None:
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
         futures = {}
-        for side, text in (
-            ("schematic", schematic_text),
-            ("extracted", extracted_side_text),
-        ):
+        for side, text in sides:
             for pt in points:
                 fut = pool.submit(
                     run_point, side, text, pt, model_dir, build_dir, corner_dir, runid
@@ -949,7 +918,7 @@ def main() -> None:
     guard = None
     if args.guardrails:
         guard = run_guardrail_passes(
-            sides=[("schematic", schematic_text), ("extracted", extracted_side_text)],
+            sides=sides,
             model_dir=model_dir,
             build_dir=build_dir,
             corner_dir=corner_dir,
@@ -1026,6 +995,9 @@ def main() -> None:
             EXTRACT_PINS,
             "--parasitics",
         ],
+        "substrate_model": PVT_SUBSTRATE_MODEL,
+        "raw_extraction_sha256": sha256_file(extracted_spice),
+        "extracted_harness_sha256": sha256_text(extracted_side_text),
         "extract_parasitic_model": extract_report.get("parasitics", {}).get("model"),
         "schematic_baseline_runid": baseline_id,
         "process_corners": {k: list(base.PROCESS_CORNERS[k]) for k in PEX_PROCESSES},

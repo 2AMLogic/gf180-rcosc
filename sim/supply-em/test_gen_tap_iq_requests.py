@@ -114,6 +114,8 @@ def test_generate_writes_one_request_per_code_and_process(tmp_path, monkeypatch)
     assert "VT0 t0 0 DC 3.6" in tb and "VT1 t1 0 DC 0" in tb and "I=-i(VDD)" in tb
     rec = (run / "dut.txt").read_text()
     assert f"source_dut_sha256: {gen.hashlib.sha256(deck.read_bytes()).hexdigest()}" in rec
+    assert "substrate_model: as-extracted" in rec
+    assert "Vsubstrate_return" not in (run / "rcosc_top_probed.spice").read_text()
 
 
 def _map_at(tmp_path):
@@ -215,3 +217,56 @@ def test_a_set_request_is_one_job_with_each_cell_a_unit_and_its_code_on_the_trim
         "both forms probe the same deck"
     with pytest.raises(AssertionError, match="listed twice"):
         gen.generate_set(tmp_path / "again", cells + [cells[0]], map_path=_map_at(tmp_path), deck=deck)
+
+
+def test_the_default_deck_is_the_one_the_committed_tap_map_was_built_from():
+    want = gen.load_map(gen.MAP)["deck_sha256"]
+    assert gen.hashlib.sha256(gen.DUT.read_bytes()).hexdigest() == want, "repoint DUT with the tap map"
+
+
+def test_both_benches_record_and_measure_the_lumped_parasitic_return(tmp_path):
+    per, units = tmp_path / "per", tmp_path / "units"
+    gen.generate(per, codes=(0xFF,), procs=("ff",))
+    gen.generate_set(units, [(0xFF, "ff", 85)])
+    for run, bench in [(per, "tb_cFF_v36.spice"), (units, gen.SET_NETLIST)]:
+        assert '.include "rcosc_top_probed.spice"' in (run / bench).read_text()
+        assert "XXDUT vdd 0 clk" in (run / bench).read_text()
+        assert "substrate_model: ideal-vsubs-to-vss" in (run / "dut.txt").read_text()
+        lines = (run / "rcosc_top_probed.spice").read_text().splitlines()
+        assert lines.count("Vsubstrate_return vsubs vss 0") == 1
+        measured = [line for line in lines if "i(Vsubstrate_return)" in line]
+        assert len(measured) == 1 and measured[0].startswith("Bint_vss_substrate ")
+        assert measured[0].endswith("+i(Vsubstrate_return))")
+
+
+def test_regeneration_cannot_relabel_an_existing_runs_substrate_model(tmp_path):
+    gen.generate(tmp_path, codes=(0xFF,), procs=("ff",))
+    path = tmp_path / "dut.txt"
+    old = path.read_text().split("substrate_model:")[0]
+    path.write_text(old)
+    with pytest.raises(ValueError, match="Use a new run directory"):
+        gen.generate_set(tmp_path, [(0xFF, "ff", 85)])
+    assert path.read_text() == old and not (tmp_path / gen.SET_REQUEST).exists()
+
+
+def test_substrate_arms_share_one_integrator_on_the_committed_deck():
+    data = gen.load_map()
+    vss = data["nets"]["vss"]
+    shared = vss["shared_substrate"]
+    assert shared["risers"] == [f"vss_t{k:02d}" for k in range(5)]
+    assert len(shared["fed_terminals"]) == 59
+    assert all(t[3] == "bulk" for t in shared["fed_terminals"])
+    assert all(t[3] != "bulk" for tap in vss["taps"] for t in tap["fed_terminals"])
+    text, pins = gen.probed_dut(gen.DUT.read_text(), data)
+    assert pins.count("pq_vss_substrate") == 1
+    assert [m["name"] for m in gen.measurements(pins)].count("i_vss_substrate") == 1
+    lines = text.splitlines()
+    integrator = next(line for line in lines if line.startswith("Bint_vss_substrate "))
+    assert integrator.count("i(Vvss_substrate_") == 59
+    assert "i(Vvss_t" not in integrator
+    devices = {line.split()[0]: line.split() for line in lines if line.startswith("X$")}
+    for dev, idx, arm, _ in shared["fed_terminals"]:
+        node = devices[dev][1 + idx]
+        assert node.startswith("Vvss_substrate_")
+        assert f"{node.removesuffix('_n')} {node} {arm} 0" in lines
+    assert devices["X$26"][3].startswith("Vvss_t04_")

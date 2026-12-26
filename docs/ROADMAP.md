@@ -25,11 +25,11 @@ Graded T1 verdict: **7 of 11 items met, tier not awarded**
 | Item | State | Evidence or reason |
 |---|---|---|
 | 1 Design sources, 2 Layout, 4 LVS | met | `signoff/*-envelope.json`, `layout/reports/rcosc_top.lvs.json` |
-| 3 DRC | unmet, `check_failed` | `layout/reports/rcosc_top.drc-pdk.json` records 110 markers for [#674](https://github.com/2AMLogic/gf180-rcosc/issues/674) and density. The gate ([#675](https://github.com/2AMLogic/gf180-rcosc/issues/675)), resistor ([#676](https://github.com/2AMLogic/gf180-rcosc/issues/676)), grid ([#677](https://github.com/2AMLogic/gf180-rcosc/issues/677)) and top-metal ([#678](https://github.com/2AMLogic/gf180-rcosc/issues/678)) fixes are in the combined layout. |
+| 3 DRC | unmet, `check_failed` | The native PDK deck reports eight die-level density markers. The combined fixes for #674–#678 clear every device-level marker. [Deck results and planted controls](../layout/drc-crosscheck/2026-12-26-hres-and-taps/README.md) |
 | 8 Characterization, 9 Testbenches, 10 Hygiene, 11 Power delivery | met | `signoff/` envelopes, `layout/reports/rcosc_top.erc.json` |
 | 5 Corner verification | unmet, `check_failed` | cites `sim/item5/results/20261106T051832Z/`, a campaign older than the current netlist |
 | 6 Monte Carlo | unmet, `negative_control_not_detected` | cites `sim/mc/results/20261106T072000Z/`; DR-0019 and DR-0022 are still `proposed` |
-| 7 Post-layout | unmet, `no_evidence` | citation withdrawn: `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/`, the `klt pex` report of 2026-12-19 ([#70](https://github.com/2AMLogic/gf180-rcosc/issues/70)), is of the GDS before the [#677](https://github.com/2AMLogic/gf180-rcosc/issues/677) grid rebuild (extracted oscillator 27.21–32.34 % slower than schematic at every point at the fixed code). The combined layout has a fresh extraction but no completed batch simulation. The December 26 attempts on earlier layouts stopped before upload because the clients lacked the AWS profile |
+| 7 Post-layout | unmet, `no_evidence` | citation withdrawn: `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/`, the `klt pex` report of 2026-12-19 ([#70](https://github.com/2AMLogic/gf180-rcosc/issues/70)), is of the GDS before the [#677](https://github.com/2AMLogic/gf180-rcosc/issues/677) grid rebuild (extracted oscillator 27.21–32.34 % slower than schematic at every point at the fixed code). The final-layout PVT and trim campaign is tracked in #693 |
 
 Design state, by ratified row. The trim bank on `main` is `w2.5r20`, the third
 bank since November; every record below except DR-0052 is `proposed`.
@@ -40,7 +40,7 @@ bank since November; every record below except DR-0052 is `proposed`.
     and landed, but reads 5.37 pt on its own rebuilt extraction (DR-0054).
   - The operator then ruled a search measured on rebuilt layouts (2026-12-09,
     [#337](https://github.com/2AMLogic/gf180-rcosc/issues/337)); it named
-    `w2.5r20` (DR-0055), which is landed LVS matched and DRC clean under the older curated deck only (see item 3), and reads
+    `w2.5r20` (DR-0055), which is landed LVS matched and DRC clean under the curated decks, with eight native die-level density markers (see item 3), and reads
     4.43 pt on the P3 model (DR-0056).
   - The P3 model scales the nine ladder lengths by 0.70 (DR-0023, `proposed`).
     The layout as drawn does not carry that ladder. PR

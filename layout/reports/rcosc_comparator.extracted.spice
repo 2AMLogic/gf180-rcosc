@@ -9,31 +9,31 @@
 * pin vss
 .SUBCKT rcosc_comparator ibias inn inp out vdd vss
 * device instance $1 r0 *1 28.18,0.5 nfet
-M$1 out \$4 vss vsubs nfet L=0.5U W=1U AS=0.47P AD=0.47P PS=2.94U PD=2.94U
+M$1 out \$5 vss vss nfet L=0.5U W=1U AS=0.47P AD=0.47P PS=2.94U PD=2.94U
 * device instance $2 r0 *1 0.97,1.82 nfet
-M$2 \$7 ibias vss vsubs nfet L=1U W=2U AS=0.94P AD=0.52P PS=4.94U PD=2.52U
+M$2 \$8 ibias vss vss nfet L=1U W=2U AS=0.94P AD=0.52P PS=4.94U PD=2.52U
 * device instance $3 r0 *1 2.49,1.82 nfet
-M$3 vss ibias \$7 vsubs nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
+M$3 vss ibias \$8 vss nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
 * device instance $4 r0 *1 4.01,1.82 nfet
-M$4 \$7 ibias vss vsubs nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
+M$4 \$8 ibias vss vss nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
 * device instance $5 r0 *1 5.53,1.82 nfet
-M$5 vss ibias \$7 vsubs nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
+M$5 vss ibias \$8 vss nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
 * device instance $6 r0 *1 7.05,1.82 nfet
-M$6 \$7 ibias vss vsubs nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
+M$6 \$8 ibias vss vss nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
 * device instance $7 r0 *1 8.57,1.82 nfet
-M$7 vss ibias \$7 vsubs nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
+M$7 vss ibias \$8 vss nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
 * device instance $8 r0 *1 10.09,1.82 nfet
-M$8 \$7 ibias vss vsubs nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
+M$8 \$8 ibias vss vss nfet L=1U W=2U AS=0.52P AD=0.52P PS=2.52U PD=2.52U
 * device instance $9 r0 *1 11.61,1.82 nfet
-M$9 vss ibias \$7 vsubs nfet L=1U W=2U AS=0.52P AD=0.94P PS=2.52U PD=4.94U
+M$9 vss ibias \$8 vss nfet L=1U W=2U AS=0.52P AD=0.94P PS=2.52U PD=4.94U
 * device instance $10 r0 *1 17.3,2 nfet
-M$10 \$4 inp \$7 vsubs nfet L=0.5U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
+M$10 \$5 inp \$8 vss nfet L=0.5U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
 * device instance $11 r0 *1 22.74,2 nfet
-M$11 \$8 inn \$7 vsubs nfet L=0.5U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
+M$11 \$9 inn \$8 vss nfet L=0.5U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
 * device instance $12 r0 *1 33.87,2 pfet
-M$12 \$8 \$8 vdd vdd pfet L=0.7U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
+M$12 \$9 \$9 vdd vdd pfet L=0.7U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
 * device instance $13 r0 *1 39.81,2 pfet
-M$13 \$4 \$8 vdd vdd pfet L=0.7U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
+M$13 \$5 \$9 vdd vdd pfet L=0.7U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
 * device instance $14 r0 *1 45.65,2 pfet
-M$14 out \$4 vdd vdd pfet L=0.5U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
+M$14 out \$5 vdd vdd pfet L=0.5U W=4U AS=1.88P AD=1.88P PS=8.94U PD=8.94U
 .ENDS rcosc_comparator
