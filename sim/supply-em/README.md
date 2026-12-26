@@ -79,8 +79,9 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 ## The taps of the committed layout
 
 The deck is `sim/pvt-postlayout/results/20261226T045955Z-extract/rcosc_top.pex.spice`,
-extracted from the committed GDS. The measurements below cover the previous
-layout (deck `20261219T162816Z-klt-pex`, before #674). The current layout
+the generator's default. The tap map pins the SHA-256 of both the deck and
+the committed GDS. The three December 24 batches below used the December 19
+extraction (`20261219T162816Z-klt-pex`), before the #677 grid snap. The current layout
 awaits a new EM run. Its 46 NMOS bodies and 13 resistor bulks form the
 `vss_substrate` measurement together with the parasitic return. The five P+ feeds are `vss_t00` through
 `vss_t04`. A cell boundary cannot determine their current split.

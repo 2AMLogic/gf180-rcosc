@@ -53,7 +53,7 @@ from pex_pvt_sweep import EXTRACT_PINS, reorder_extracted_header  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 from tap_model import probe_groups, substrate_model, substrate_probe  # noqa: E402
 
-# the extraction of the committed layout: its report pins the GDS sha256
+# The committed tap map pins this extraction and its source GDS by SHA-256.
 DUT = REPO / "sim" / "pvt-postlayout" / "results" / "20261226T045955Z-extract" / "rcosc_top.pex.spice"
 MAP = REPO / "layout" / "power" / "rcosc_top.supply-taps.json"
 VDD = 3.6            # the worst supply the specification grades
