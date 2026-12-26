@@ -5,15 +5,19 @@ current `layout/cells/rcosc_top.gds` includes the manufacturing-grid snap
 ([#677](https://github.com/2AMLogic/gf180-rcosc/issues/677)) and hashes to
 `6714db219fee8c80a09be81d93e16bf8cc18f3d364e226308e0069df00e71e25`.
 
-| Current GDS inputs | Use |
-|---|---|
-| [`results/20261225T234559Z-extract-p3`](results/20261225T234559Z-extract-p3/) | DR-0023 P3 DUT from the pinned 0.4.0 extraction. The extraction report binds the GDS hash and identifies all 13 resistors as `ppolyf_u_1k`. |
-| [`results/20261225T214700Z-extract-as-drawn`](results/20261225T214700Z-extract-as-drawn/) | As-drawn extraction used by the supply-tap map and the supply-EM request generator. |
+The as-drawn extraction identifies 13 `ppolyf_u_1k` resistors, including the
+3.440 µm RFIX. The row 1–4 benches use this deck with only its top-level pin
+list reordered. The supply-tap map uses the raw deck. The December 26 Spot
+calibration attempt stopped at S3 upload for all 15 requests. The Codex
+worker lacked the `batch-runner-submit` profile, so zero jobs launched and
+both `ss` endpoints remain unmeasured on this GDS.
+[As-drawn extraction](results/20261225T214700Z-extract-as-drawn/) ·
+[Batch report](results/20261226T020239Z-as-drawn-calib/batch-report.json)
 
-The Doctor pass attempted all nine P3 stage requests at the prior codes,
-including the `ss` 3.0 V and 3.6 V endpoints. All nine stopped at S3 upload
-because the session lacked the `batch-runner-submit` AWS profile. Zero jobs
-were submitted.
+The earlier [P3 sensitivity model](results/20261225T234559Z-extract-p3/)
+applies the proposed DR-0023 scale factor of 0.70 to nine ladder resistors
+(RFIX 2.408 µm). Its nine prior-code stage requests also stopped before
+launch on December 25.
 
 ## Historical runs before the grid snap
 
@@ -65,39 +69,70 @@ Neither run produced a result, and no output of either is committed.
 
 ## Re-run on the committed GDS
 
-Use a Spot-enabled worker. Start with a fresh calibration scan around the
-DR-0056 codes and extend any scan whose closest point to 48 MHz is at its
-edge. Use the measured codes for the stage run at all three supplies and
-temperatures. The fixed-code item 5 benches supply the trim endpoints and LSB
-step (row 2) and the `0x80` untrimmed process spread (row 3). Keep the
-envelopes in new result directories and report any spec misses as measured.
+Use a host runtime with the `batch-runner-submit` profile and a fleet-compatible
+`klt` client. Run from the repository root. The preparation step checks the
+GDS and raw SPICE hashes against the extraction report. It writes a fresh
+deck with the positional pin order used by the calibration, stage and item 5
+benches. The expected deck SHA-256 is
+`8a3bc936176fb51c65069418c667f41162f588857f1aa49c66a8188a310352dd`.
+
+Start the 27 °C, 3.3 V calibration around the codes from the earlier as-drawn
+bank. These are scan centers only. Extend the scan in fresh directories if
+48 MHz is outside the sampled range, if the nearest point is at an edge, or
+if a nonmonotonic carry leaves another candidate branch unresolved.
+[Earlier as-drawn scan](https://github.com/2AMLogic/gf180-rcosc/blob/67bc77f00544c3988a54145b64c32d17b4c624c4/sim/row4-w25r20/README.md)
 
 ```sh
 base=sim/row4-hres/results
-dut="$base/20261225T234559Z-extract-p3/rcosc_top_p3_cmphfix.spice"
-run=$(date -u +%Y%m%dT%H%M%SZ)
-python3 -I sim/row4-layout-gap/gen.py "$dut" calib "$base/$run-calib" \
-  tt:0xA1,0xA2,0xA3,0xA4,0xA5 ff:0x4B,0x4C,0x4D,0x4E,0x4F ss:0xBA,0xBB,0xBC,0xBD,0xBE
-sim/row4-w25r75/run.sh "$base/$run-calib"
-python3 -I sim/row4-layout-gap/tables.py calib "$base/$run-calib"
+run="$base/$(date -u +%Y%m%dT%H%M%SZ)-as-drawn"
+mkdir "$run" || exit 1
+dut="$run/rcosc_top_as_drawn.spice"
+python3 -I sim/row4-hres/prepare_dut.py "$dut"
+python3 -I sim/row4-layout-gap/gen.py "$dut" calib "$run/calib" \
+  tt:0xBD,0xBE,0xBF,0xC0,0xC1 ff:0xA3,0xA4,0xA5,0xA6,0xA7 ss:0xDB,0xDC,0xDD,0xDE,0xDF
+
+submit_set() (
+  cd "$1" || exit 1
+  klt sim --batch-set request_*.json --backend batch --wait-for-capacity 600 \
+    --max-in-flight 3 --portable-paths --format json -o art > batch-report.json
+)
+submit_set "$run/calib" && python3 -I sim/row4-layout-gap/tables.py calib "$run/calib"
 ```
 
-With the measured `tt_code`, `ff_code` and `ss_code` set to the selected
-hexadecimal codes, generate the remaining requests from the same DUT.
+After collecting the calibration frequencies, set `tt_code`, `ff_code` and
+`ss_code` to each die's measured hexadecimal code nearest 48 MHz. Hold each
+code at all three supplies for row 4. The fixed-code item 5 set measures
+the row 2 trim endpoints and adjacent-code step and the row 3 midscale spread.
 
 ```sh
-python3 -I sim/row4-layout-gap/gen.py "$dut" stage "$base/$run-stage" \
-  "tt=$tt_code,ff=$ff_code,ss=$ss_code"
-python3 -I sim/item5/gen_requests.py --dut "$dut" --cal-code "$tt_code" \
-  --out "$base/$run-item5"
+python3 -I sim/row4-layout-gap/gen.py "$dut" stage "$run/stage" \
+  "tt=${tt_code:?},ff=${ff_code:?},ss=${ss_code:?}"
+python3 -I sim/item5/gen_requests.py --dut "$dut" --cal-code "$tt_code" --out "$run/item5"
+
+# Set the per-corner timeout on the fresh requests before submitting them.
+# Three stage corners at 300 s or 21 item 5 corners at 150 s fit the 1 h job ceiling.
+for set in stage item5; do
+  seconds=300
+  if [ "$set" = item5 ]; then seconds=150; fi
+  for req in "$run/$set"/request_*.json; do
+    jq --argjson s "$seconds" '.options.timeout_s = $s' "$req" > "$req.tmp" &&
+      mv "$req.tmp" "$req" || exit 1
+  done
+done
+submit_set "$run/stage"
+submit_set "$run/item5"
+python3 -I sim/row4-layout-gap/tables.py stage "$run/stage"
 ```
 
-Submit the stage and item 5 directories through `klt sim --batch-set` with
-`--backend batch --wait-for-capacity 600`. Set `options.timeout_s` in the
-requests to fit the fleet job ceiling. A 300-second timeout for the three
-stage corners and 150 seconds for the 21 item 5 corners keep each request's
-serial runtime bound (including 120 seconds of overhead) below one hour.
-Use `sim/row4-layout-gap/tables.py stage` on the collected stage reports.
+Keep the receipts and corner reports with the new run. Report the calibrated
+frequencies against 48 MHz, both `ss` supply endpoints at 27 °C, and the
+signed margins to the −2.9% and +2.0% limits using 48 MHz as the reference.
+The stage table uses the same die’s 3.3 V calibration frequency for its
+4.9-point span screen. At 3.3 V and 27 °C, report the
+`tt` trim endpoints against 28.8 and 67.2 MHz, the signed step to the
+adjacent code against 0.314%/code, and the `0x80` spread across all seven
+process corners relative to `tt` against ±35%. Record missing frequencies
+and measured misses explicitly.
 
 For T1 item 7, run the command in
 `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/COMMAND.txt` with a new

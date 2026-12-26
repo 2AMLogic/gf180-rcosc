@@ -79,16 +79,15 @@ def check(gds: Path) -> tuple[int, list[str]]:
         if not (reg["pplus"] & one).is_empty():
             bad("Pplus on the body (between the heads)")
 
-        # Pplus over SAB: exactly one strip at each end of the body.
-        strips = sorted(
-            ((p.bbox().left, p.bbox().right) for p in (reg["pplus"] & sabs).each())
-        )
-        want = [
-            (body.left - PPLUS_SAB_OVERLAP, body.left),
-            (body.right, body.right + PPLUS_SAB_OVERLAP),
-        ]
-        if strips != want:
-            bad(f"Pplus/SAB overlap is {strips}, expected {want} (0.1um at each end)")
+        # Each 100 nm head strip must cover the full poly width. The implant
+        # may extend past poly in y, but may not overlap SAB further in x.
+        ends = kdb.Region()
+        for left in (body.left - PPLUS_SAB_OVERLAP, body.right):
+            ends.insert(kdb.Box(left, sab.bottom, left + PPLUS_SAB_OVERLAP, sab.top))
+        overlap = reg["pplus"] & sabs
+        required = ends & kdb.Region(poly)
+        if not ((overlap & polys) ^ required).is_empty() or not (overlap - ends).is_empty():
+            bad("Pplus/SAB overlap must be 0.1um at each end across the full poly width")
 
         if min(poly.bottom - sab.bottom, sab.top - poly.top) < SAB_WIDTH_EXT:
             bad("SAB overlaps the poly width by less than 0.28um")

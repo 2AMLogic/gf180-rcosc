@@ -86,6 +86,20 @@ def test_single_defect_fails(tmp_path, layer, boxes, expected):
     assert expected in _problems(tmp_path, {**GOOD, layer: boxes})
 
 
+def test_implant_above_poly_cannot_supply_the_left_overlap(tmp_path):
+    # The contact stays covered. Only the part above poly reaches RES_MK.
+    heads = [(-180, -180, 540, 2180), (540, 2000, 640, 2180), GOOD["pplus"][1]]
+    problems = _problems(tmp_path, {**GOOD, "pplus": heads})
+    assert "Pplus/SAB overlap" in problems
+    assert "contact outside Pplus" not in problems
+
+
+def test_hole_in_overlap_with_intact_bounding_box_fails(tmp_path):
+    # Both ends still span the original x and y extrema.
+    left = [(-180, -180, 540, 2180), (540, -180, 640, 100), (540, 200, 640, 2180)]
+    assert "Pplus/SAB overlap" in _problems(tmp_path, {**GOOD, "pplus": left + [GOOD["pplus"][1]]})
+
+
 def test_wrong_count_fails(tmp_path, capsys):
     gds = _write(tmp_path / "t.gds", GOOD)
     assert check_hres.main([str(gds), "--expect", "1"]) == 0

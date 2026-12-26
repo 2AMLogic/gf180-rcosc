@@ -39,7 +39,8 @@ name: Offline suites
 #   - recentre-pexlib-offline: the DR-0023 P3 ladder transform in sim/recentre/pexlib.py
 #     scales every trim-ladder resistor and fails loudly on a partial transform (issue #337).
 #   - row4-w25r75-dut-offline: the DUT extracted from the rebuilt layout is the
-#     simulated w2.5r75 variant at the device level (issue #337).
+#     simulated w2.5r75 variant at the device level (issue #337). The #676
+#     benches use the as-drawn deck with just the subcircuit pins reordered.
 #   - row4-stage-tables-offline: the row 4 stage table shared by the
 #     sim/row4-w25r75 and sim/row4-layout-gap commands (issue #649). The
 #     layout-gap command reports the dies that have stage reports, and both
@@ -145,7 +146,7 @@ jobs:
           - name: recentre-pexlib-offline
             tests: sim/recentre/test_pexlib.py
           - name: row4-w25r75-dut-offline
-            tests: sim/row4-w25r75/test_compare_dut.py
+            tests: sim/row4-w25r75/test_compare_dut.py sim/row4-hres/test_prepare_dut.py
           - name: row4-stage-tables-offline
             tests: sim/row4-layout-gap/test_stage_tables.py
           - name: supply-em-offline
