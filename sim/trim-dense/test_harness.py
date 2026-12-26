@@ -834,45 +834,77 @@ def _fake_klt(tmp_path):
     return [sys.executable, str(fake)], Path(str(fake) + ".log")
 
 
+def _drive_refused(bench, out, klt):
+    """FIXTURE: drive() refuses this bench before any submission; its reasons, in order."""
+    import run_batch
+    with pytest.raises(SystemExit) as e:
+        run_batch.drive(bench, out, klt)
+    assert "nothing was submitted" in str(e.value)
+    return str(e.value).split("\nRegenerate the bench")[0].split("\n  - ")[1:]
+
+
 def test_run_batch_submits_when_the_bench_reproduces_the_frozen_manifest(tmp_path):
     """FIXTURE: a fake klt stands in for the fleet; nothing real is submitted."""
     import run_batch
     bench, out = _gated_bench(tmp_path), tmp_path / "res"
     _frozen_manifest(out)
     klt, log = _fake_klt(tmp_path)
-    assert not run_batch.manifest_problems(bench, out)
     rows = run_batch.drive(bench, out, klt)
     assert [r["tag"] for r in rows] == [f"sch_tt_27C_3p3V_c{c:02x}" for c in range(3)]
     assert len(log.read_text().split()) == 3
 
 
+def test_run_batch_preflight_reads_the_manifest_once_and_hashes_each_dut_copy_once(tmp_path, monkeypatch, capsys):
+    """#702: the OK line reports the manifest and DUT hashes the gate actually compared."""
+    import run_batch
+    bench, out = _gated_bench(tmp_path), tmp_path / "res"
+    d = bench / "ext" / "tt_27C_3p3V"
+    d.mkdir(parents=True)
+    (d / "request_c00.json").write_text("{}")
+    (d / "rcosc_top_ext.spice").write_text("* ext netlist v1\n")
+    shas = {v: hashlib.sha256(n.encode()).hexdigest() for v, n in
+            (("sch", "* sch netlist v1\n"), ("ext", "* ext netlist v1\n"))}
+    prov_sha = hashlib.sha256(b'{"fixture": true}').hexdigest()
+    out.mkdir()
+    (out / "manifest.json").write_text(json.dumps({
+        "provenance_sha256": prov_sha, "netlists": {v: {"sha256": s} for v, s in shas.items()}}))
+    klt, _ = _fake_klt(tmp_path)
+    reads, hashes = [], []
+
+    def counted(names, fn):
+        return lambda p: names.append(Path(p).name) or fn(p)
+
+    monkeypatch.setattr(run_batch, "read_json", counted(reads, run_batch.read_json))
+    monkeypatch.setattr(run_batch.evidence_common, "sha256_file",
+                        counted(hashes, run_batch.evidence_common.sha256_file))
+    assert len(run_batch.drive(bench, out, klt)) == 4
+    assert reads.count("manifest.json") == 1
+    assert sorted(hashes) == ["provenance.json", "rcosc_top_ext.spice", "rcosc_top_sch.spice"]
+    assert capsys.readouterr().out == (
+        f"manifest preflight: OK (provenance_sha256 {prov_sha}, "
+        f"netlists {{ext={shas['ext']}, sch={shas['sch']}}})\n")
+
+
 def test_run_batch_refuses_a_netlist_that_moved_after_the_freeze(tmp_path):
     """A sizing change landing mid-campaign stops the run; nothing is submitted."""
-    import run_batch
     out = tmp_path / "res"
     _frozen_manifest(out)                                     # froze netlist v1
     bench = _gated_bench(tmp_path, netlist="* sch netlist v2\n")  # main moved to v2
     klt, log = _fake_klt(tmp_path)
-    problems = run_batch.manifest_problems(bench, out)
+    problems = _drive_refused(bench, out, klt)
     assert len(problems) == 1 and "'sch' netlist sha256" in problems[0]
-    with pytest.raises(SystemExit) as e:
-        run_batch.drive(bench, out, klt)
-    assert "nothing was submitted" in str(e.value) and "'sch'" in str(e.value)
     assert not log.exists()                                   # no submission attempted
     assert not (out / "ledger.jsonl").exists()
 
 
 def test_run_batch_refuses_a_bench_whose_provenance_does_not_match(tmp_path):
     """Any other frozen setting (corners, solver) drifting shows up as the provenance hash."""
-    import run_batch
     out = tmp_path / "res"
     _frozen_manifest(out)
     bench = _gated_bench(tmp_path, provenance='{"fixture": true, "reltol": 0.01}')
     klt, log = _fake_klt(tmp_path)
-    problems = run_batch.manifest_problems(bench, out)
+    problems = _drive_refused(bench, out, klt)
     assert len(problems) == 1 and "provenance.json sha256" in problems[0]
-    with pytest.raises(SystemExit):
-        run_batch.drive(bench, out, klt)
     assert not log.exists()
 
 
@@ -880,7 +912,6 @@ def test_run_batch_skips_the_gate_on_a_campaign_with_no_manifest_yet(tmp_path):
     """First slice of a fresh campaign: no manifest to check against."""
     import run_batch
     bench, out = _gated_bench(tmp_path), tmp_path / "res"
-    assert run_batch.manifest_problems(bench, out) == []
     klt, log = _fake_klt(tmp_path)
     assert len(run_batch.drive(bench, out, klt)) == 3
     assert len(log.read_text().split()) == 3
@@ -889,47 +920,41 @@ def test_run_batch_skips_the_gate_on_a_campaign_with_no_manifest_yet(tmp_path):
 @pytest.mark.parametrize("body", ['{"provenance_sha256": "ab', "null", "[]", ""])
 def test_run_batch_refuses_a_manifest_that_exists_but_does_not_parse(tmp_path, body):
     """#369: a present-but-unreadable manifest is "could not check", not a pass."""
-    import run_batch
     bench, out = _gated_bench(tmp_path), tmp_path / "res"
     out.mkdir(parents=True)
     (out / "manifest.json").write_text(body)
     klt, log = _fake_klt(tmp_path)
-    problems = run_batch.manifest_problems(bench, out)
+    problems = _drive_refused(bench, out, klt)
     assert len(problems) == 1 and "manifest.json exists but" in problems[0]
     assert "git history" in problems[0]                       # recovery path is named
-    with pytest.raises(SystemExit) as e:
-        run_batch.drive(bench, out, klt)
-    assert "nothing was submitted" in str(e.value) and "git history" in str(e.value)
     assert not log.exists()                                   # no submission attempted
     assert not (out / "ledger.jsonl").exists()
 
 
 def test_run_batch_refuses_a_bench_missing_the_netlist_copy_the_manifest_names(tmp_path):
     """#369: an empty netlist glob must not read as a passing check."""
-    import run_batch
     out = tmp_path / "res"
     _frozen_manifest(out)                                     # names variant 'sch'
     bench = _gated_bench(tmp_path)                            # requests + matching provenance...
     for p in bench.glob("sch/*/rcosc_top_*.spice"):
         p.unlink()                                            # ...but no netlist copy at all
     klt, log = _fake_klt(tmp_path)
-    problems = run_batch.manifest_problems(bench, out)
+    problems = _drive_refused(bench, out, klt)
     assert len(problems) == 1 and "no rcosc_top_*.spice copy" in problems[0]
-    with pytest.raises(SystemExit):
-        run_batch.drive(bench, out, klt)
     assert not log.exists()
 
 
 def test_run_batch_refuses_a_manifest_with_an_empty_netlists_key(tmp_path):
     """A manifest that freezes no netlists still refuses a bench that has one."""
-    import run_batch
     bench, out = _gated_bench(tmp_path), tmp_path / "res"
     out.mkdir(parents=True)
     (out / "manifest.json").write_text(json.dumps({
         "provenance_sha256": hashlib.sha256(b'{"fixture": true}').hexdigest(),
         "netlists": {}}))
-    problems = run_batch.manifest_problems(bench, out)
+    klt, log = _fake_klt(tmp_path)
+    problems = _drive_refused(bench, out, klt)
     assert len(problems) == 1 and "not in manifest netlists" in problems[0]
+    assert not log.exists()
 
 
 def test_run_batch_preflight_print_covers_all_three_manifest_states(tmp_path, capsys):
@@ -944,6 +969,11 @@ def test_run_batch_preflight_print_covers_all_three_manifest_states(tmp_path, ca
     run_batch.drive(bench, tmp_path / "res2", klt)
     out_text = capsys.readouterr().out
     assert "manifest preflight: OK" in out_text and "first slice" not in out_text
+    res3 = tmp_path / "res3"                                  # present, unparseable: refused
+    res3.mkdir()
+    (res3 / "manifest.json").write_text("null")
+    assert len(_drive_refused(bench, res3, klt)) == 1
+    assert capsys.readouterr().out == ""                      # the refusal is the exit, not a print
     assert len(log.read_text().split()) == 6
 
 
