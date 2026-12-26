@@ -123,7 +123,8 @@ against `2AMLogic/klayout-tools` per `CLAUDE.md`'s friction protocol
 | `20261225T194100Z-klt-pex` | **Stopped while still waiting, diagnostic only, not cited.** Same command with `--wait-for-capacity 1800`, started 20:04 UTC. By then the fleet was running other tenants' jobs (112 of 224 vCPU in use), but job `klt-sim-6f64352b9e2c` was never admitted and never left `pending`; the client was stopped at 20:27 UTC when this change was committed, so `stderr.txt` records only the submission. Its extraction is byte-identical to the two runs above's. |
 | `20261225T213924Z-extract` | **Extraction only, not cited.** The GDS with both the #677 grid snap and the #674 implants and taps (sha256 `5db7b48d…`); the simulation launch was refused with `batch_no_capacity` (`stderr.txt`). `20261225T182200Z-extract` is the earlier #674-only extraction, of a GDS that is no longer committed. |
 | `20261225T224525Z-klt-pex` | **Refused by the fleet, diagnostic only, not cited.** The same command as the first rerun (`--wait-for-capacity 600`) on the GDS with the widened MiM top-metal jumper (issue #678, sha256 `179407db…`): the extraction ran on the client (`rcosc_top.pex.spice`; the MiM capacitor is the same device on the same nets) and the first leg's launch (`klt-sim-3b796da4897d`, schematic side of `request_v30`) was refused five times in its 600 s capacity wait with `batch_no_capacity`: 32 vCPU running, 224 vCPU of launches in flight and 800 vCPU held by 25 other waiting launches, against the fleet's 224 vCPU Spot budget (`stderr.txt`). The job never left `pending`; `rcosc_top.klt-pex.json` is empty. Against the three runs above's, the extraction differs only in the order the parasitic-star nodes of three nets are numbered in, and in the parasitics of the MiM top-plate net, where the jumper sits: every parasitic resistance of that net is 0.03 % lower, its capacitance to the substrate 0.02 % higher and its coupling capacitance to `vss` 1.6 aF (1.2 %) higher. |
-| [`20261226T020500Z-extract`](results/20261226T020500Z-extract/README.md) | Raw parasitic extraction of the combined #674 and #678 GDS (`aa52f585…`). It supplies the current tap map. The final PVT and trim campaign remains open under #693. |
+| [`20261226T020500Z-extract`](results/20261226T020500Z-extract/README.md) | Raw parasitic extraction of the combined #674 and #678 GDS (`aa52f585…`). |
+| [20261226T031609Z-extract](results/20261226T031609Z-extract/README.md) | Extraction of the gate redraw with body taps (GDS `3fe9f782…`). It supplies the current tap map. The final PVT and trim campaign remains open under #693. |
 
 ## `klt pex` layer (issue #70)
 
@@ -227,3 +228,14 @@ of each records only family and install path; the only revision evidence is
 the committed `klt extract` envelope: `open_pdks c6d73a35...` for
 `20260923T152954Z`, `open_pdks f6eeac7d...` for `20260921T164434Z` and
 `20260922T004322Z`. Earlier runs are not asserted here.
+
+`results/20261225T214700Z-klt-pex/` is the attempt on the layout that combines
+the #677 grid snap with the #675 gate-geometry fix (`rcosc_top.gds`
+`1554fc72…`). The fleet refused it with `batch_no_capacity`; only the extracted
+deck and `stderr.txt` are evidence, and no frequency was measured.
+
+`results/20261226T020520Z-klt-pex/` contains the extraction of the combined
+gate, grid and top-metal layout (GDS `e2820e21…`). The extracted deck
+(`6f12f68d…`) predates the body taps. The client could
+not upload the first schematic request because its AWS submission profile was
+unavailable. The 27-point simulation report is empty.

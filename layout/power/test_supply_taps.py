@@ -25,7 +25,7 @@ st = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(st)
 
 GDS = REPO / "layout" / "cells" / "rcosc_top.gds"
-DECK = REPO / "sim" / "pvt-postlayout" / "results" / "20261226T020500Z-extract" / "rcosc_top.pex.spice"
+DECK = REPO / "sim" / "pvt-postlayout" / "results" / "20261226T031609Z-extract" / "rcosc_top.pex.spice"
 MAP = HERE / "rcosc_top.supply-taps.json"
 
 DECK_TEXT = """* cell rcosc_top
@@ -262,7 +262,9 @@ def test_an_uncontacted_substrate_tap_fails_even_with_other_feeds(tmp_path):
     top = ly.top_cell()
     contacts = top.shapes(ly.layer(*st.LAYERS["contact"]))
     # Remove the contacts on the discharge switch's P+ tap only.
-    cuts = list(contacts.each_overlapping(kdb.Box(963025, -1400, 964365, -800)))
+    taps = top.shapes(ly.layer(*st.LAYERS["comp"]))
+    discharge_tap = min((shape.bbox() for shape in taps.each()), key=lambda box: box.left)
+    cuts = list(contacts.each_overlapping(discharge_tap))
     assert cuts
     for cut in cuts:
         cut.delete()

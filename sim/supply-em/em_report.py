@@ -112,13 +112,11 @@ def load_envelopes(*results: Path) -> tuple:
     return out, per_dir
 
 
-def verify_run_records(sources, m, map_sha256):
+def verify_run_records(directories, m, map_sha256):
     """All contributing artifact directories must belong to the selected DUT and model."""
     expected = {"tap_map_sha256": map_sha256, "gds_sha256": m["gds_sha256"],
                 "source_dut_sha256": m["deck_sha256"], "substrate_model": substrate_model(m)}
-    for directory, count in sources.items():
-        if not count:
-            continue
+    for directory in directories:
         path = Path(directory).resolve().parent / "dut.txt"
         if not path.is_file():
             raise ValueError(f"{directory}: missing run record {path}")
@@ -132,7 +130,8 @@ def verify_run_records(sources, m, map_sha256):
         record.setdefault("substrate_model", AS_EXTRACTED)
         for key, want in expected.items():
             if record.get(key) != want:
-                raise ValueError(f"{path}: {key} is {record.get(key)!r}, expected {want!r}")
+                raise ValueError(f"{path}: {key} is {record.get(key)!r}, expected {want!r}. "
+                                 "Use --map with the run's original tap map and substrate model.")
     return expected
 
 
@@ -376,11 +375,15 @@ def main(argv=None):
     ap.add_argument("--map", default=str(MAP))
     ap.add_argument("--json", default="")
     a = ap.parse_args(argv)
-    env, sources = load_envelopes(*[Path(d) for d in (a.results, *a.also)])
+    directories = [Path(d) for d in (a.results, *a.also)]
+    try:
+        map_bytes = Path(a.map).read_bytes()
+        m = json.loads(map_bytes)
+        provenance = verify_run_records(directories, m, hashlib.sha256(map_bytes).hexdigest())
+    except (OSError, ValueError) as exc:
+        ap.error(str(exc))
+    env, sources = load_envelopes(*directories)
     assert env, f"no envelopes with report.json under {a.results}"
-    map_bytes = Path(a.map).read_bytes()
-    m = json.loads(map_bytes)
-    provenance = verify_run_records(sources, m, hashlib.sha256(map_bytes).hexdigest())
     L, verdict, fails = report(env, m, sources, provenance)
     Path(a.out_md).write_text("\n".join(L) + "\n")
     if a.json:

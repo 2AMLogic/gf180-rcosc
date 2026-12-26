@@ -209,10 +209,15 @@ def test_shared_return_counts_once_and_only_partial_paths_are_unresolved():
     assert by["vss pin riser, Via2 up to the pin"]["current_ua"] == pytest.approx(970)
     pin = "vss pin Via2 (block fed through the pin)"
     via = "vss_t04 (rcosc_top): Via2"
+    tap_x = {tap["id"]: tap["x"] for tap in net["taps"]}
+
+    def rail(left, right):
+        return f"vss rail x {tap_x[left]:g} to {tap_x[right]:g}"
+
     for name in (pin, via, "vss_t04 (rcosc_top): riser", "vss_t04 (rcosc_top): Via1 per cut",
-                 "vss pin riser, below the Via2", "vss rail x 899.985 to 961.625"):
+                 "vss pin riser, below the Via2", rail("vss_t03", "vss_t04")):
         assert by[name]["current_ua"] is by[name]["ratio"] is by[name]["ratio125"] is None
-    assert by["vss rail x 961.625 to 966.965"]["current_ua"] == pytest.approx(30)
+    assert by[rail("vss_t04", "vss_t05")]["current_ua"] == pytest.approx(30)
     assert by["vss_t05 (rcosc_top): Via2"]["ratio"] == pytest.approx(10 / 580)
     key = ("0xFF", "ff", "85")
     lines, verdict, fails = rpt.report({key: meas}, MAP)
@@ -229,7 +234,7 @@ def test_shared_return_counts_once_and_only_partial_paths_are_unresolved():
     other["shared_substrate"]["risers"] = ["vss_t01", "vss_t02"]
     rated = {e["name"]: e for e in rpt.net_elements("vss", other, meas)[0]}
     assert rated[pin]["current_ua"] == pytest.approx(960)
-    assert rated["vss rail x 313.53 to 437.55"]["current_ua"] == pytest.approx(960)
+    assert rated[rail("vss_t00", "vss_t01")]["current_ua"] == pytest.approx(960)
     del meas["i_vss_substrate"]
     with pytest.raises(ValueError, match="i_vss_substrate"):
         rpt.report({key: meas}, MAP)
@@ -245,28 +250,31 @@ def test_cli_fails_a_current_sum_check(tmp_path):
 
 
 @pytest.mark.parametrize("map_file", [HISTORICAL_MAP, rpt.MAP])
-def test_cli_rejects_mixed_runs_before_writing_a_verdict(tmp_path, map_file):
+def test_cli_rejects_mixed_runs_before_writing_a_verdict(tmp_path, map_file, capsys):
     current = tmp_path / "art"
     _write_cells(current, "cFF", "ff", {85: _cell_both_nets()})
     _write_record(tmp_path)
     md, js = tmp_path / "table.md", tmp_path / "verdict.json"
-    with pytest.raises(ValueError, match="dut.txt: tap_map_sha256"):
+    with pytest.raises(SystemExit, match="2"):
         rpt.main([str(HISTORICAL_RUN / "art"), str(md), "--also", str(current),
                   "--map", str(map_file), "--json", str(js)])
+    assert "dut.txt: tap_map_sha256" in capsys.readouterr().err
     assert not md.exists() and not js.exists()
 
 
-def test_cli_requires_a_record_and_rejects_the_old_floating_bench_on_the_same_map(tmp_path):
+def test_cli_requires_a_record_and_rejects_the_old_floating_bench_on_the_same_map(tmp_path, capsys):
     art = tmp_path / "art"
     _write_cells(art, "cFF", "ff", {85: _cell_both_nets()})
     args = [str(art), str(tmp_path / "table.md")]
-    with pytest.raises(ValueError, match="missing run record"):
+    with pytest.raises(SystemExit, match="2"):
         rpt.main(args)
+    assert "missing run record" in capsys.readouterr().err
     _write_record(tmp_path)
     record = tmp_path / "dut.txt"
     record.write_text(record.read_text().split("substrate_model:")[0])
-    with pytest.raises(ValueError, match="substrate_model is 'as-extracted'"):
+    with pytest.raises(SystemExit, match="2"):
         rpt.main(args)
+    assert "substrate_model is 'as-extracted'" in capsys.readouterr().err
     assert not (tmp_path / "table.md").exists()
 
 
@@ -293,6 +301,47 @@ def test_historical_36_cell_replay_reproduces_every_original_verdict_field(tmp_p
     original = json.loads((last / "verdict.json").read_text())
     assert len(replay["cells"]) == 36 and replay["substrate_model"] == "as-extracted"
     assert {k: replay[k] for k in original} == original
+
+
+def test_archived_measurements_reject_the_redraw_map(tmp_path, capsys):
+    results = REPO / "sim" / "supply-em" / "results"
+    first = results / "20261224T043910Z-tap-iq-w25r20" / "art"
+    second = results / "20261224T074700Z-tap-iq-w25r20" / "art"
+    third = results / "20261224T150500Z-tap-iq-w25r20" / "art-units-e"
+    out, js = tmp_path / "table.md", tmp_path / "verdict.json"
+
+    with pytest.raises(SystemExit, match="2"):
+        rpt.main([str(first), str(out), "--also", str(second), "--also", str(third), "--json", str(js)])
+
+    error = capsys.readouterr().err
+    assert str(first.parent / "dut.txt") in error
+    assert "tap_map_sha256" in error and "Use --map" in error
+    assert not out.exists() and not js.exists()
+
+
+@pytest.mark.parametrize("problem", ["different", "missing-file", "missing-hash", "duplicate-hash"])
+def test_every_additional_run_must_pin_the_selected_map(tmp_path, capsys, problem):
+    first, second = tmp_path / "first" / "art", tmp_path / "second" / "art"
+    _write_cells(first, "c4D", "ff", {85: _cell_both_nets()})
+    _write_cells(second, "cFF", "ff", {85: _cell_both_nets()})
+    _write_record(first.parent)
+    record = second.parent / "dut.txt"
+    if problem == "different":
+        other_map = tmp_path / "other-map.json"
+        other_map.write_text(json.dumps(MAP))
+        record.write_text(f"tap_map_sha256: {hashlib.sha256(other_map.read_bytes()).hexdigest()}\n")
+    elif problem == "missing-hash":
+        record.write_text(f"gds_sha256: {MAP['gds_sha256']}\n")
+    elif problem == "duplicate-hash":
+        _write_record(second.parent)
+        record.write_text(record.read_text() * 2)
+
+    out, js = tmp_path / "table.md", tmp_path / "verdict.json"
+    with pytest.raises(SystemExit, match="2"):
+        rpt.main([str(first), str(out), "--also", str(second), "--json", str(js)])
+
+    assert str(record) in capsys.readouterr().err
+    assert not out.exists() and not js.exists()
 
 
 def test_limits_are_the_design_manual_columns():

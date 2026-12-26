@@ -25,7 +25,7 @@ Graded T1 verdict: **7 of 11 items met, tier not awarded**
 | Item | State | Evidence or reason |
 |---|---|---|
 | 1 Design sources, 2 Layout, 4 LVS | met | `signoff/*-envelope.json`, `layout/reports/rcosc_top.lvs.json` |
-| 3 DRC | unmet, `check_failed` | cites `layout/reports/rcosc_top.drc-pdk.json`: the PDK deck finds violations on the current GDS ([#675](https://github.com/2AMLogic/gf180-rcosc/issues/675) and [#676](https://github.com/2AMLogic/gf180-rcosc/issues/676); #674, the implants and taps, [#677](https://github.com/2AMLogic/gf180-rcosc/issues/677), the off-grid vertices, and [#678](https://github.com/2AMLogic/gf180-rcosc/issues/678), the top-metal width, are fixed) |
+| 3 DRC | unmet, `check_failed` | cites `layout/reports/rcosc_top.drc-pdk.json`: the PDK deck finds violations on the current GDS ([#676](https://github.com/2AMLogic/gf180-rcosc/issues/676); #674, the implants and taps, #675, the gate geometry, [#677](https://github.com/2AMLogic/gf180-rcosc/issues/677), the off-grid vertices, and [#678](https://github.com/2AMLogic/gf180-rcosc/issues/678), the top-metal width, are fixed) |
 | 8 Characterization, 9 Testbenches, 10 Hygiene, 11 Power delivery | met | `signoff/` envelopes, `layout/reports/rcosc_top.erc.json` |
 | 5 Corner verification | unmet, `check_failed` | cites `sim/item5/results/20261106T051832Z/`, a campaign older than the current netlist |
 | 6 Monte Carlo | unmet, `negative_control_not_detected` | cites `sim/mc/results/20261106T072000Z/`; DR-0019 and DR-0022 are still `proposed` |

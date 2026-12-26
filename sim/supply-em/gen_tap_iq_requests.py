@@ -53,7 +53,7 @@ from pvt_sweep import process_sections  # noqa: E402
 from tap_model import probe_groups, substrate_model, substrate_probe  # noqa: E402
 
 # the extraction of the committed layout: its report pins the GDS sha256
-DUT = REPO / "sim" / "pvt-postlayout" / "results" / "20261226T020500Z-extract" / "rcosc_top.pex.spice"
+DUT = REPO / "sim" / "pvt-postlayout" / "results" / "20261226T031609Z-extract" / "rcosc_top.pex.spice"
 MAP = REPO / "layout" / "power" / "rcosc_top.supply-taps.json"
 VDD = 3.6            # the worst supply the specification grades
 CODES = (0x00, 0x4D, 0x80, 0xA3, 0xBC, 0xC0, 0xE0, 0xF0, 0xFF)
@@ -204,20 +204,22 @@ def write_deck(out: Path, m, deck, map_path):
     assert hashlib.sha256(Path(deck).read_bytes()).hexdigest() == m["deck_sha256"], \
         "the tap map was not built from this deck; rerun layout/power/supply_taps.py"
     probed, pins = probed_dut(Path(deck).read_text(), m)
-    out.mkdir(parents=True, exist_ok=True)
-    record = (
+    provenance = (
         f"source_dut: {Path(deck).relative_to(REPO)}\nsource_dut_sha256: {m['deck_sha256']}\n"
         f"gds_sha256: {m['gds_sha256']}\n"
         f"probed_dut: rcosc_top_probed.spice\nprobed_dut_sha256: {hashlib.sha256(probed.encode()).hexdigest()}\n"
         f"tap_map: {Path(map_path).relative_to(REPO)}\ntap_map_sha256: {hashlib.sha256(Path(map_path).read_bytes()).hexdigest()}\n"
         f"substrate_model: {substrate_model(m)}\n")
-    path = out / "dut.txt"
+    out.mkdir(parents=True, exist_ok=True)
+    record = out / "dut.txt"
+    if not record.exists() and any(out.iterdir()):
+        raise ValueError(f"{out} contains files without DUT provenance. Use a fresh run directory.")
     try:
-        with path.open("x") as f:
-            f.write(record)
+        with record.open("x") as stream:
+            stream.write(provenance)
     except FileExistsError:
-        if path.read_text() != record:
-            raise ValueError(f"{path} records a different DUT, tap map or substrate model. Use a new run directory.")
+        if record.read_text() != provenance:
+            raise ValueError(f"{record} records different DUT provenance. Use a new run directory.") from None
     (out / "rcosc_top_probed.spice").write_text(probed)
     return pins
 

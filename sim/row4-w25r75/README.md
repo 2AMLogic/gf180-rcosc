@@ -1,5 +1,7 @@
 # sim/row4-w25r75 - the adopted `w2.5r75` trim bank on the rebuilt layout (issue #337, row 4)
 
+For issue #675 on the later `w2.5r20` bank, use the [gate-redraw calibration instructions](#gate-redraw-calibration-for-issue-675).
+
 Operator ruling 2026-12-06 ([0052](../../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md))
 adopts `w2.5r75`. This directory holds the evidence taken once that bank is real: the sixteen pass devices at 2.5x W and `RFIX` at 75 % length in
 `design/rcosc_trim_bank.sch`, the regenerated netlist, and the rebuilt `layout/cells/rcosc_trim_bank.gds` / `rcosc_top.gds`
@@ -57,3 +59,63 @@ extraction.
 
 Not in this directory: the 1500-die per-die calibrated-code Iq population and the Monte Carlo rows on this DUT, the attribution of the gap between
 the text variant's 4.84 pt and the rebuilt layout's 5.37 pt, and a five-temperature axis.
+
+## Gate-redraw calibration for issue #675
+
+**Correction to the December 25 records.** The header in
+`results/20261225T174822Z-extract-gate675/rcosc_top_p3_cmphfix.spice` mislabels
+the bank as `w2.5r75`. The raw extraction has a 3.440 µm `RFIX`, and the P3
+model scales all nine ladder lengths by 0.70, giving a 2.408 µm `RFIX`.
+Those dimensions identify the landed `w2.5r20` bank. The extraction and the
+refused 80-unit request in `results/20261225T175800Z-calib` used GDS
+`b52a8df8…`, before the #677 grid snap. That request omitted all three
+DR-0056 calibration codes from its interior scans. The fleet refusal yielded
+no trim codes.
+
+Calibration, stage and running Iq on the **scaled-ladder P3 model** of the
+gate and top-metal layout (`e2820e21…`) remain unmeasured. To reproduce
+that setup, use the procedure below at commit `931c0a776`. On the layout
+with body taps, #693 tracks the final-layout PVT and trim campaign. Its
+trim bench must connect global `vsubs` to DUT `vss` and record the same
+boundary condition as the PVT bench. The as-drawn resistor lengths require
+a separate run from the scaled P3 model.
+
+1. From the repo root, extract the committed GDS with the pinned layout toolchain.
+   Substitute fresh paths for `EXTRACT`, `SRCDIR`, `RUNDIR` and `SCRATCH` below.
+
+   ```sh
+   python3 -I sim/cmph-fix/gen_dut.py --out EXTRACT \
+     --title "w2.5r20 P3 scaled ladder, grid-snapped gate redraw (#675)"
+   export ROW4_DUT="$(realpath EXTRACT/rcosc_top_p3_cmphfix.spice)"
+   ```
+
+   Verify that `EXTRACT/pex/rcosc_top.pex.extract.json` records the SHA-256
+   of `layout/cells/rcosc_top.gds` in `provenance.input.content_hash`.
+2. Start the 27 °C, 3.3 V scan around the previous `w2.5r20` P3 codes.
+   They measured 47.881 MHz at `tt/0xA3`, 47.950 MHz at `ff/0x4D` and
+   47.833 MHz at `ss/0xBC`. Include the trim endpoints for the range table. [DR-0056](../../spec/decision-records/0056-row4-w2-5r20-landing-and-p3-model-supply-span.md)
+
+   ```sh
+   python3 -I sim/row4-w25r75/gen.py calib SRCDIR \
+     tt:0x00,0xA1,0xA2,0xA3,0xA4,0xA5,0xFF \
+     ff:0x00,0x4B,0x4C,0x4D,0x4E,0x4F,0xFF \
+     ss:0x00,0xBA,0xBB,0xBC,0xBD,0xBE,0xFF
+   ```
+
+3. Merge and submit the requests with the batch client. After a successful
+   report, split it into a new or empty directory and check the table.
+
+   ```sh
+   python3 -I sim/row4-w25r75/set_request.py merge SRCDIR RUNDIR &&
+   sim/row4-w25r75/run.sh RUNDIR &&
+   python3 -I sim/row4-w25r75/set_request.py split RUNDIR SCRATCH &&
+   python3 -I sim/row4-w25r75/tables.py calib SCRATCH
+   ```
+
+4. Check each die's interior measurements for an exact 48 MHz hit or two
+   adjacent codes on opposite sides of 48 MHz. If the scan is one-sided,
+   extend it. If a crossing has missing codes, measure the intervening steps.
+   Include the bounding codes in the fresh run so its own report establishes
+   the bracket. Check for dips at trim carries when reading the table.
+   Once all three dies have calibrated codes, pass those measured codes and
+   the same exported P3 DUT to `gen.py stage` and `gen.py iq`.

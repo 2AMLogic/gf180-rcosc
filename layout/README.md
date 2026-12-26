@@ -15,12 +15,29 @@ re-run against the bias re-spin as part of issue #44, and re-run against
 the trim re-spin as part of issue #50; the post-#57 pass against the new
 comparator cell is the pending follow-up in that series.
 
-**Not DRC clean under the PDK deck (2026-12-25, issue #672).** Every "DRC
-clean" in this file refers to the older curated deck, which lacks the rules
-`rcosc_top` violates. Gate geometry (#675), resistor layers (#676) and die-level
-density still produce markers. The combined layout clears the implant and
-tap rules (#674), the grid rules (#677) and the top-metal width rule (#678).
-See the [current cross-check](drc-crosscheck/2026-12-26-merged/README.md).
+**Current with the gate-geometry fix (issue #675).** All five cells are
+redrawn: gate poly now runs 0.25 um past COMP (`PL.4`, at least 0.22), a
+source/drain contact sits 0.15 um from a gate (`CO.7`, was 0.10) and the gate
+landing pad stands 0.10 um off COMP (`PL.5a/b`). The pinned generator has no
+parameter for any of the three, so `gen_lib.py` wraps its two MOS layout
+helpers under the pin; ports and footprint move with the boxes and the routing
+follows. `rcosc_top` grows from 1042.655 to 1051.155 um wide and 0.10 um taller.
+Gate W and L are unchanged. The GDS files now carry no PCell context (a reader
+with klt's PCell library loaded would otherwise redraw each cell with its own
+generator), and imported cells are renamed on a name clash.
+`check_gate_geometry.py` (run by `run_checks.sh` and the `Cell generator`
+workflow) guards the three dimensions, which the pinned curated deck has no rule
+for. The [PDK cross-check of the combined layout](drc-crosscheck/2026-12-26-gates-and-taps/README.md)
+covers the gate redraw, the #674 implants and taps, the #677 grid snap and the wider #678 MiM jumper.
+
+**Post-layout measurements are still owed on this GDS.** The single-point probe in
+`sim/pvt-postlayout/results/20261225T194500Z-klt-pex-probe/` used the
+pre-grid-snap GDS (`b52a8df8…`). Issue #693 tracks the final-layout PVT and trim campaign. The EM bench also awaits measurements on this extraction.
+
+**DRC coverage.** The older curated deck used for the per-cell checks lacks
+the rules that still fire on the top cell in the PDK deck (#676 resistor layers and die-level density). The
+[original cross-check](drc-crosscheck/2026-12-25/README.md) records the
+deck options and planted spacing control.
 
 **Current with the issue #337 `w2.5r75` trim bank (adopted by the operator
 ruling of 2026-12-06, [DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md);
@@ -93,6 +110,9 @@ unmodified builders).
 ```
 layout/
   gen_lib.py           Composer: klt gen -> place -> wire -> pin-label -> GDS
+  check_gate_geometry.py
+                         gate end cap / contact-to-gate / gate-pad space
+                         check on cells/*.gds (klayout module only)
   netlist_parse.py      tiny parser reading device geometry out of
                          design/netlist/rcosc_top.spice (never hand-retyped)
   build_cells.py        builds layout/cells/*.gds + layout/lvs_ref/*.spice
@@ -548,14 +568,16 @@ extension), and one body tap directly below every transistor -- `Comp` with
 contacts, P+ under an NMOS, N+ under a PMOS inside the group n-well, which
 now reaches y = -1.90. The taps of one kind share a Metal1 strap at
 y = -1.10: the substrate strap is fed from an NMOS source on `vss`, the well
-strap from the `well_island` tap on `vdd`. Each tap is 0.8 um below its
-device, well inside the 20 um of DF.13/DF.14. The `well_island` taps'
+strap from the `well_island` tap on `vdd`. Measured COMP to COMP, 57 devices have a tap 0.800 um below them
+and the other five have a tap 1.620 um below them. Both satisfy the
+20 um limit of DF.13/DF.14. The `well_island` taps'
 Nplus is redrawn with 0.16 um extension. (The generator cells are still
 named `pwell_tap_*`; they are n-well ties.)
 
 `layout/check_implants.py` (run by `run_checks.sh`, and in CI with negative
 controls by `test_check_implants.py`) checks the drawn geometry without a
-PDK: every `Comp` under exactly the right implant, every substrate tap
+PDK: every `Comp` under the correct implant, at least 0.16 um of implant
+enclosure around each tap, every substrate tap
 traced through contact and metal to `vss`, every well tap to `vdd`, and a
 tap within 20 um of every device. For a PMOS the 20 um reach follows its
 connected n-well. For an NMOS the checker uses the DF.14_LV diamond
@@ -603,7 +625,7 @@ is not.** The pinned curated deck `run_checks.sh` runs has no grid rule. The
 PDK's own deck and a current curated deck found 4820 off-grid markers on the
 previous `rcosc_top.gds` (`2452839b...`,
 [cross-check](drc-crosscheck/2026-12-25/README.md)); on the rebuilt GDS
-(`189dc35c...`) both report 0 and no other rule changes
+(`189dc35c...`, before the #675 redraw) both report 0 and no other rule changes
 ([cross-check](drc-crosscheck/2026-12-25-grid/README.md)).
 
 Where they came from, and what fixes each:
@@ -681,7 +703,7 @@ pinned curated deck `run_checks.sh` runs has no top-metal rule at all, so a
 ([cross-check](drc-crosscheck/2026-12-25/README.md)). Until issue #678 the
 jumper was drawn at `WIRE_WIDTH_UM`.
 
-The [cross-check on the rebuilt GDS](drc-crosscheck/2026-12-25-top-metal/README.md)
+The [cross-check of the jumper fix before the gate redraw](drc-crosscheck/2026-12-25-top-metal/README.md)
 reports no `MT.1`, `MT.2a`, `MT.2b` or `MT.4` marker (all four are among the
 771 categories the deck checked), and no other rule appeared or changed
 count. The curated report is unchanged rule for rule. `layout/test_gen_lib.py`
@@ -691,7 +713,7 @@ checker (`manufacturing-grid-offline`).
 
 The jumper and the Metal4 pad it lands on are the easternmost shapes of the
 block, so the wider jumper moves the east edge by 0.02 um: `rcosc_top.gds`
-is now x 0 to 1042.655, and the LEF `SIZE` and the socket outline in the
+now spans x 0 to 1051.155 um, and the LEF `SIZE` and the socket outline in the
 next section follow it. The other four cells are byte-identical, and the
 extraction is unchanged apart from provenance: the MiM capacitor is still
 one `cap_mim_1f0_m4m5_noshield` of the same value on the same nets.
@@ -718,7 +740,7 @@ the committed GDS limits what the abstract can promise, that is filed as
 
 ### The frame and the header
 
-The GDS bounding box is x 0 to 1042.655 and y **-1.90** to 110.69. Its
+The GDS bounding box is x 0 to 1051.155 and y **-1.90** to 110.79. Its
 lower-left corner is not at the origin, because the body taps of the bottom
 row (issue #674) and the n-wells around them lie below the device row. The LEF
 puts that corner at
@@ -732,7 +754,7 @@ merges a DEF through) lands the GDS content on the placed `SIZE` box.
 | `CLASS` | `BLOCK` |
 | `ORIGIN` | `0 0` |
 | `FOREIGN` | `rcosc_top 0.0000 -1.9000` |
-| `SIZE` | `1042.6550 BY 112.5900` |
+| `SIZE` | `1051.1550 BY 112.6900` |
 | `SYMMETRY` | `X Y` |
 
 `check_lef.py` reads this table and the pin, strap and keep-away tables below. A
@@ -743,20 +765,20 @@ cannot go stale while the view is checked.
 
 | Pin | `DIRECTION` / `USE` | GDS label (um) | Metal2 `PORT`, LEF frame (um) | Metal3 `PORT`, LEF frame (um) |
 |---|---|---|---|---|
-| `clk` | `OUTPUT` / `SIGNAL` | (963.695, 110.48) | x 963.485 to 963.905, y 101.88 to 112.59 | none |
-| `t0` | `INPUT` / `SIGNAL` | (434.390, 110.48) | x 434.180 to 434.600, y 104.58 to 112.59 | none |
-| `t1` | `INPUT` / `SIGNAL` | (451.185, 110.48) | x 450.975 to 451.395, y 105.48 to 112.59 | none |
-| `t2` | `INPUT` / `SIGNAL` | (469.480, 110.48) | x 469.270 to 469.690, y 106.38 to 112.59 | none |
-| `t3` | `INPUT` / `SIGNAL` | (490.765, 110.48) | x 490.555 to 490.975, y 107.28 to 112.59 | none |
-| `t4` | `INPUT` / `SIGNAL` | (518.035, 110.48) | x 517.825 to 518.245, y 108.18 to 112.59 | none |
-| `t5` | `INPUT` / `SIGNAL` | (557.280, 110.48) | x 557.070 to 557.490, y 109.08 to 112.59 | none |
-| `t6` | `INPUT` / `SIGNAL` | (620.470, 110.48) | x 620.260 to 620.680, y 109.98 to 112.59 | none |
-| `t7` | `INPUT` / `SIGNAL` | (731.545, 110.48) | x 731.335 to 731.755, y 110.88 to 112.59 | none |
-| `vdd` | `INOUT` / `POWER` | (0.210, 110.48) | x 0 to 0.42, y 102.78 to 112.59 | the strap `PORT` below |
-| `vss` | `INOUT` / `GROUND` | (313.530, 110.48) | x 313.32 to 313.74, y 103.68 to 112.59 | the strap `PORT` below |
+| `clk` | `OUTPUT` / `SIGNAL` | (971.345, 110.58) | x 971.135 to 971.555, y 101.98 to 112.69 | none |
+| `t0` | `INPUT` / `SIGNAL` | (435.640, 110.58) | x 435.430 to 435.850, y 104.68 to 112.69 | none |
+| `t1` | `INPUT` / `SIGNAL` | (452.635, 110.58) | x 452.425 to 452.845, y 105.58 to 112.69 | none |
+| `t2` | `INPUT` / `SIGNAL` | (471.130, 110.58) | x 470.920 to 471.340, y 106.48 to 112.69 | none |
+| `t3` | `INPUT` / `SIGNAL` | (492.615, 110.58) | x 492.405 to 492.825, y 107.38 to 112.69 | none |
+| `t4` | `INPUT` / `SIGNAL` | (520.085, 110.58) | x 519.875 to 520.295, y 108.28 to 112.69 | none |
+| `t5` | `INPUT` / `SIGNAL` | (559.530, 110.58) | x 559.320 to 559.740, y 109.18 to 112.69 | none |
+| `t6` | `INPUT` / `SIGNAL` | (622.920, 110.58) | x 622.710 to 623.130, y 110.08 to 112.69 | none |
+| `t7` | `INPUT` / `SIGNAL` | (734.195, 110.58) | x 733.985 to 734.405, y 110.98 to 112.69 | none |
+| `vdd` | `INOUT` / `POWER` | (0.210, 110.58) | x 0 to 0.42, y 102.88 to 112.69 | the strap `PORT` below |
+| `vss` | `INOUT` / `GROUND` | (313.530, 110.58) | x 313.32 to 313.74, y 103.78 to 112.69 | the strap `PORT` below |
 
 - **Every pin is one column of metal that reaches the north edge.** Each
-  label sits on a 0.42 um wide vertical Metal2 riser ending at y 110.69 (GDS
+  label sits on a 0.42 um wide vertical Metal2 riser ending at y 110.79 (GDS
   frame). A Metal2 `PORT` is two overlapping `RECT`s, because the label point
   lies where two drawn Metal2 boxes meet (the riser and its top stub) and
   `klt lef-abstract` writes one `RECT` per drawn shape containing the
@@ -773,9 +795,16 @@ cannot go stale while the view is checked.
   (`check_lef.py` compares the two sets). The abstract uses `klt
   lef-abstract`'s default `detailed` mode on purpose: a coarse blockage would
   cover the whole block on every layer, while the block leaves its upper
-  layers almost free. In the report's `routing_resource` the tracks that run
-  unobstructed from one edge to the other number 1820 on Metal4 and 122 on
-  Metal5, against 174 on Metal3, 107 on Metal2 and 38 on Metal1.
+  layers almost free. The abstract report's `routing_resource` gives the
+  number of tracks that run unobstructed from one edge to the other.
+
+| Routing layer | Free tracks |
+|---|---:|
+| Metal1 | 39 |
+| Metal2 | 107 |
+| Metal3 | 176 |
+| Metal4 | 1835 |
+| Metal5 | 123 |
 
 ### Supply strap landing
 
@@ -784,20 +813,20 @@ chip supply strap lands.
 
 | Pin | Strap `PORT` |
 |---|---|
-| `vdd` | `Metal3 RECT 0.0000 102.5700 1013.5650 102.9900` |
-| `vss` | `Metal3 RECT 313.3200 103.4700 1018.8450 103.8900` |
+| `vdd` | `Metal3 RECT 0.0000 102.6700 1022.0650 103.0900` |
+| `vss` | `Metal3 RECT 313.3200 103.5700 1027.3450 103.9900` |
 
 - **Where a strap can land: anywhere along either rail, as many as the
   floorplan wants.** Both are 0.42 um wide horizontal Metal3 tracks, the
   highest Metal3 track of their net. In the GDS frame `vdd` runs x 0 to
-  1013.565 at y 100.67 to 101.09 and `vss` x 313.32 to 1018.845 at y 101.57
-  to 101.99. Nothing is drawn above them: the block's only Metal4 and Metal5
-  is the timing MiM, at x 1018.4 to 1042.6 and y 0 to 12. A strap on Metal4 or
+  1022.065 at y 100.77 to 101.19 and `vss` x 313.32 to 1027.345 at y 101.67
+  to 102.09. Nothing is drawn above them: the block's only Metal4 and Metal5
+  is the timing MiM, at x 1026.9 to 1051.2 and y 0 to 12. A strap on Metal4 or
   Metal5 can drop its vias onto a rail at any x in the table.
 - **How the descriptor says it.** `klt lef-abstract` writes a `PORT` from
   the drawn shape that contains an entry's declared point. The strap entry's
   point is on the rail directly under the pin's own Metal2 riser, where that
-  riser's Via2 lands: (0.210, 100.88) for `vdd` and (313.530, 101.78) for
+  riser's Via2 lands: (0.210, 100.98) for `vdd` and (313.530, 101.88) for
   `vss`, both on 42/0. `check_lef.py` holds each strap entry under its pin's
   label riser and the resulting strap `PORT` to the table above, so a redraw
   that moves a rail, or puts another net's track under an entry, cannot pass
@@ -805,7 +834,7 @@ chip supply strap lands.
   in the pins table.
 - **What a rail and its taps may carry ([#658](https://github.com/2AMLogic/gf180-rcosc/issues/658),
   "Supply taps" below).** The nominal gf180mcu tech LEF gives Metal3 0.09 ohm
-  per square on 0.54 um, so the rails are 217 ohm (`vdd`) and 151 ohm (`vss`)
+  per square on 0.54 um, so the rails are about 219 ohm (`vdd`) and 153 ohm (`vss`)
   from end to end. Against the gf180mcu design manual's limits at 85 C, the
   top of the block's range (2.09 mA per um of width, 0.58 mA per via), one
   0.42 um rail or riser may carry 0.88 mA and one Via2 0.58 mA.
@@ -840,7 +869,7 @@ GDS resolved into supply taps, checked against the GDS and the extraction of
 it.** It identifies exclusive terminal feeds and the risers reaching the
 shared substrate. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
 extraction of that GDS,
-`sim/pvt-postlayout/results/20261226T020500Z-extract/rcosc_top.pex.spice`.
+`sim/pvt-postlayout/results/20261226T031609Z-extract/rcosc_top.pex.spice`.
 
 | | |
 |---|---|
@@ -913,19 +942,19 @@ contact.
 
 ### Keep-away to neighbours
 
-LEF has no well obstruction. The `SIZE` box keeps cells and metal off the
-block; it does not keep a neighbour's n-well off this block's, so the
-integrator applies these gaps in the floorplan. The sides are those of the
+The LEF describes the metal and the placement boundary. Apply the
+well, diffusion and implant spacing below when placing a neighbour. The sides are those of the
 LEF frame, which is the GDS frame: the pins are at the north.
 
 How far inside the `SIZE` box the nearest drawn shape of each layer stays:
 
 | Layer | West | East | South | North |
 |---|---|---|---|---|
-| N-well (21/0) | 398.93 | 27.73 | 0.00 | 21.21 |
-| Diffusion, COMP (22/0) | 316.13 | 28.38 | 0.50 | 50.69 |
+| N-well (21/0) | 399.93 | 27.73 | 0.00 | 21.21 |
+| Diffusion, COMP (22/0) | 316.13 | 28.38 | 0.50 | 50.79 |
+| Pplus (31/0) | 2.030 | 34.290 | 0.340 | 50.560 |
+| Nplus (32/0) | 315.900 | 28.220 | 0.340 | 50.560 |
 
-- Neither layer crosses the boundary.
 - **The n-well touches the south edge**: five well islands of the bottom row
   end exactly on it. Diffusion stays 0.5 um inside on the south (the body
   taps, down to GDS y -1.40) and far inside on the other three sides. After
@@ -942,11 +971,14 @@ The rules, from the GF180MCU design rules' 3.3 V column (the ones `klt drc
 | N-diffusion outside a well and an N-well | DF.8 | 0.43 |
 | Diffusion and diffusion | DF.3a_LV | 0.28 |
 | P-ohmic tap and an N-well | DF.5 | 0.12 |
+| Pplus and Pplus | PP.2 | 0.400 |
+| Nplus and Nplus | NP.2 | 0.400 |
 
 The minimum gap between this block's `SIZE` box and a neighbour's own
 boundary is `max(0, rule - inset above + overhang)`, where the overhang is
-how far the neighbour's relevant feature comes past its own boundary toward
-this block. For a neighbour that keeps everything inside its boundary:
+the distance the facing feature extends past its neighbour's boundary toward
+this block (negative for an inset). Use the largest gap required by the
+facing features. For a feature that reaches the neighbour's boundary:
 
 | Neighbour's feature, toward this block's | West, east, north | South |
 |---|---|---|
@@ -956,8 +988,15 @@ this block. For a neighbour that keeps everything inside its boundary:
 | P-ohmic tap, toward the n-well | 0 | 0.12 |
 | N-well, toward the diffusion | 0 | 0 |
 | Diffusion, toward the diffusion | 0 | 0 |
+| Pplus and Pplus | 0 | 0.060 |
+| Nplus and Nplus | 0 | 0.060 |
 
-A neighbour's overhang adds to its figure. The `gf180mcu_fd_sc_mcu9t5v0`
+At the south edge either implant has 0.340 um of inset. A facing
+same-type implant flush with the neighbour's boundary needs a further
+0.060 um between outlines. A 0.060 um inset on the neighbour provides
+that spacing at abutment. Reflect the side assignments with the macro.
+
+Include each neighbour's overhang when calculating the gap. The `gf180mcu_fd_sc_mcu9t5v0`
 end cap, for instance, draws its n-well 2.93 um past its LEF boundary, so
 beside this block's south edge it needs a 3.53 um gap at the same well
 potential and 4.33 um at a different one, and it may abut on the other three

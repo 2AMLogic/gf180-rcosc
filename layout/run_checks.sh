@@ -38,9 +38,12 @@ set -euo pipefail
 
 LAYOUT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$LAYOUT_DIR/.." && pwd)"
-CELLS_DIR="$LAYOUT_DIR/cells"
-LVS_REF_DIR="$LAYOUT_DIR/lvs_ref"
-REPORTS_DIR="$LAYOUT_DIR/reports"
+# The evidence records the paths passed to klt. Keep them reproducible from
+# the repository root, including when the driver is invoked from elsewhere.
+cd "$REPO_ROOT"
+CELLS_DIR=layout/cells
+LVS_REF_DIR=layout/lvs_ref
+REPORTS_DIR=layout/reports
 
 # ---------------------------------------------------------------------------
 # Preflight: toolchain pins + netlist currency. Everything in this block is
@@ -150,10 +153,14 @@ mkdir -p "$REPORTS_DIR"
 echo "== building layout/cells/*.gds from klt gen primitives =="
 "${PYTHON[@]}" "$LAYOUT_DIR/build_cells.py"
 
-# Implants and body taps (issue #674), which neither LVS nor the supply ERC
-# below grades.
+# Check body-tap implant enclosure, distance to each device, and metal to supply.
 echo "== implants and body taps (check_implants.py) =="
 "${PYTHON[@]}" "$LAYOUT_DIR/check_implants.py"
+
+# MOSFET gate end cap, contact-to-gate and gate-pad space (issue #675): the
+# pinned curated deck has no rule for any of the three.
+echo "== layout/cells/*.gds: gate geometry (PL.4 / CO.7 / PL.5) =="
+"${PYTHON[@]}" "$LAYOUT_DIR/check_gate_geometry.py"
 
 # Manufacturing grid (issue #677): every vertex of every rebuilt cell on
 # gf180mcu's 0.005 um grid. The pinned geometry build's curated deck below

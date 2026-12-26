@@ -78,12 +78,14 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 
 ## The taps of the committed layout
 
-The deck is `sim/pvt-postlayout/results/20261226T020500Z-extract/rcosc_top.pex.spice`,
+The deck is `sim/pvt-postlayout/results/20261226T031609Z-extract/rcosc_top.pex.spice`,
 extracted from the committed GDS. The measurements below cover the previous
 layout (deck `20261219T162816Z-klt-pex`, before #674). The current layout
 awaits a new EM run. Its 46 NMOS bodies and 13 resistor bulks form the
 `vss_substrate` measurement together with the parasitic return. The five P+ feeds are `vss_t00` through
 `vss_t04`. A cell boundary cannot determine their current split.
+The refused 36-cell request in `results/20261225T175900Z-tap-iq-gate675/`
+used the earlier pre-grid-snap gate redraw (`b52a8df8…`).
 
 The table lists exclusive terminals. Contact counts include body-tap cuts.
 Every riser is 0.42 um wide at its narrowest and every Via2 on a rail is
@@ -94,21 +96,21 @@ only a 0.42 um tall foot at the device is that wide; the column above it is
 
 | Tap | Via2 at x (um) | Feeds | Via1 cuts | Contact cuts |
 |---|---|---|---|---|
-| `vdd_t00` | 0.210 | the `vdd` pin riser: the bias block (RBA's supply end, two pfet sources, their bodies) | 5 | 13 |
-| `vdd_t01` | 418.560 | the trim bank's `p` pad: RFIX's supply end | 2 | 1 |
-| `vdd_t02` | 830.995 | trim bank `vdd` pad (eight inverter pfet sources and sixteen pfet bodies) | 10 | 44 |
-| `vdd_t03` | 868.575 | comparator-H (three pfet sources and three pfet bodies) | 5 | 15 |
-| `vdd_t04` | 916.505 | comparator-L (four pfet sources, two pfet drains and fourteen pfet bodies) | 5 | 41 |
-| `vdd_t05` | 988.325 | latch pfet `X$70`'s source | 1 | 1 |
-| `vdd_t06` | 999.605 | latch pfet `X$72`'s source | 1 | 1 |
-| `vdd_t07` | 1013.355 | four latch pfet bodies | 1 | 12 |
-| `vss_t00` | 313.530 | bias block on the `vss` pin riser (two nfet sources, two resistor ends) | 5 | 71 |
-| `vss_t01` | 437.550 | trim bank `vss` pad (eight inverter nfet sources) | 9 | 40 |
-| `vss_t02` | 836.775 | comparator-H (the buffer nfet's source, eight tail-array source/drain terminals) | 3 | 35 |
-| `vss_t03` | 899.985 | comparator-L (four nfet sources) | 5 | 14 |
-| `vss_t04` | 961.625 | top-level discharge switch's source | 1 | 11 |
-| `vss_t05` to `vss_t08` | 966.965 to 982.985 | the four latch nfets' sources | 1 each | 1 each |
-| `vss_t09` | 1018.635 | the timing capacitor's other plate | 1 | 0 |
+| `vdd_t00` | 0.210 | the `vdd` pin riser: the bias block (RBA's supply end, two pfet sources, their bodies) | 5 | 15 |
+| `vdd_t01` | 419.760 | the trim bank's `p` pad: RFIX's supply end | 2 | 1 |
+| `vdd_t02` | 835.395 | trim bank `vdd` pad (eight inverter pfet sources and sixteen pfet bodies) | 10 | 52 |
+| `vdd_t03` | 874.075 | comparator-H (three pfet sources and three pfet bodies) | 5 | 16 |
+| `vdd_t04` | 922.705 | comparator-L (four pfet sources, two pfet drains and fourteen pfet bodies) | 5 | 46 |
+| `vdd_t05` | 996.425 | latch pfet `X$70`'s source | 1 | 1 |
+| `vdd_t06` | 1007.905 | latch pfet `X$72`'s source | 1 | 1 |
+| `vdd_t07` | 1021.855 | four latch pfet bodies | 1 | 16 |
+| `vss_t00` | 313.530 | bias block on the `vss` pin riser (two nfet sources, two resistor ends) | 5 | 75 |
+| `vss_t01` | 438.850 | trim bank `vss` pad (eight inverter nfet sources) | 9 | 48 |
+| `vss_t02` | 841.175 | comparator-H (the buffer nfet's source, eight tail-array source/drain terminals) | 3 | 40 |
+| `vss_t03` | 905.885 | comparator-L (four nfet sources) | 5 | 18 |
+| `vss_t04` | 969.225 | top-level discharge switch's source | 1 | 16 |
+| `vss_t05` to `vss_t08` | 974.665 to 990.985 | the four latch nfets' sources | 1 each | 1 each |
+| `vss_t09` | 1027.135 | the timing capacitor's other plate | 1 | 0 |
 
 The rail is tapped twice inside the trim bank, on two pads that are separate
 nets inside the cell: the ladder current enters at `p` and the switches'
@@ -119,30 +121,50 @@ only: zero mean over whole periods.
 
 ## Runs
 
-```
+From the repository root, verify the committed map, then generate the full
+36-cell request in a new directory (nine codes × two processes × two
+temperatures). The generator writes the input hashes to `dut.txt` and
+requires the same provenance when adding requests to an existing run.
+
+```bash
 uv run --no-project --with klayout python3 -I layout/power/supply_taps.py \
-  --deck sim/pvt-postlayout/results/20261226T020500Z-extract/rcosc_top.pex.spice \
-  --out layout/power/rcosc_top.supply-taps.json [--check]
-python3 -I sim/supply-em/gen_tap_iq_requests.py sim/supply-em/results/<runid>
-cd sim/supply-em/results/<runid> && klt sim --batch-set request_*.json --backend batch \
-  --format json --wait-for-capacity 600 --capacity-retries 4 --portable-paths -o "$PWD/art"
-python3 -I sim/supply-em/gen_tap_iq_requests.py sim/supply-em/results/<runid> \
-  --units ff:0xFF,0x00,0xA3 --units tt:0x00,0xA3,0xBC,0xC0,0xE0,0xF0
-cd sim/supply-em/results/<runid> && klt sim request_units_v36.json --backend batch \
-  --format json --wait-for-capacity 600 --portable-paths -o "$PWD/art-units/request_units"
-python3 -I sim/supply-em/em_report.py sim/supply-em/results/<run A>/art \
-  sim/supply-em/results/<run B>/table.md --also sim/supply-em/results/<run B>/art \
-  --also sim/supply-em/results/<run B>/art-units \
-  --json sim/supply-em/results/<run B>/verdict.json
+  --deck sim/pvt-postlayout/results/20261226T031609Z-extract/rcosc_top.pex.spice \
+  --out layout/power/rcosc_top.supply-taps.json --check
+run="sim/supply-em/results/$(date -u +%Y%m%dT%H%M%SZ)-tap-iq"
+codes=0x00,0x4D,0x80,0xA3,0xBC,0xC0,0xE0,0xF0,0xFF
+mkdir "$run" && python3 -I sim/supply-em/gen_tap_iq_requests.py "$run" \
+  --units "ff:$codes" --units "tt:$codes"
 ```
 
-`em_report.py` matches each contributing artifact directory to the
-`dut.txt` in its parent run directory. The selected map's SHA-256, GDS,
-source deck and substrate model must agree across runs. Each cell must
-have exactly the current probes the map defines. The report records the
-map hash and substrate model. Use a fresh run directory when either
-changes. Each cell may appear once across all `--also` inputs. For a set
-request, a unit's `supply_v` on `VT0`..`VT7` encodes its trim code.
+Submit that directory's request to the batch fleet. Once its report is
+available, grade the new run and use its table to update the measurements.
+
+```bash
+(cd "$run" && klt sim request_units_v36.json --backend batch --format json \
+  --wait-for-capacity 600 --portable-paths -o "$PWD/art-units/request_units" \
+  > units_report.json 2> units_stderr.txt)
+python3 -I sim/supply-em/em_report.py "$run/art-units" "$run/table.md" \
+  --json "$run/verdict.json"
+```
+
+For one request per code and process, generate in a separate fresh directory
+and submit the requests together.
+
+```bash
+run="sim/supply-em/results/$(date -u +%Y%m%dT%H%M%SZ)-tap-iq-per-code"
+mkdir "$run" && python3 -I sim/supply-em/gen_tap_iq_requests.py "$run"
+(cd "$run" && klt sim --batch-set request_*.json --backend batch --format json \
+  --wait-for-capacity 600 --capacity-retries 4 --portable-paths -o "$PWD/art")
+```
+
+`em_report.py` takes one artifact directory and accepts additional directories
+via `--also`. Each directory's parent must contain the run's original
+`dut.txt`, with a `tap_map_sha256` that matches the selected map file. The
+GDS hash, deck hash, probe groups and substrate model must also agree.
+The report rejects missing or mismatched provenance and duplicate cells. A set
+request's unit gets its trim code from its `supply_v` on `VT0`..`VT7`.
+
+The historical replay command below selects the archived map for the three December 24 runs.
 
 - `results/20261224T043910Z-tap-iq-w25r20/`: nine trim codes (`0x00`, `0x4D`,
   `0x80`, `0xA3`, `0xBC`, `0xC0`, `0xE0`, `0xF0`, `0xFF`) at `ff` and `tt`,
@@ -278,8 +300,7 @@ graded corner, `ff` / 3.6 V / 85 C (uA; a ratio is against the 85 C limit):
   graded corner at `0xFF`, by 9 %; what they need is a layout change that
   re-opens the DRC, LVS, ERC and extraction evidence, which is an operator's
   scheduling decision. The record is
-  [DR-0057](../../spec/decision-records/0057-supply-taps-against-the-gf180mcu-limits-the-ladder-tap-and-its-return-over-their-85c-via-limit-at-trim-0xff-every-other-tap-inside-the-pin-via2-over-it-from-trim-0xe0-when-fed-through-the-pin.md). Until it is taken, the
-  measured layout is rated through `0xF0`.
+  [DR-0057](../../spec/decision-records/0057-supply-taps-against-the-gf180mcu-limits-the-ladder-tap-and-its-return-over-their-85c-via-limit-at-trim-0xff-every-other-tap-inside-the-pin-via2-over-it-from-trim-0xe0-when-fed-through-the-pin.md). That layout was rated through `0xF0`.
 - The `tt` cells read 289 to 912 uA total; the `vss` sum equals the `vdd` sum
   at every cell, and both equal `iq_run`.
 

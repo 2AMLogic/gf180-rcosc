@@ -63,6 +63,37 @@ def test_swapped_implants_fail():
     assert any("substrate tap has the wrong implant" in e for e in errors)
 
 
+def _region(layout, layer):
+    return kdb.Region(layout.top_cell().begin_shapes_rec(layout.layer(*layer))).merged()
+
+
+@pytest.mark.parametrize("implant, tap_name", [(ci.NPLUS, "n-well tap"), (ci.PPLUS, "substrate tap")])
+@pytest.mark.parametrize("inset_nm", [0, 155, 160], ids=["flush", "one-grid-short", "at-margin"])
+def test_tap_enclosure(implant, tap_name, inset_nm):
+    layout = _load("rcosc_bias")
+    top = layout.top_cell()
+    taps = _region(layout, ci.COMP).not_interacting(_region(layout, ci.POLY2))
+    # For Nplus use the existing hierarchical well_island ring. Removing
+    # the parent's overlay exposes the flush implant in the child.
+    if implant == ci.NPLUS:
+        tap = next(p for p in taps.each() if p.holes())
+    else:
+        substrate_taps = taps - _region(layout, ci.NWELL)
+        tap = min(substrate_taps.each(), key=lambda p: p.bbox().left)
+    masks = top.shapes(layout.layer(*implant))
+    overlay, = list(masks.each_overlapping(tap.bbox()))
+    overlay.delete()
+    if implant == ci.NPLUS:
+        assert ((_region(layout, implant) & kdb.Region(tap.bbox())) ^ kdb.Region(tap)).is_empty()
+    masks.insert(kdb.Region(tap).sized(inset_nm))
+    errors, _ = ci.check(layout)
+    if inset_nm == 160:
+        assert errors == []
+    else:
+        error, = errors
+        assert tap_name in error and "implant enclosure" in error
+
+
 def test_nearby_tap_in_another_well_cannot_feed_a_pmos():
     layout = _load("rcosc_bias")
     top = layout.top_cell()
@@ -70,7 +101,8 @@ def test_nearby_tap_in_another_well_cannot_feed_a_pmos():
     well = kdb.Region(top.begin_shapes_rec(well_layer)).merged()
     # Surround the leftmost PMOS with a 0.6 um break in the well. Its own
     # strapped tap, 0.8 um below COMP, stays in the neighbouring well.
-    pmos = kdb.Region(kdb.Box(397970, 0, 399810, 4000))
+    active = _region(layout, ci.COMP).interacting(_region(layout, ci.POLY2))
+    pmos = kdb.Region(min((active & well).each(), key=lambda p: p.bbox().left))
     island = pmos.sized(200)
     split_well = well - (island.sized(600) - island)
     assert split_well.count() == 2
@@ -80,15 +112,16 @@ def test_nearby_tap_in_another_well_cannot_feed_a_pmos():
     errors, counts = ci.check(layout)
     assert counts == {"nmos": 3, "pmos": 2, "substrate_taps": 3, "nwell_taps": 3}
     assert len(errors) == 1
-    assert "PMOS" in errors[0] and "(397.970, 0.000)" in errors[0]
+    assert "PMOS has no tap" in errors[0]
 
 
 def _diagonal_gap(dx, dy):
     layout = _load("rcosc_bias")
     top = layout.top_cell()
-    # Move the strapped P+ tap below the NMOS at (372.980, 0) to its
+    # Move the rightmost strapped P+ tap in the bias cell to its
     # lower left. Keep the implant and cuts with it, and extend the strap.
-    tap = kdb.Box(372980, -1400, 393820, -800)
+    taps = _region(layout, ci.COMP).not_interacting(_region(layout, ci.POLY2))
+    tap = max((p.bbox() for p in (taps - _region(layout, ci.NWELL)).each()), key=lambda b: b.left)
     shift = kdb.Trans(-tap.width() - dx * 1000, 800 - dy * 1000)
     for layer in (ci.COMP, ci.PPLUS, ci.CONTACT):
         shapes = top.shapes(layout.layer(*layer))
@@ -107,6 +140,6 @@ def test_diagonal_substrate_gap_uses_edge_separation(dx, dy, too_far):
     assert counts == {"nmos": 3, "pmos": 2, "substrate_taps": 3, "nwell_taps": 3}
     if too_far:
         assert len(errors) == 1
-        assert "NMOS" in errors[0] and "(372.980, 0.000)" in errors[0]
+        assert "NMOS farther than 20.0um" in errors[0]
     else:
         assert errors == []

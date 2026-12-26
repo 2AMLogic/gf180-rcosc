@@ -5,7 +5,8 @@ This reads the drawn geometry to check each individual device and tap:
 
 * every COMP shape is wholly under exactly one of Nplus and Pplus;
 * transistor COMP is Nplus outside an n-well and Pplus inside one; tap COMP
-  (no Poly2 over it) is the opposite;
+  (no Poly2 over it) is the opposite. The implant encloses each tap by
+  the 0.16 um design margin, including the inner edges of ring taps;
 * every substrate tap traces through Contact/metal/via to the net labelled
   `vss`, every n-well tap to the net labelled `vdd`;
 * every NMOS has a substrate tap within 20um, and every PMOS has an n-well
@@ -17,6 +18,7 @@ Needs only the `klayout` module (no PDK, no `klt`):
 """
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 
@@ -24,6 +26,7 @@ import klayout.db as kdb
 
 CELLS_DIR = Path(__file__).resolve().parent / "cells"
 MAX_TAP_DISTANCE_UM = 20.0
+TAP_ENCLOSURE_UM = 0.16  # drawn margin for both polarities (NP.5d / PP.5d)
 
 COMP, NWELL, POLY2 = (22, 0), (21, 0), (30, 0)
 NPLUS, PPLUS, CONTACT = (32, 0), (31, 0), (33, 0)
@@ -57,6 +60,13 @@ def check(layout: kdb.Layout) -> tuple[list[str], dict[str, int]]:
         ("substrate tap", ptap, nplus), ("n-well tap", ntap, pplus),
     ):
         errors += [f"{name} has the wrong implant at {um(p.bbox())}" for p in (shapes & wrong).each()]
+
+    # Check the merged implant, including overlays drawn in a parent cell.
+    enclosure = math.ceil(TAP_ENCLOSURE_UM / layout.dbu)
+    for name, shapes, implant in (("substrate tap", ptap, pplus), ("n-well tap", ntap, nplus)):
+        for tap in shapes.each():
+            if not (kdb.Region(tap).sized(enclosure) - implant).is_empty():
+                errors.append(f"{name} at {um(tap.bbox())} lacks {TAP_ENCLOSURE_UM}um implant enclosure")
 
     # Metal-only connectivity from each tap: no Poly2 and no transistor COMP,
     # so a path cannot run through a resistor, a gate or a channel.

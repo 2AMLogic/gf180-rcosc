@@ -632,9 +632,9 @@ def _build_channel_routed_cell(
         pins_um[net] = ch.pin_pad(net, pin_column[net], pad_y, gen_lib.METAL1_LABEL)
 
     if expected_resistors:
-        # MUST be the end of the build: relaunched PCell re-evaluation wipes
-        # the markers `patch_high_sheet_resistors()` draws if any `klt gen`
-        # call happens after it (see `place_gds`'s docstring).
+        # MUST be the end of the build: the generated cells are live PCells
+        # until written, and a later `klt gen` call re-evaluates them, wiping
+        # the markers `patch_high_sheet_resistors()` draws.
         patched = c.patch_high_sheet_resistors()
         assert patched == expected_resistors, (
             f"{cell_name}: expected {expected_resistors} resistors patched, got {patched}"
@@ -905,8 +905,8 @@ def build_rcosc_top(devices: dict, ctx: dict) -> tuple[Composer, list[str]]:
         ch.pin_pad(net, pin_column[net], pad_y, gen_lib.METAL2_LABEL)
 
     # MUST be the last thing this function does, after every `klt gen` call:
-    # an imported sub-cell is a live PCell proxy that KLayout re-evaluates --
-    # wiping this marker -- on the next generation. See `place_gds`'s docstring.
+    # a cell generated here is a live PCell that KLayout re-evaluates on the
+    # next generation. The imported sub-cells already carry their markers.
     patched = c.patch_high_sheet_resistors()
     assert patched == 13, f"expected 13 resistors patched, got {patched}"
     return c, _TOP_PINS
