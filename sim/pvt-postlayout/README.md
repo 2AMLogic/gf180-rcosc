@@ -125,6 +125,17 @@ against `2AMLogic/klayout-tools` per `CLAUDE.md`'s friction protocol
 
 ## `klt pex` layer (issue #70)
 
+For the final-layout PVT and trim campaign in #693, the bench models the
+contacted P+ substrate as equipotential with the DUT's `vss` pin. The PVT
+templates connect the extractor's global `vsubs` to that pin (node 0) with
+`Vsubstrate_return vsubs 0 0`. The schematic uses no `vsubs` net. The raw
+parasitic deck retains its 1 TΩ DC reference. Use the same boundary
+condition in the trim bench after confirming the final GDS substrate ties.
+Record `substrate_model: ideal-vsubs-to-vss`, the bench and the extraction
+hashes with both results. This lumped model omits substrate spreading
+resistance. The December 19 campaign below used the original extracted
+substrate boundary condition.
+
 `klt-pex/` holds the grader-readable item-7 layer (`signoff/README.md`):
 `gen_requests.py` writes three requests (one per VDD, tt/ff/ss x -40/27/85 C),
 their testbench bodies, and the schematic DUT copy from

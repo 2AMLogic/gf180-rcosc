@@ -44,11 +44,15 @@ way: a unit's code is the code its ``supply_v`` on ``VT0``..``VT7`` encodes.
 Usage: python3 -I em_report.py RESULTS_DIR OUT_MD [--also DIR ...] [--map M] [--json OUT]
 """
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from tap_model import AS_EXTRACTED, probe_groups, substrate_model  # noqa: E402
+
 REPO = HERE.parent.parent
 MAP = REPO / "layout" / "power" / "rcosc_top.supply-taps.json"
 SUM_TOL_FRAC = 0.02
@@ -92,6 +96,8 @@ def load_envelopes(*results: Path) -> tuple:
             for c in json.loads(rep.read_text())["corners"]:
                 m = {x["name"]: x["value"] for x in c["measurements"]}
                 key = cell_key(c, rep.parent.name)
+                if len(m) != len(c["measurements"]):
+                    raise ValueError(f"{rep}: duplicate measurement name at {key}")
                 if any(v is None for v in m.values()):
                     skipped.append(key)
                     continue
@@ -104,6 +110,30 @@ def load_envelopes(*results: Path) -> tuple:
     if skipped:
         print(f"load_envelopes: {len(skipped)} corner(s) with a failed measurement skipped: {skipped}")
     return out, per_dir
+
+
+def verify_run_records(sources, m, map_sha256):
+    """All contributing artifact directories must belong to the selected DUT and model."""
+    expected = {"tap_map_sha256": map_sha256, "gds_sha256": m["gds_sha256"],
+                "source_dut_sha256": m["deck_sha256"], "substrate_model": substrate_model(m)}
+    for directory, count in sources.items():
+        if not count:
+            continue
+        path = Path(directory).resolve().parent / "dut.txt"
+        if not path.is_file():
+            raise ValueError(f"{directory}: missing run record {path}")
+        record = {}
+        for line in path.read_text().splitlines():
+            key, _, value = line.partition(": ")
+            if key in record:
+                raise ValueError(f"{path}: duplicate {key}")
+            record[key] = value
+        # Older generators used the extracted substrate shunt verbatim.
+        record.setdefault("substrate_model", AS_EXTRACTED)
+        for key, want in expected.items():
+            if record.get(key) != want:
+                raise ValueError(f"{path}: {key} is {record.get(key)!r}, expected {want!r}")
+    return expected
 
 
 def element(name, kind, size, current_a, note=""):
@@ -187,7 +217,7 @@ def _ua(a: float) -> str:
     return f"{0.0 if abs(v) < 0.05 else v:.1f}"
 
 
-def report(env: dict, m: dict, sources: dict = None) -> tuple:
+def report(env: dict, m: dict, sources: dict = None, provenance: dict = None) -> tuple:
     nets = m["nets"]
     keys = sorted(env, key=lambda k: (k[1], k[2], int(k[0], 16)))
     graded = [k for k in keys if k[1] == "ff" and k[2] == GRADE_C]
@@ -198,6 +228,9 @@ def report(env: dict, m: dict, sources: dict = None) -> tuple:
          "A ratio above 1 is over the limit.", ""]
     if sources:
         L += ["Cells by results directory: " + "; ".join(f"`{d}` ({n})" for d, n in sources.items()) + ".", ""]
+    if provenance:
+        L += [f"Substrate model `{provenance['substrate_model']}`. "
+              f"Tap map SHA-256 `{provenance['tap_map_sha256']}`.", ""]
     L += [_geometry(m) + " A via of more than one cut is rated as its cuts sharing its current equally (the per-via "
           "limit times the cut count); no derating of a via array is applied. Table 14.4 rates a COMP contact as a via "
           "(0.58 mA at 85 deg C) and a POLY2 contact lower (0.43 mA); the tap map counts a tap's contacts but does "
@@ -210,7 +243,12 @@ def report(env: dict, m: dict, sources: dict = None) -> tuple:
               "has unresolved current and ratios until the split is known.", ""]
     fails, worst, residue = [], {}, (0.0, None)
     elements, currents, unresolved = {}, {}, set()
+    expected = {f"i_{g['id']}" for n in nets.values() for g in probe_groups(n) if g["fed_terminals"]}
     for k in keys:
+        probes = {name for name in env[k] if name.startswith("i_")}
+        if probes != expected:
+            raise ValueError(f"{k}: incompatible current probes. Missing {sorted(expected - probes)}, "
+                             f"unexpected {sorted(probes - expected)}")
         sums = {}
         elements[k], currents[k] = [], {}
         for net, n in nets.items():
@@ -313,6 +351,8 @@ def report(env: dict, m: dict, sources: dict = None) -> tuple:
                "over_limit_at_graded_corner": over,
                "cells": cells,
                "sum_check_fails": [[list(k), v] for k, v in fails]}
+    if provenance:
+        verdict.update(provenance)
     return L, verdict, fails
 
 
@@ -338,8 +378,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     env, sources = load_envelopes(*[Path(d) for d in (a.results, *a.also)])
     assert env, f"no envelopes with report.json under {a.results}"
-    m = json.loads(Path(a.map).read_text())
-    L, verdict, fails = report(env, m, sources)
+    map_bytes = Path(a.map).read_bytes()
+    m = json.loads(map_bytes)
+    provenance = verify_run_records(sources, m, hashlib.sha256(map_bytes).hexdigest())
+    L, verdict, fails = report(env, m, sources, provenance)
     Path(a.out_md).write_text("\n".join(L) + "\n")
     if a.json:
         Path(a.json).write_text(json.dumps(verdict, indent=1, sort_keys=True) + "\n")
@@ -348,5 +390,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(HERE))
-    main()
+    try:
+        main()
+    except ValueError as error:
+        sys.exit(str(error))

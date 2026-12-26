@@ -2,6 +2,8 @@
 .param sw_stat_global=0 sw_stat_mismatch=0 mc_skew=3 res_mc_skew=3 cap_mc_skew=3 fnoicor=0
 .include "rcosc_top_schematic.spice"
 XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top
+* Substrate model for the drawn P+ ties: ideal-vsubs-to-vss (VSS is node 0).
+Vsubstrate_return vsubs 0 0
 VDD vdd 0 DC 3
 VT0 t0 0 DC 3
 VT1 t1 0 DC 3

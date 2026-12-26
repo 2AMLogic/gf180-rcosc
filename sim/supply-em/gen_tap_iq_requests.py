@@ -43,12 +43,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(REPO / "sim" / "row45-rerun"))
 from _request_builder import build_request  # noqa: E402
 from harness.bench import INTEG_LINES, STAT_PARAMS, fosc_meas, iq_run_measurements, trim_pin_sources  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
+from tap_model import probe_groups, substrate_model, substrate_probe  # noqa: E402
 
 # the extraction of the committed layout: its report pins the GDS sha256
 DUT = REPO / "sim" / "pvt-postlayout" / "results" / "20261225T213924Z-extract" / "rcosc_top.pex.spice"
@@ -69,13 +71,6 @@ SET_NETLIST, SET_REQUEST = "tb_units_v36.spice", "request_units_v36.json"
 DEV_COMMENT = re.compile(r"\* device instance (\S+) ")
 
 
-def probe_groups(net):
-    """Each terminal belongs to one measurement, including shared bulks."""
-    yield from net["taps"]
-    if "shared_substrate" in net:
-        yield net["shared_substrate"]
-
-
 def load_map(path=MAP):
     m = json.loads(Path(path).read_text())
     taps = [t for net in m["nets"].values() for t in probe_groups(net)]
@@ -94,6 +89,7 @@ def load_map(path=MAP):
 def probed_dut(text, m):
     """One 0 V source per arm and one integrator per measurement group."""
     rewrite, sources, pins = {}, {}, []
+    substrate = substrate_probe(m)
     for net, n in m["nets"].items():
         for t in probe_groups(n):
             arms = sorted({arm for _, _, arm, _ in t["fed_terminals"]})
@@ -132,7 +128,12 @@ def probed_dut(text, m):
                     if not srcs:
                         continue
                     out += [f"{name} {name}_n {arm} 0" for name, arm in srcs]
-                    out += [f"Bint_{t['id']} 0 pq_{t['id']} I=" + sign + "(" + "+".join(f"i({name})" for name, _ in srcs) + ")",
+                    currents = [f"i({name})" for name, _ in srcs]
+                    if t["id"] == substrate:
+                        out += ["* Lump the drawn P+ ties into an ideal return from the parasitic substrate to VSS.",
+                                "Vsubstrate_return vsubs vss 0"]
+                        currents.append("i(Vsubstrate_return)")
+                    out += [f"Bint_{t['id']} 0 pq_{t['id']} I={sign}(" + "+".join(currents) + ")",
                             f"Cint_{t['id']} pq_{t['id']} 0 1n", f"Rint_{t['id']} pq_{t['id']} 0 1e15",
                             f".ic v(pq_{t['id']})=0"]
             inserted = True
@@ -204,12 +205,20 @@ def write_deck(out: Path, m, deck, map_path):
         "the tap map was not built from this deck; rerun layout/power/supply_taps.py"
     probed, pins = probed_dut(Path(deck).read_text(), m)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "rcosc_top_probed.spice").write_text(probed)
-    (out / "dut.txt").write_text(
+    record = (
         f"source_dut: {Path(deck).relative_to(REPO)}\nsource_dut_sha256: {m['deck_sha256']}\n"
         f"gds_sha256: {m['gds_sha256']}\n"
         f"probed_dut: rcosc_top_probed.spice\nprobed_dut_sha256: {hashlib.sha256(probed.encode()).hexdigest()}\n"
-        f"tap_map: {Path(map_path).relative_to(REPO)}\ntap_map_sha256: {hashlib.sha256(Path(map_path).read_bytes()).hexdigest()}\n")
+        f"tap_map: {Path(map_path).relative_to(REPO)}\ntap_map_sha256: {hashlib.sha256(Path(map_path).read_bytes()).hexdigest()}\n"
+        f"substrate_model: {substrate_model(m)}\n")
+    path = out / "dut.txt"
+    try:
+        with path.open("x") as f:
+            f.write(record)
+    except FileExistsError:
+        if path.read_text() != record:
+            raise ValueError(f"{path} records a different DUT, tap map or substrate model. Use a new run directory.")
+    (out / "rcosc_top_probed.spice").write_text(probed)
     return pins
 
 

@@ -161,6 +161,10 @@ def test_the_report_must_pin_the_gds_and_pass(tmp_path):
 def test_the_readme_must_restate_the_view(tmp_path):
     readme = tmp_path / "README.md"
     text = (REPO / check_lef.README).read_text()
+    for old, stale in (("(963.695, 110.48)", "(963.693, 110.48)"), ("x 963.485 to 963.905", "x 963.483 to 963.903")):
+        readme.write_text(_replace_once(text, old, stale))
+        assert "layout/README.md: pin table for clk differs from its GDS label or LEF PORT" in _run(readme=readme)[0]
+
     readme.write_text(_replace_once(text, "`Metal3 RECT 0.0000 102.5700 1013.5650 102.9900`",
                                     "`Metal3 RECT 0.0000 102.5700 1014.5630 102.9900`"))
     assert any(e.startswith("layout/README.md: documents the vdd strap PORT as") for e in _run(readme=readme)[0])

@@ -27,7 +27,7 @@ committed ``layout/cells/rcosc_top.gds``, written through
   GDS, not carrying the passing verdicts, or reporting ``PORT`` rectangles
   that differ from the LEF's;
 * a fact ``layout/README.md`` restates that differs: the LEF header
-  statements, the strap ``PORT`` rectangles and the N-well and diffusion
+  statements, pin labels and metal extents, the strap ``PORT`` rectangles and the N-well and diffusion
   insets per side.
 
     python3 -I layout/views/check_lef.py [--lef P] [--gds P] [--socket P]
@@ -277,6 +277,15 @@ def _um(values) -> str:
     return "(" + ", ".join(f"{v:.4f}".rstrip("0").rstrip(".") for v in values) + ")"
 
 
+def documented_pin(readme, entry):
+    """GDS label and LEF Metal2 extents in the integration guide's pin table."""
+    number = r"(-?\d+(?:\.\d+)?)"
+    row = re.search(rf"^\| `{re.escape(entry['name'])}` \| `{entry['direction']}` / `{entry['use']}` "
+                    rf"\| \({number}, {number}\) \| x {number} to {number}, y {number} to {number} \|",
+                    readme, re.M)
+    return tuple(map(float, row.groups())) if row else None
+
+
 # --------------------------------------------------------------------------- #
 # the checks
 # --------------------------------------------------------------------------- #
@@ -386,6 +395,10 @@ def validate(lef_path, gds_path, socket_path, report_path, readme_path):
                 span = riser_span.get(pin_name, (containing[0][0], containing[0][2]))
                 riser_span[pin_name] = (min(span[0], *(r[0] for r in containing)),
                                         max(span[1], *(r[2] for r in containing)))
+                extent = (entry["x"], entry["y"], *riser_span[pin_name],
+                          min(r[1] for r in containing), max(r[3] for r in containing))
+                if documented_pin(readme, entry) != extent:
+                    errors.append(f"{README}: pin table for {pin_name} differs from its GDS label or LEF PORT")
             elif pin["use"] in SUPPLY_USE:
                 if len(containing) == 1:
                     strap_ports[pin_name] = (lef_layer, containing[0])

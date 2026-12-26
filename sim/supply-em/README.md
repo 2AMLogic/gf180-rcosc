@@ -16,6 +16,16 @@ a strap may land; this bench says what the metal it lands on carries.
   PMOS in a connected n-well. NMOS and resistor bulks share the substrate,
   so the map lists those terminals once in `shared_substrate` along with
   the risers whose Metal1 reaches P+ COMP outside the wells.
+- **Substrate return.** On the contacted layout the EM bench uses
+  `ideal-vsubs-to-vss`. The extraction puts 45 parasitic capacitors
+  (2.250 pF total) on global `vsubs`, with a 1 TΩ DC reference. Five risers
+  contact the P+ substrate on `vss`. The probed copy lumps those ties into
+  one ideal short from `vsubs` to the DUT's `vss` pin and integrates the
+  current through it with the substrate bulk currents. This assumes an
+  equipotential substrate. The extraction gives no spreading resistances
+  to determine the split between the five risers. The raw extraction
+  retains the original circuit. The final PVT and trim campaign in #693
+  uses the same boundary condition (see `sim/pvt-postlayout/README.md`).
 - **Currents**: `gen_tap_iq_requests.py` writes a probed copy of the
   extraction. Each tap's exclusive current and the shared return have
   separate 1 nF integrators over the same 20-period window as the running-Iq
@@ -72,7 +82,7 @@ The deck is `sim/pvt-postlayout/results/20261225T213924Z-extract/rcosc_top.pex.s
 extracted from the committed GDS. The measurements below cover the previous
 layout (deck `20261219T162816Z-klt-pex`, before #674). The current layout
 awaits a new EM run. Its 46 NMOS bodies and 13 resistor bulks form the
-`vss_substrate` measurement. The five P+ feeds are `vss_t00` through
+`vss_substrate` measurement together with the parasitic return. The five P+ feeds are `vss_t00` through
 `vss_t04`. A cell boundary cannot determine their current split.
 
 The table lists exclusive terminals. Contact counts include body-tap cuts.
@@ -126,10 +136,13 @@ python3 -I sim/supply-em/em_report.py sim/supply-em/results/<run A>/art \
   --json sim/supply-em/results/<run B>/verdict.json
 ```
 
-`em_report.py` takes one results directory, and `--also` one or more whose
-cells join the same report (a cell reported under two directories is
-refused). It reads a set request's units the same way: a unit's code is the
-code its `supply_v` on `VT0`..`VT7` encodes.
+`em_report.py` matches each contributing artifact directory to the
+`dut.txt` in its parent run directory. The selected map's SHA-256, GDS,
+source deck and substrate model must agree across runs. Each cell must
+have exactly the current probes the map defines. The report records the
+map hash and substrate model. Use a fresh run directory when either
+changes. Each cell may appear once across all `--also` inputs. For a set
+request, a unit's `supply_v` on `VT0`..`VT7` encodes its trim code.
 
 - `results/20261224T043910Z-tap-iq-w25r20/`: nine trim codes (`0x00`, `0x4D`,
   `0x80`, `0xA3`, `0xBC`, `0xC0`, `0xE0`, `0xF0`, `0xFF`) at `ff` and `tt`,
@@ -196,11 +209,18 @@ code its `supply_v` on `VT0`..`VT7` encodes.
 
 ## Results on the previous layout
 
-To reproduce the 36-cell report, use the map pinned in the three runs'
-`dut.txt` files. From the repository root, save it with
-`git show 95d04cd89:layout/power/rcosc_top.supply-taps.json > /tmp/old-taps.json`
-and pass `--map /tmp/old-taps.json` to `em_report.py`. The map hashes to
+The three runs used the pre-implant extraction with its original substrate
+boundary condition (`as-extracted`). Their `dut.txt` files pin the map
+archived from commit `95d04cd89`, SHA-256
 `ee99357ce75bfdf2c0381c589a109e80ea9319b9efc3ff8ae1efd59a17900f75`.
+To replay all 36 cells from the repository root, run
+
+```sh
+python3 -I sim/supply-em/em_report.py sim/supply-em/results/20261224T043910Z-tap-iq-w25r20/art /tmp/tap-table.md \
+  --also sim/supply-em/results/20261224T074700Z-tap-iq-w25r20/art \
+  --also sim/supply-em/results/20261224T150500Z-tap-iq-w25r20/art-units-e \
+  --map sim/supply-em/maps/20261224-tap-iq-w25r20.json --json /tmp/tap-verdict.json
+```
 
 `results/20261224T150500Z-tap-iq-w25r20/table.md`, all three runs, 36 cells. At the
 graded corner, `ff` / 3.6 V / 85 C (uA; a ratio is against the 85 C limit):

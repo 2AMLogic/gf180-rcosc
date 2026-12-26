@@ -695,7 +695,7 @@ merges a DEF through) lands the GDS content on the placed `SIZE` box.
 | `SIZE` | `1042.6350 BY 112.5900` |
 | `SYMMETRY` | `X Y` |
 
-`check_lef.py` reads this table and the strap and keep-away tables below. A
+`check_lef.py` reads this table and the pin, strap and keep-away tables below. A
 row that drifts from the LEF or the GDS fails the check, so the numbers here
 cannot go stale while the view is checked.
 
@@ -703,15 +703,15 @@ cannot go stale while the view is checked.
 
 | Pin | `DIRECTION` / `USE` | GDS label (um) | Metal2 `PORT`, LEF frame (um) | Metal3 `PORT`, LEF frame (um) |
 |---|---|---|---|---|
-| `clk` | `OUTPUT` / `SIGNAL` | (963.693, 110.48) | x 963.483 to 963.903, y 101.88 to 112.59 | none |
-| `t0` | `INPUT` / `SIGNAL` | (434.388, 110.48) | x 434.178 to 434.598, y 104.58 to 112.59 | none |
+| `clk` | `OUTPUT` / `SIGNAL` | (963.695, 110.48) | x 963.485 to 963.905, y 101.88 to 112.59 | none |
+| `t0` | `INPUT` / `SIGNAL` | (434.390, 110.48) | x 434.180 to 434.600, y 104.58 to 112.59 | none |
 | `t1` | `INPUT` / `SIGNAL` | (451.185, 110.48) | x 450.975 to 451.395, y 105.48 to 112.59 | none |
-| `t2` | `INPUT` / `SIGNAL` | (469.478, 110.48) | x 469.268 to 469.688, y 106.38 to 112.59 | none |
-| `t3` | `INPUT` / `SIGNAL` | (490.764, 110.48) | x 490.554 to 490.974, y 107.28 to 112.59 | none |
-| `t4` | `INPUT` / `SIGNAL` | (518.036, 110.48) | x 517.826 to 518.246, y 108.18 to 112.59 | none |
+| `t2` | `INPUT` / `SIGNAL` | (469.480, 110.48) | x 469.270 to 469.690, y 106.38 to 112.59 | none |
+| `t3` | `INPUT` / `SIGNAL` | (490.765, 110.48) | x 490.555 to 490.975, y 107.28 to 112.59 | none |
+| `t4` | `INPUT` / `SIGNAL` | (518.035, 110.48) | x 517.825 to 518.245, y 108.18 to 112.59 | none |
 | `t5` | `INPUT` / `SIGNAL` | (557.280, 110.48) | x 557.070 to 557.490, y 109.08 to 112.59 | none |
-| `t6` | `INPUT` / `SIGNAL` | (620.468, 110.48) | x 620.258 to 620.678, y 109.98 to 112.59 | none |
-| `t7` | `INPUT` / `SIGNAL` | (731.543, 110.48) | x 731.333 to 731.753, y 110.88 to 112.59 | none |
+| `t6` | `INPUT` / `SIGNAL` | (620.470, 110.48) | x 620.260 to 620.680, y 109.98 to 112.59 | none |
+| `t7` | `INPUT` / `SIGNAL` | (731.545, 110.48) | x 731.335 to 731.755, y 110.88 to 112.59 | none |
 | `vdd` | `INOUT` / `POWER` | (0.210, 110.48) | x 0 to 0.42, y 102.78 to 112.59 | the strap `PORT` below |
 | `vss` | `INOUT` / `GROUND` | (313.530, 110.48) | x 313.32 to 313.74, y 103.68 to 112.59 | the strap `PORT` below |
 
@@ -858,7 +858,7 @@ contact.
   matched.
 - **Checked on the committed GDS.** With the top cell instanced once under
   each of the eight orientations, `klt drc --deck gf180mcu` is clean, `klt
-  extract` (the deck options above) returns the same 99 devices, 46 nets and
+  extract` (the deck options above) returns the same 99 devices, 45 nets and
   11 pins, and `klt lvs` (the options above) matches, in all eight. The run
   used the build of the geometry pin `run_checks.sh` declares. It is a
   one-off run, recorded here, not a step of `run_checks.sh`.
