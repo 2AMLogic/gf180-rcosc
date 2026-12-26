@@ -8,6 +8,7 @@ Run (CI: .github/workflows/offline-suites.yml, supply-em-offline):
 
     python3 -I -m pytest -p no:cacheprovider sim/supply-em/test_em_report.py
 """
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -20,7 +21,7 @@ _spec = importlib.util.spec_from_file_location("em_report", HERE / "em_report.py
 rpt = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rpt)
 
-MAP = json.loads((REPO / "layout" / "power" / "rcosc_top.supply-taps.json").read_text())
+MAP = json.loads(rpt.MAP.read_text())
 
 
 def _cell(**taps):
@@ -143,6 +144,11 @@ def _write_cells(root, code, proc, cells):
     return d
 
 
+def _write_provenance(artifacts, tap_map):
+    digest = hashlib.sha256(tap_map.read_bytes()).hexdigest()
+    (artifacts.parent / "dut.txt").write_text(f"tap_map_sha256: {digest}\n")
+
+
 def test_cells_from_two_directories_join_and_a_duplicate_is_refused(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     for root, code, proc in ((a, "c4D", "ff"), (a, "c80", "ff"), (b, "cFF", "ff"), (b, "c4D", "tt")):
@@ -167,8 +173,12 @@ def test_report_states_its_directories_and_the_pin_by_code(tmp_path):
     a, b = tmp_path / "first" / "art", tmp_path / "second" / "art"
     _write_cells(a, "c4D", "ff", {85: _cell_both_nets(), 27: _cell_both_nets()})
     _write_cells(b, "cFF", "ff", {85: _cell_both_nets(890), 27: _cell_both_nets(890)})
+    tap_map = tmp_path / "map.json"
+    tap_map.write_text(json.dumps(MAP))
+    _write_provenance(a, tap_map)
+    _write_provenance(b, tap_map)
     out, js = tmp_path / "table.md", tmp_path / "verdict.json"
-    rpt.main([str(a), str(out), "--also", str(b), "--json", str(js)])
+    rpt.main([str(a), str(out), "--also", str(b), "--map", str(tap_map), "--json", str(js)])
     text = out.read_text()
     assert f"Cells by results directory: `{a}` (2); `{b}` (2)." in text
     assert "so its Via2 ratio bounds them" not in text and "contacts are not graded here" in text
@@ -179,11 +189,53 @@ def test_report_states_its_directories_and_the_pin_by_code(tmp_path):
     assert len(line) == 1 and "0x4D 0.12, 0xFF 1.66. Inside through 0x4D among the codes measured; over from 0xFF." in line[0]
 
 
+def test_archived_measurements_reject_the_redraw_map(tmp_path, capsys):
+    results = REPO / "sim" / "supply-em" / "results"
+    first = results / "20261224T043910Z-tap-iq-w25r20" / "art"
+    second = results / "20261224T074700Z-tap-iq-w25r20" / "art"
+    third = results / "20261224T150500Z-tap-iq-w25r20" / "art-units-e"
+    out, js = tmp_path / "table.md", tmp_path / "verdict.json"
+
+    with pytest.raises(SystemExit, match="2"):
+        rpt.main([str(first), str(out), "--also", str(second), "--also", str(third), "--json", str(js)])
+
+    error = capsys.readouterr().err
+    assert str(first.parent / "dut.txt") in error
+    assert "tap_map_sha256" in error and "Use --map" in error
+    assert not out.exists() and not js.exists()
+
+
+@pytest.mark.parametrize("problem", ["different", "missing-file", "missing-hash", "duplicate-hash"])
+def test_every_additional_run_must_pin_the_selected_map(tmp_path, capsys, problem):
+    first, second = tmp_path / "first" / "art", tmp_path / "second" / "art"
+    _write_cells(first, "c4D", "ff", {85: _cell_both_nets()})
+    _write_cells(second, "cFF", "ff", {85: _cell_both_nets()})
+    _write_provenance(first, rpt.MAP)
+    record = second.parent / "dut.txt"
+    if problem == "different":
+        other_map = tmp_path / "other-map.json"
+        other_map.write_text(json.dumps(MAP))
+        _write_provenance(second, other_map)
+    elif problem == "missing-hash":
+        record.write_text(f"gds_sha256: {MAP['gds_sha256']}\n")
+    elif problem == "duplicate-hash":
+        _write_provenance(second, rpt.MAP)
+        record.write_text(record.read_text() * 2)
+
+    out, js = tmp_path / "table.md", tmp_path / "verdict.json"
+    with pytest.raises(SystemExit, match="2"):
+        rpt.main([str(first), str(out), "--also", str(second), "--json", str(js)])
+
+    assert str(record) in capsys.readouterr().err
+    assert not out.exists() and not js.exists()
+
+
 def _main_fails(tmp_path, env):
     art = tmp_path / "art" / "request_c4D_v36_ff"
     art.mkdir(parents=True)
     (art / "report.json").write_text(json.dumps({"corners": [
         {"process": "ff", "temperature_c": 85, "measurements": [{"name": k, "value": v} for k, v in env[("0x4D", "ff", "85")].items()]}]}))
+    _write_provenance(art.parent, rpt.MAP)
     rpt.main([str(tmp_path / "art"), str(tmp_path / "table.md")])
 
 

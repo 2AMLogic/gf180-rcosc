@@ -104,3 +104,11 @@ jobs:
           uv run --no-project \
             --with "klayout-tools==0.4.0" --with "klayout==0.30.12" \
             python3 layout/build_cells.py --check
+
+      # Gate end cap, contact-to-gate and gate-pad space (issue #675): the
+      # pinned curated deck has no rule for any of the three. Reads the
+      # committed GDS only.
+      - name: check_gate_geometry.py (PL.4 / CO.7 / PL.5)
+        run: |
+          uv run --no-project --with "klayout==0.30.12" \
+            python3 layout/check_gate_geometry.py

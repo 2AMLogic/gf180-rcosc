@@ -54,6 +54,7 @@ name: Offline suites
 #   - hres-geometry-offline: a job of its own (it needs the `klayout` wheel):
 #     layout/check_hres.py on the committed rcosc_top.gds and its tests
 #     (issue #676). LVS cannot see a resistor body that carries Pplus.
+#     The same job checks the gate geometry on all five cells (issue #675).
 #   - supply-em-offline: sim/supply-em per-tap supply-current request
 #     generator and electromigration report (issue #658).
 #   - supply-taps-offline: a job of its own for the same reason as
@@ -148,7 +149,7 @@ jobs:
           - name: recentre-pexlib-offline
             tests: sim/recentre/test_pexlib.py
           - name: row4-w25r75-dut-offline
-            tests: sim/row4-w25r75/test_compare_dut.py sim/row4-hres/test_prepare_dut.py
+            tests: sim/row4-w25r75/test_compare_dut.py sim/row4-w25r75/test_set_request.py sim/row4-hres/test_prepare_dut.py
           - name: row4-stage-tables-offline
             tests: sim/row4-layout-gap/test_stage_tables.py
           - name: supply-em-offline
@@ -190,6 +191,8 @@ jobs:
         run: python3 -m pip install pytest "klayout==0.30.12"
       - name: Committed high-sheet resistors have the PDK's Pplus/SAB/marker shape
         run: python3 -B -I layout/check_hres.py
+      - name: Check MOS gate geometry
+        run: python3 -B -I layout/check_gate_geometry.py
       - name: Checker tests (offline fixtures, not evidence)
         run: python3 -B -I -m pytest -p no:cacheprovider layout/test_check_hres.py
 
@@ -204,7 +207,7 @@ jobs:
       - name: Install pytest and the klayout module (the geometry pin's klayout)
         run: python3 -m pip install pytest "klayout==0.30.12"
       - name: Committed tap map matches the GDS and the extraction of it
-        run: python3 -B -I layout/power/supply_taps.py --deck sim/row4-hres/results/20261226T021200Z-extract-as-drawn/rcosc_top.pex.spice --out layout/power/rcosc_top.supply-taps.json --check
+        run: python3 -B -I layout/power/supply_taps.py --deck sim/row4-hres/results/20261226T025627Z-extract-as-drawn/rcosc_top.pex.spice --out layout/power/rcosc_top.supply-taps.json --check
       - name: Tracer tests (offline fixtures, not evidence)
         run: python3 -B -I -m pytest -p no:cacheprovider layout/power/test_supply_taps.py
 

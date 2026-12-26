@@ -50,8 +50,8 @@ from harness.bench import INTEG_LINES, STAT_PARAMS, fosc_meas, iq_run_measuremen
 from pex_pvt_sweep import EXTRACT_PINS, reorder_extracted_header  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 
-# the extraction of the committed layout: its report pins the GDS sha256
-DUT = REPO / "sim" / "row4-hres" / "results" / "20261226T021200Z-extract-as-drawn" / "rcosc_top.pex.spice"
+# The tap map records the SHA-256 of both the GDS and this extracted deck.
+DUT = REPO / "sim" / "row4-hres" / "results" / "20261226T025627Z-extract-as-drawn" / "rcosc_top.pex.spice"
 MAP = REPO / "layout" / "power" / "rcosc_top.supply-taps.json"
 VDD = 3.6            # the worst supply the specification grades
 CODES = (0x00, 0x4D, 0x80, 0xA3, 0xBC, 0xC0, 0xE0, 0xF0, 0xFF)
@@ -195,13 +195,22 @@ def write_deck(out: Path, m, deck, map_path):
     # The extractor can emit alphabetical pins. Our XXDUT uses schematic order.
     ordered = reorder_extracted_header(source.decode(), EXTRACT_PINS.split(","))
     probed, pins = probed_dut(ordered, m)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "rcosc_top_probed.spice").write_text(probed)
-    (out / "dut.txt").write_text(
+    provenance = (
         f"source_dut: {Path(deck).relative_to(REPO)}\nsource_dut_sha256: {m['deck_sha256']}\n"
         f"gds_sha256: {m['gds_sha256']}\n"
         f"probed_dut: rcosc_top_probed.spice\nprobed_dut_sha256: {hashlib.sha256(probed.encode()).hexdigest()}\n"
         f"tap_map: {Path(map_path).relative_to(REPO)}\ntap_map_sha256: {hashlib.sha256(Path(map_path).read_bytes()).hexdigest()}\n")
+    out.mkdir(parents=True, exist_ok=True)
+    record = out / "dut.txt"
+    if not record.exists() and any(out.iterdir()):
+        raise ValueError(f"{out} contains files without DUT provenance. Use a fresh run directory.")
+    try:
+        with record.open("x") as stream:
+            stream.write(provenance)
+    except FileExistsError:
+        if record.read_text() != provenance:
+            raise ValueError(f"{record} records different DUT provenance. Use a fresh run directory.") from None
+    (out / "rcosc_top_probed.spice").write_text(probed)
     return pins
 
 

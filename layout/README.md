@@ -15,16 +15,34 @@ re-run against the bias re-spin as part of issue #44, and re-run against
 the trim re-spin as part of issue #50; the post-#57 pass against the new
 comparator cell is the pending follow-up in that series.
 
-**Not DRC clean under the PDK deck (2026-12-25, issue #672).** Every "DRC
-clean" in this file refers to the older curated deck, which lacks the rules
-`rcosc_top` violates (#674 and #675). See
-[`drc-crosscheck/2026-12-25/`](drc-crosscheck/2026-12-25/README.md), and its
-[rerun on the grid-snapped GDS](drc-crosscheck/2026-12-25-grid/README.md)
-(issue #677), and the
-[run on the current GDS](drc-crosscheck/2026-12-26-hres-top-metal/README.md) (with
-the resistor redraw and widened MiM jumper). The deck reports zero resistor, grid or top-metal width markers.
+**Current with the gate and resistor fixes (issues #675 and #676).** All five cells are
+redrawn: gate poly now runs 0.25 um past COMP (`PL.4`, at least 0.22), a
+source/drain contact sits 0.15 um from a gate (`CO.7`, was 0.10) and the gate
+landing pad stands 0.10 um off COMP (`PL.5a/b`). The pinned generator has no
+parameter for any of the three, so `gen_lib.py` wraps its two MOS layout
+helpers under the pin; ports and footprint move with the boxes and the routing
+follows. `rcosc_top` is 1056.875 um wide and 111.440 um tall.
+Gate W and L are unchanged. The GDS files now carry no PCell context (a reader
+with klt's PCell library loaded would otherwise redraw each cell with its own
+generator), and imported cells are renamed on a name clash.
+`check_gate_geometry.py` (run by `run_checks.sh` and the `Cell generator`
+and `Offline suites` workflows) guards the three dimensions, which the pinned curated deck has no rule
+for. The [PDK cross-check of the combined layout](drc-crosscheck/2026-12-26-gate-hres/README.md)
+covers the gate and resistor redraws, the #677 grid snap and the wider #678 MiM jumper.
 
-**Current with the issue #337 `w2.5r75` trim bank (adopted by the operator
+**Post-layout measurements are still owed on this GDS.** The single-point probe in
+`sim/pvt-postlayout/results/20261225T194500Z-klt-pex-probe/` used the
+pre-grid-snap GDS (`b52a8df8…`). Issue #675 tracks the 27-point PEX run,
+trim calibration and current measurements. The combined layout still needs
+these measurements. See [the as-drawn campaign](../sim/row4-hres/README.md).
+
+**DRC coverage.** The older curated deck used for the per-cell checks lacks
+the rules that still fire on the top cell in the PDK deck. These cover #674
+implants and taps, plus die-level density. The
+[original cross-check](drc-crosscheck/2026-12-25/README.md) records the
+deck options and planted spacing control.
+
+**Earlier issue #337 `w2.5r75` trim bank (adopted by the operator
 ruling of 2026-12-06, [DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md);
 landed in the schematic, netlist and layout by [DR-0054](../spec/decision-records/0054-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md)):**
 `rcosc_trim_bank.gds` is re-drawn against the re-sized
@@ -38,9 +56,11 @@ every dimension from the regenerated netlist, so only the blocks grew.
 DRC clean on all five cells, LVS match, supply ERC one island per supply
 (62 `erc.floating_gate`, the disclosed Contact-omission artifact below), and
 `build_cells.py --check` reproduces the committed cells under the pinned
-toolchain. The extraction of this GDS is the DUT of `sim/row4-w25r75/`.
+toolchain. The extraction of that GDS is the DUT of `sim/row4-w25r75/`. The current
+layout uses the `w2.5r20` bank. Its [as-drawn extraction](../sim/row4-hres/README.md)
+keeps the 3.440 µm RFIX.
 
-**Current with the post-#57 schematic (issue #57's re-spin):** `rcosc_bias`
+**Issue #57 schematic re-spin:** `rcosc_bias`
 was re-spun minimally (one new `pb` pad above P1's gate column, its GDS
 otherwise byte-for-byte the #44 geometry) to export the beta-multiplier's
 PMOS gate bus for the new cell's 4:1 tail mirror; `rcosc_comparator_p` is
@@ -60,7 +80,7 @@ shorted on the untouched pre-#57 GDS too. The hierarchy re-verified end to
 end -- DRC clean, LVS matched, supply-ERC one island per supply for all
 five cells.
 
-**Current with the post-#43 schematic (issue #50's re-spin):** the
+**Issue #50 re-spin after #43:** the
 `rcosc_trim_bank` cell geometry was re-drawn against the
 transmission-gate shunt restructure issue #43 put on `main`
 ([DR-0014](../spec/decision-records/0014-trim-bank-pass-switch-restructure.md))
@@ -95,6 +115,9 @@ unmodified builders).
 ```
 layout/
   gen_lib.py           Composer: klt gen -> place -> wire -> pin-label -> GDS
+  check_gate_geometry.py
+                         gate end cap / contact-to-gate / gate-pad space
+                         check on cells/*.gds (klayout module only)
   netlist_parse.py      tiny parser reading device geometry out of
                          design/netlist/rcosc_top.spice (never hand-retyped)
   build_cells.py        builds layout/cells/*.gds + layout/lvs_ref/*.spice
@@ -164,10 +187,10 @@ in that script; a stale committed netlist **stops the run and is reported**, it
 is never regenerated here: `build_cells.py` consumes the committed
 `design/netlist/rcosc_top.spice`, so the run needs it *current*, not
 rewritten — see [design/README.md](../design/README.md) for regenerating
-deliberately), rebuilds all five GDS from `klt gen` primitives (plus, for
-`rcosc_top`, sub-cell instantiation of the other four), fails if any vertex
-of a rebuilt cell is off the manufacturing grid (`layout/check_grid.py`,
-issue #677), and re-runs
+deliberately), rebuilds all five GDS from generated MOS devices,
+hand-drawn resistors and the MiM capacitor. It checks resistor implants
+(`check_hres.py`), gate geometry (`check_gate_geometry.py`) and the manufacturing
+grid (`check_grid.py`) before running
 `klt drc` / `klt extract` / `klt lvs` for each cell, asserting `status ==
 "clean"` / `"match"` and failing loudly otherwise — then the block-level
 `klt erc` supply-island check of the section below. `layout/build_cells.py
@@ -310,8 +333,8 @@ What the committed report says, and on what each part rests:
   the ERC build and later grader pins ship the fix, and `klt signoff`'s item 11 now
   *requires* a declared tie — "an uncomputed check is not a clean one".)
 - **The report's overall `status` is `"violations"`, and item 11 does
-  not grade that.** Its findings (60 on the current, issue-#50 re-spun
-  GDS; 36 on the #44 re-spin; 32 pre-re-spin) are all `erc.floating_gate`, the
+  not grade that.** Its findings (62 on the combined GDS, 60 on the #50
+  re-spin, 36 on the #44 re-spin and 32 before #44) are all `erc.floating_gate`, the
   disclosed artifact of omitting the `Contact` (33/0) vias entry: the
   bias generator's resistor ladder is drawn poly straight across the
   rails (`vdd→vh→vl→vss`, plus the trim chain
@@ -320,7 +343,7 @@ What the committed report says, and on what each part rests:
   `Contact` declared those resistor bodies conduct the two supplies into
   one island and report a false `erc.supply_short`. Omitting `Contact`
   keeps the supply verdict about the metal power delivery —
-  measured both ways on this GDS — at the cost of reporting every real,
+  measured both ways on the earlier GDS — at the cost of reporting every real,
   contacted gate as floating (klayout-tools#2183; item 11's own text
   pre-declares antenna-verdict and floating-gate findings non-blocking,
   klayout-tools#1994). Antenna verdicts themselves are all `"unchecked"`:
@@ -367,8 +390,8 @@ look at Pplus, so LVS and `klt extract` matched it as `ppolyf_u_1k` anyway.
 `layout/check_hres.py` checks the drawn shape for that reason; `run_checks.sh`
 and CI (`hres-geometry-offline`) run it. The PDK deck's result on the
 redrawn cell, with zero `HRES.*` and `SB.*` markers, is in
-`drc-crosscheck/2026-12-26-hres-top-metal/`. The same report still lists violations of
-other rules (#674 and #675), so `rcosc_top` is not yet DRC clean
+`drc-crosscheck/2026-12-26-gate-hres/`. The same report still lists violations of
+other rules (#674 and density), so `rcosc_top` is not yet DRC clean
 under the PDK deck.
 
 Every cell in the hierarchy is now channel-routed on
@@ -529,7 +552,7 @@ included for completeness — one worked as documented, needing no new issue):
   MiM cap's top-plate `Via4` reads as a metal-to-metal short across the
   dielectric. Worked around here by omitting `Contact` and `Via4` from
   the supply spec's `vias[]` (each omission justified in the spec's
-  `_comment`, measured both ways on this GDS — see "Supply ERC" above):
+  `_comment`, measured both ways on the earlier GDS — see "Supply ERC" above):
   the supply-island verdict stays about the metal rails, and the cost —
   every real gate reported as `erc.floating_gate`, 32 findings — is
   disclosed and pre-declared non-blocking by item 11's own text. The
@@ -619,7 +642,7 @@ is not.** The pinned curated deck `run_checks.sh` runs has no grid rule. The
 PDK's own deck and a current curated deck found 4820 off-grid markers on the
 previous `rcosc_top.gds` (`2452839b...`,
 [cross-check](drc-crosscheck/2026-12-25/README.md)); on the rebuilt GDS
-(`189dc35c...`) both report 0 and no other rule changes
+(`189dc35c...`, before the #675 redraw) both report 0 and no other rule changes
 ([cross-check](drc-crosscheck/2026-12-25-grid/README.md)).
 
 Where they came from, and what fixes each:
@@ -630,7 +653,7 @@ Where they came from, and what fixes each:
 | 46 instance placements at off-grid offsets | `Row.place`/`place_cell` advance the cursor by each block's width, so the 7 off-grid resistors shifted every later block in `rcosc_trim_bank`, and everything after the trim bank in `rcosc_top` | `Row` keeps its cursor, block edges and `top_um` on the grid |
 | hand-drawn routing, vias, wells, MiM capacitor, labels | `_um_to_dbu` rounded to the 1 nm database unit | `_um_to_dbu` snaps to the grid; it is the one place every drawn shape and placement goes through |
 
-The three MOS-only cells were already on grid and are byte-identical.
+In the grid-only rebuild the three MOS-only cells were already on grid and byte-identical.
 `rcosc_trim_bank` and `rcosc_top` grew 2 nm at their right edge.
 
 The checker needs only the `klayout` module. `run_checks.sh` runs it after
@@ -697,7 +720,7 @@ pinned curated deck `run_checks.sh` runs has no top-metal rule at all, so a
 ([cross-check](drc-crosscheck/2026-12-25/README.md)). Until issue #678 the
 jumper was drawn at `WIRE_WIDTH_UM`.
 
-The [cross-check on the rebuilt GDS](drc-crosscheck/2026-12-25-top-metal/README.md)
+The [cross-check of the jumper fix before the gate redraw](drc-crosscheck/2026-12-25-top-metal/README.md)
 reports no `MT.1`, `MT.2a`, `MT.2b` or `MT.4` marker (all four are among the
 771 categories the deck checked), and no other rule appeared or changed
 count. The curated report is unchanged rule for rule. `layout/test_gen_lib.py`
@@ -705,11 +728,11 @@ guards the width on the geometry `add_mim_cap` draws, since the curated deck
 `run_checks.sh` runs would accept the old one; CI runs it with the grid
 checker (`manufacturing-grid-offline`).
 
-The jumper and the Metal4 pad it lands on are the easternmost shapes of the
-block, so the wider jumper moves the east edge by 0.02 um: `rcosc_top.gds`
-is now x 0 to 1048.375, and the LEF `SIZE` and the socket outline in the
-next section follow it. The other four cells are byte-identical, and the
-extraction is unchanged apart from provenance: the MiM capacitor is still
+The jumper and its Metal4 pad set the east edge of the block. Widening
+the jumper moved that edge by 0.02 um. The combined layout spans x 0 to
+1056.875 um. The LEF `SIZE` and socket outline follow that edge. For the
+jumper-only change, the other four cells were byte-identical and the
+extraction was unchanged apart from provenance: the MiM capacitor is still
 one `cap_mim_1f0_m4m5_noshield` of the same value on the same nets.
 
 ## LEF abstract and placement rules (`layout/views/`)
@@ -734,7 +757,7 @@ the committed GDS limits what the abstract can promise, that is filed as
 
 ### The frame and the header
 
-The GDS bounding box is x 0 to 1048.375 and y **-0.65** to 110.69. Its
+The GDS bounding box is x 0 to 1056.875 and y **-0.65** to 110.79. Its
 lower-left corner is not at the origin, because the n-wells of the bottom row
 come 0.65 um below the lowest diffusion. The LEF puts that corner at
 `ORIGIN 0 0` and records in `FOREIGN` the GDS point it sits on, so a LEF
@@ -747,7 +770,7 @@ merges a DEF through) lands the GDS content on the placed `SIZE` box.
 | `CLASS` | `BLOCK` |
 | `ORIGIN` | `0 0` |
 | `FOREIGN` | `rcosc_top 0.0000 -0.6500` |
-| `SIZE` | `1048.3750 BY 111.3400` |
+| `SIZE` | `1056.8750 BY 111.4400` |
 | `SYMMETRY` | `X Y` |
 
 `check_lef.py` reads this table and the strap and keep-away tables below. A
@@ -758,20 +781,20 @@ cannot go stale while the view is checked.
 
 | Pin | `DIRECTION` / `USE` | GDS label (um) | Metal2 `PORT`, LEF frame (um) | Metal3 `PORT`, LEF frame (um) |
 |---|---|---|---|---|
-| `clk` | `OUTPUT` / `SIGNAL` | (969.415, 110.48) | x 969.205 to 969.625, y 100.63 to 111.34 | none |
-| `t0` | `INPUT` / `SIGNAL` | (437.030, 110.48) | x 436.820 to 437.240, y 103.33 to 111.34 | none |
-| `t1` | `INPUT` / `SIGNAL` | (454.265, 110.48) | x 454.055 to 454.475, y 104.23 to 111.34 | none |
-| `t2` | `INPUT` / `SIGNAL` | (473.000, 110.48) | x 472.790 to 473.210, y 105.13 to 111.34 | none |
-| `t3` | `INPUT` / `SIGNAL` | (494.725, 110.48) | x 494.515 to 494.935, y 106.03 to 111.34 | none |
-| `t4` | `INPUT` / `SIGNAL` | (522.435, 110.48) | x 522.225 to 522.645, y 106.93 to 111.34 | none |
-| `t5` | `INPUT` / `SIGNAL` | (562.120, 110.48) | x 561.910 to 562.330, y 107.83 to 111.34 | none |
-| `t6` | `INPUT` / `SIGNAL` | (625.750, 110.48) | x 625.540 to 625.960, y 108.73 to 111.34 | none |
-| `t7` | `INPUT` / `SIGNAL` | (737.265, 110.48) | x 737.055 to 737.475, y 109.63 to 111.34 | none |
-| `vdd` | `INOUT` / `POWER` | (0.210, 110.48) | x 0 to 0.42, y 101.53 to 111.34 | the strap `PORT` below |
-| `vss` | `INOUT` / `GROUND` | (314.850, 110.48) | x 314.64 to 315.06, y 102.43 to 111.34 | the strap `PORT` below |
+| `clk` | `OUTPUT` / `SIGNAL` | (977.065, 110.58) | x 976.855 to 977.275, y 100.73 to 111.44 | none |
+| `t0` | `INPUT` / `SIGNAL` | (438.280, 110.58) | x 438.07 to 438.49, y 103.43 to 111.44 | none |
+| `t1` | `INPUT` / `SIGNAL` | (455.715, 110.58) | x 455.505 to 455.925, y 104.33 to 111.44 | none |
+| `t2` | `INPUT` / `SIGNAL` | (474.650, 110.58) | x 474.44 to 474.86, y 105.23 to 111.44 | none |
+| `t3` | `INPUT` / `SIGNAL` | (496.575, 110.58) | x 496.365 to 496.785, y 106.13 to 111.44 | none |
+| `t4` | `INPUT` / `SIGNAL` | (524.485, 110.58) | x 524.275 to 524.695, y 107.03 to 111.44 | none |
+| `t5` | `INPUT` / `SIGNAL` | (564.370, 110.58) | x 564.16 to 564.58, y 107.93 to 111.44 | none |
+| `t6` | `INPUT` / `SIGNAL` | (628.200, 110.58) | x 627.99 to 628.41, y 108.83 to 111.44 | none |
+| `t7` | `INPUT` / `SIGNAL` | (739.915, 110.58) | x 739.705 to 740.125, y 109.73 to 111.44 | none |
+| `vdd` | `INOUT` / `POWER` | (0.210, 110.58) | x 0 to 0.42, y 101.63 to 111.44 | the strap `PORT` below |
+| `vss` | `INOUT` / `GROUND` | (314.850, 110.58) | x 314.64 to 315.06, y 102.53 to 111.44 | the strap `PORT` below |
 
 - **Every pin is one column of metal that reaches the north edge.** Each
-  label sits on a 0.42 um wide vertical Metal2 riser ending at y 110.69 (GDS
+  label sits on a 0.42 um wide vertical Metal2 riser ending at y 110.79 (GDS
   frame). A Metal2 `PORT` is two overlapping `RECT`s, because the label point
   lies where two drawn Metal2 boxes meet (the riser and its top stub) and
   `klt lef-abstract` writes one `RECT` per drawn shape containing the
@@ -788,9 +811,16 @@ cannot go stale while the view is checked.
   (`check_lef.py` compares the two sets). The abstract uses `klt
   lef-abstract`'s default `detailed` mode on purpose: a coarse blockage would
   cover the whole block on every layer, while the block leaves its upper
-  layers almost free. In the report's `routing_resource` the tracks that run
-  unobstructed from one edge to the other number 1820 on Metal4 and 122 on
-  Metal5, against 174 on Metal3, 107 on Metal2 and 38 on Metal1.
+  layers almost free. The abstract report's `routing_resource` gives the
+  number of tracks that run unobstructed from one edge to the other.
+
+| Routing layer | Free tracks |
+|---|---:|
+| Metal1 | 38 |
+| Metal2 | 106 |
+| Metal3 | 175 |
+| Metal4 | 1846 |
+| Metal5 | 122 |
 
 ### Supply strap landing
 
@@ -799,20 +829,20 @@ chip supply strap lands.
 
 | Pin | Strap `PORT` |
 |---|---|
-| `vdd` | `Metal3 RECT 0.0000 101.3200 1019.2850 101.7400` |
-| `vss` | `Metal3 RECT 314.6400 102.2200 1024.5650 102.6400` |
+| `vdd` | `Metal3 RECT 0.0000 101.4200 1027.7850 101.8400` |
+| `vss` | `Metal3 RECT 314.6400 102.3200 1033.0650 102.7400` |
 
 - **Where a strap can land: anywhere along either rail, as many as the
   floorplan wants.** Both are 0.42 um wide horizontal Metal3 tracks, the
   highest Metal3 track of their net. In the GDS frame `vdd` runs x 0 to
-  1019.285 at y 100.67 to 101.09 and `vss` x 314.64 to 1024.565 at y 101.57
-  to 101.99. Nothing is drawn above them: the block's only Metal4 and Metal5
-  is the timing MiM, at x 1024.1 to 1048.4 and y 0 to 12. A strap on Metal4 or
+  1027.785 at y 100.77 to 101.19 and `vss` x 314.64 to 1033.065 at y 101.67
+  to 102.09. Nothing is drawn above them: the block's only Metal4 and Metal5
+  is the timing MiM, at x 1032.6 to 1056.9 and y 0 to 12. A strap on Metal4 or
   Metal5 can drop its vias onto a rail at any x in the table.
 - **How the descriptor says it.** `klt lef-abstract` writes a `PORT` from
   the drawn shape that contains an entry's declared point. The strap entry's
   point is on the rail directly under the pin's own Metal2 riser, where that
-  riser's Via2 lands: (0.210, 100.88) for `vdd` and (314.850, 101.78) for
+  riser's Via2 lands: (0.210, 100.98) for `vdd` and (314.850, 101.88) for
   `vss`, both on 42/0. `check_lef.py` holds each strap entry under its pin's
   label riser and the resulting strap `PORT` to the table above, so a redraw
   that moves a rail, or puts another net's track under an entry, cannot pass
@@ -820,24 +850,26 @@ chip supply strap lands.
   in the pins table.
 - **What a rail and its taps may carry ([#658](https://github.com/2AMLogic/gf180-rcosc/issues/658),
   "Supply taps" below).** The nominal gf180mcu tech LEF gives Metal3 0.09 ohm
-  per square on 0.54 um, so the rails are 218 ohm (`vdd`) and 152 ohm (`vss`)
+  per square on 0.54 um, so the rails are about 220 ohm (`vdd`) and 154 ohm (`vss`)
   from end to end. Against the gf180mcu design manual's limits at 85 C, the
   top of the block's range (2.09 mA per um of width, 0.58 mA per via), one
   0.42 um rail or riser may carry 0.88 mA and one Via2 0.58 mA.
-  Measured on the extraction of the GDS before issue #676 (same devices,
-  shorter resistor poly) at `ff` / 3.6 V / 85 C, every tap is
-  inside that limit through trim `0xF0` (the largest is comparator-H's 218 uA
-  through one Via2, 0.37 of the limit). At trim `0xFF` the ladder tap,
-  `vdd_t01`, and its return, `vss_t04`, are over it: 633 uA through one Via2
-  each, 1.09 of the limit; every other tap is inside (comparator-H's 230 uA,
-  0.40). The layout change that verdict calls for is the operator's to
-  schedule (DR-0057). The single Via2 under each supply pin is over the limit
-  from trim `0xE0` when the whole block is fed through that pin: 0.85 of the
-  limit at trim `0xC0`, 1.02 at `0xE0`, 1.23 at `0xF0`, 1.94 at `0xFF`. A
-  strap on each rail takes that current off the pin, and from `0xFF` a second
-  strap on the far side of the ladder tap keeps every rail segment inside.
-  The landing geometry states where a strap may land; what the metal carries
-  is `sim/supply-em/README.md`.
+- **Measured rating for the previous GDS (`2452839b6f43…`).** At `ff` /
+  3.6 V / 85 C, every tap was within the limit through trim `0xF0` (the
+  largest was comparator-H's 218 uA through one Via2, 0.37 of the limit). At
+  `0xFF`, the ladder tap `vdd_t01` and its return `vss_t04` each carried
+  633 uA through one Via2, 1.09 times the limit. Every other tap was within
+  its limit (comparator-H at 230 uA, 0.40). DR-0057 records the layout change
+  for the operator to schedule. With all current fed through the supply pins,
+  each pin's Via2 was at 0.85 of its limit at `0xC0`, 1.02 at `0xE0`, 1.23 at
+  `0xF0` and 1.94 at `0xFF`.
+  For that layout, feeding each rail through a strap would take the block
+  current off the pin Via2. The current calculations at `0xFF` showed that
+  a second strap beyond the ladder tap would bring every rail segment within
+  its limit. The combined layout (`8c4f7a17…`)
+  awaits a rating from its fresh supply-current run. The archived
+  measurements and rerun instructions are in
+  [the supply-current bench README](../sim/supply-em/README.md).
 - **The descriptor is not `klt socket-check` clean, by design.** That verb's
   `pins` check expects a text label at every entry, so it reports the two
   strap entries as `wrong_layer`; its `outline` check passes. `check_lef.py`
@@ -854,7 +886,8 @@ it.** It answers what the strap `PORT` tables cannot: which riser under the
 rail feeds which device, so that a measured current can be followed to one
 via. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
 extraction whose report pins that GDS,
-`sim/row4-hres/results/20261226T021200Z-extract-as-drawn/rcosc_top.pex.spice`.
+`sim/row4-hres/results/20261226T025627Z-extract-as-drawn/rcosc_top.pex.spice`.
+The map records the SHA-256 of both inputs.
 
 | | |
 |---|---|
@@ -874,7 +907,7 @@ Two facts the trace corrects, both read from the GDS:
   trim bank's return leaves through the discharge switch's source, at
   `vss_t04`, not through its own `vss` pad.
 
-The limits, the currents measured on every tap and the verdict are in
+The limits, historical currents and the December 19 layout’s verdict are in
 [`sim/supply-em/README.md`](../sim/supply-em/README.md). The tech LEF's
 `DCCURRENTDENSITY AVERAGE 0.67` is mA per um of width at 125 C, the manual's
 Table 14.3 unidirectional column, not a density per um².
@@ -936,8 +969,8 @@ How far inside the `SIZE` box the nearest drawn shape of each layer stays:
 
 | Layer | West | East | South | North |
 |---|---|---|---|---|
-| N-well (21/0) | 400.69 | 27.73 | 0.00 | 21.21 |
-| Diffusion, COMP (22/0) | 317.45 | 28.38 | 0.65 | 50.69 |
+| N-well (21/0) | 401.69 | 27.73 | 0.00 | 21.21 |
+| Diffusion, COMP (22/0) | 317.45 | 28.38 | 0.65 | 50.79 |
 
 - Neither layer crosses the boundary.
 - **The n-well touches the south edge**: five well islands of the bottom row

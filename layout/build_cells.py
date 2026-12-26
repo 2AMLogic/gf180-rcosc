@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build every cell in `CELL_ORDER` (`rcosc_bias`, `rcosc_trim_bank`,
 `rcosc_comparator`, `rcosc_comparator_p`, `rcosc_top`) from `klt gen`
-primitives, deterministically, from `design/netlist/rcosc_top.spice`
+primitives and base layers, deterministically, from `design/netlist/rcosc_top.spice`
 (issue #13 -- see `layout/README.md` for the full scope note).
 
     uv run --no-project --with "klayout-tools==0.4.0" --with "klayout==0.30.12" \
@@ -752,7 +752,7 @@ def build_rcosc_top(devices: dict, ctx: dict) -> tuple[Composer, list[str]]:
     and exposes metal1 pin pads *above* its own top track, so nothing this
     level draws can cross anything a sub-cell drew.
 
-    `CTIMING` is the one hand-drawn device in the design: `klt gen cap_array`
+    `CTIMING` is drawn from base layers: `klt gen cap_array`
     refuses gf180mcu outright, even though `klt extract`'s curated gf180mcu
     deck recognises all three of the PDK's MiM densities -- see
     `gen_lib.Composer.add_mim_cap` and `layout/README.md`."""

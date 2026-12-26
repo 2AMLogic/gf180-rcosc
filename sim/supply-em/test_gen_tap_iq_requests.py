@@ -7,8 +7,11 @@ Run (CI: .github/workflows/offline-suites.yml, supply-em-offline):
 
     python3 -I -m pytest -p no:cacheprovider sim/supply-em/test_gen_tap_iq_requests.py
 """
+import hashlib
 import importlib.util
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -74,6 +77,21 @@ def test_an_arm_under_two_taps_is_refused(tmp_path):
         gen.probed_dut(DECK, ghost)
 
 
+def test_cli_defaults_generate_from_the_committed_layout(tmp_path):
+    subprocess.run(
+        [sys.executable, "-I", str(HERE / "gen_tap_iq_requests.py"), str(tmp_path),
+         "--units", "ff:0xFF"],
+        check=True,
+    )
+    record = dict(line.split(": ", 1) for line in (tmp_path / "dut.txt").read_text().splitlines())
+    layout = gen.REPO / "layout" / "cells" / "rcosc_top.gds"
+    assert record["gds_sha256"] == hashlib.sha256(layout.read_bytes()).hexdigest()
+    deck = gen.REPO / record["source_dut"]
+    assert record["source_dut_sha256"] == hashlib.sha256(deck.read_bytes()).hexdigest()
+    request = json.loads((tmp_path / "request_units_v36.json").read_text())
+    assert len(request["corners"]["units"]) == 2
+
+
 def test_generate_writes_one_request_per_code_and_process(tmp_path, monkeypatch):
     deck = tmp_path / "deck.spice"
     deck.write_text(DECK)
@@ -126,6 +144,41 @@ def test_generate_refuses_a_map_built_from_another_deck(tmp_path, monkeypatch):
     m.write_text(m.read_text().replace(gen.hashlib.sha256(DECK.encode()).hexdigest(), "0" * 64))
     with pytest.raises(AssertionError, match="not built from this deck"):
         gen.generate(tmp_path / "run", map_path=m, deck=deck)
+
+
+def test_regenerating_requests_cannot_change_the_runs_recorded_map(tmp_path, monkeypatch):
+    deck = tmp_path / "deck.spice"
+    deck.write_text(DECK)
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    tap_map = _map_at(tmp_path)
+    run = tmp_path / "run"
+    gen.generate(run, map_path=tap_map, deck=deck, codes=(0x4D,))
+    record = (run / "dut.txt").read_bytes()
+    cells = [(0x4D, "ff", 85.0)]
+    gen.generate_set(run, cells, map_path=tap_map, deck=deck)
+    request = (run / gen.SET_REQUEST).read_bytes()
+
+    changed = json.loads(tap_map.read_text())
+    changed["gds_sha256"] = "1" * 64
+    tap_map.write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="different DUT provenance"):
+        gen.generate_set(run, [(0xFF, "ff", 85.0)], map_path=tap_map, deck=deck)
+
+    assert (run / "dut.txt").read_bytes() == record
+    assert (run / gen.SET_REQUEST).read_bytes() == request
+
+
+def test_cannot_assign_provenance_to_an_existing_unrecorded_run(tmp_path, monkeypatch):
+    deck = tmp_path / "deck.spice"
+    deck.write_text(DECK)
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    run = tmp_path / "run"
+    (run / "art").mkdir(parents=True)
+
+    with pytest.raises(ValueError, match="without DUT provenance"):
+        gen.generate(run, map_path=_map_at(tmp_path), deck=deck, codes=(0x4D,))
+
+    assert list(run.iterdir()) == [run / "art"]
 
 
 def test_a_set_request_is_one_job_with_each_cell_a_unit_and_its_code_on_the_trim_sources(tmp_path, monkeypatch):

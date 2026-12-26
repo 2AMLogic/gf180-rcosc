@@ -1,16 +1,20 @@
 # sim/row4-hres - post-layout evidence on the redrawn high-sheet resistors (issue #676)
 
 **Rows 1–4 still need measurements on the committed layout.** The
-current `layout/cells/rcosc_top.gds` includes the manufacturing-grid snap
+current `layout/cells/rcosc_top.gds` includes the MOS gate redraw (#675),
+the manufacturing-grid snap
 ([#677](https://github.com/2AMLogic/gf180-rcosc/issues/677)) and widened MiM top-metal jumper (#678). Its SHA-256 is
-`6edb63c0ba4bda4f51fb880c5f4d4729be2bc3ecf987914fbf5e5a64636ed915`.
+`8c4f7a17107b916fbed4f9617dc23bbf1c31167ad50867903c707dfffbe26a50`.
 
 The as-drawn extraction identifies 13 `ppolyf_u_1k` resistors, including the
 3.440 µm RFIX. The row 1–4 benches use this deck with only its top-level pin
-list reordered. The supply-tap map uses the raw deck. The December 26 Spot
-calibration attempt stopped at S3 upload for all 15 requests. The Codex
-worker lacked the `batch-runner-submit` profile, so zero jobs launched and
-both `ss` endpoints remain unmeasured on this GDS.
+list reordered. The supply-tap map uses the raw deck.
+[Combined extraction](results/20261226T025627Z-extract-as-drawn/)
+
+All 15 December 26 calibration uploads stopped because the worker lacked
+the `batch-runner-submit` profile. That attempt used the resistor and jumper
+layout before the gate redraw (`6edb63c0…`). Zero jobs launched.
+Both `ss` supply endpoints at 27 °C remain unmeasured on the combined GDS.
 [As-drawn extraction](results/20261226T021200Z-extract-as-drawn/) ·
 [Batch report](results/20261226T021457Z-as-drawn-calib/batch-report.json)
 
@@ -74,16 +78,18 @@ Neither run produced a result, and no output of either is committed.
 Run from the repository root on a host runtime with the `batch-runner-submit`
 profile and a fleet-compatible `klt` client. The worker service exports
 `KLT_BATCH_PROVISION_SCRIPT` with the path to `batch-fleet-provision.sh`.
-Set it to that script in the 2am checkout when running from an interactive shell. The preparation step checks the
-GDS and raw SPICE hashes against the extraction report. It writes a fresh
+Set it to that script in the 2am checkout when running from an interactive
+shell. The preparation step checks the GDS and raw SPICE hashes against the
+extraction report. It writes a fresh
 deck with the positional pin order used by the calibration, stage and item 5
 benches. The expected deck SHA-256 is
-`7633b345327204ae56863b1c4956a9e231a473f8fd1f0e4dd002721771151142`.
+`0eb766bd1c25c49d5753edc80ba8f01de97b7265f6ca2aa516133f60c3d64a17f`.
 
 Start the 27 °C, 3.3 V calibration around the codes from the earlier as-drawn
-bank. These are scan centers only. Extend the scan in fresh directories if
-48 MHz is outside the sampled range, if the nearest point is at an edge, or
-if a nonmonotonic carry leaves another candidate branch unresolved.
+bank. These are scan centers only. Require an exact 48 MHz hit or two
+adjacent measured codes bracketing 48 MHz for each die. Extend the scan
+in a fresh directory if the nearest point is at an edge, if a bracket
+has missing codes or if a carry leaves another candidate branch unresolved.
 [Earlier as-drawn scan](https://github.com/2AMLogic/gf180-rcosc/blob/67bc77f00544c3988a54145b64c32d17b4c624c4/sim/row4-w25r20/README.md)
 
 ```sh
@@ -139,6 +145,6 @@ process corners relative to `tt` against ±35%. Record missing frequencies
 and measured misses explicitly.
 
 For T1 item 7, run the command in
-`sim/pvt-postlayout/results/20261219T162816Z-klt-pex/COMMAND.txt` with a new
+`sim/pvt-postlayout/results/20261226T020520Z-klt-pex/COMMAND.txt` with a new
 results directory, then restore the citation per `signoff/README.md` and
 re-grade. The current item 7 grade is `unmet` (`no_evidence`).
