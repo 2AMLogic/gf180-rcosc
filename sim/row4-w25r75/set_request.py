@@ -8,7 +8,7 @@ The batch fleet admits one job far more readily than eighty, so cells that share
                                          distinct bench into OUTDIR (as request_set<N>.json, so run.sh submits it), with the
                                          netlist gen.py copied and units.json (which unit is which source request)
   set_request.py split OUTDIR SCRATCH    split OUTDIR's set reports back into SCRATCH/<source stem>/report.json, the layout
-                                         tables.py reads. SCRATCH is throwaway; the evidence is OUTDIR's set reports
+                                         tables.py reads. SCRATCH must be new or empty. The evidence is OUTDIR's set reports.
 
 Launches nothing.
 """
@@ -17,6 +17,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 #: A DC source card of the benches; its level moves from the bench into the unit's `supply_v`.
 SOURCE = re.compile(r"^(VDD|VT[0-7]) (\S+) (\S+) DC (\S+)$", re.M)
@@ -56,6 +57,8 @@ def merge(src: Path, out: Path) -> None:
 
 
 def split(run: Path, scratch: Path) -> None:
+    if scratch.exists() and any(scratch.iterdir()):
+        raise FileExistsError(f"split destination {scratch} is populated. Choose a new or empty directory.")
     index = json.loads((run / "units.json").read_text())
     cells: dict[str, list] = {}
     for name, stems in index.items():
@@ -67,10 +70,16 @@ def split(run: Path, scratch: Path) -> None:
             want = (unit["process"]["name"], unit["temperature_c"], unit["supply_v"])
             assert got == want, f"{name}: report order differs from the request: {got} != {want}"
             cells.setdefault(stem, []).append(corner)
-    for stem, corners in cells.items():
-        (scratch / stem).mkdir(parents=True, exist_ok=True)
-        (scratch / stem / "report.json").write_text(json.dumps({"corners": corners}))
-        (scratch / f"{stem}.json").write_text("{}")  # tables.py lists what was requested by these names
+    # Publish the request names and reports together. A competing split into the
+    # same destination cannot replace a populated directory with its own result.
+    scratch.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=scratch.parent) as tmp:
+        output = Path(tmp)
+        for stem, corners in cells.items():
+            (output / stem).mkdir()
+            (output / stem / "report.json").write_text(json.dumps({"corners": corners}))
+            (output / f"{stem}.json").write_text("{}")  # names of the requests for tables.py
+        output.rename(scratch)
 
 
 if __name__ == "__main__":

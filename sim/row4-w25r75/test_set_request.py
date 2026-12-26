@@ -1,11 +1,11 @@
-"""Offline tests for sim/row4-w25r75/set_request.py (issue #675): merge() then split() hands every corner of a set
-report back to the source request it came from, and a reordered report is refused.
+"""Offline tests for the set request and calibration-table handoff (issue #675).
 
 The requests, benches and reports are synthetic fixtures; no ngspice, PDK, klt or network is used.
 
 Run:  python3 -I -m pytest -p no:cacheprovider sim/row4-w25r75/test_set_request.py
 """
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -58,3 +58,70 @@ def test_split_refuses_a_reordered_report(tmp_path):
     _report(run, report)
     with pytest.raises(AssertionError, match="order differs"):
         sr.split(run, tmp_path / "scratch")
+
+
+def _calib_run(run: Path, mhz_by_code: dict) -> None:
+    """A synthetic tt set report with one measured frequency per trim code."""
+    run.mkdir()
+    stems, units, corners = [], [], []
+    for code, mhz in mhz_by_code.items():
+        levels = {"VDD": 3.3, **{f"VT{i}": 3.3 if code & (1 << i) else 0.0 for i in range(8)}}
+        unit = {"process": {"name": "tt"}, "temperature_c": 27.0, "supply_v": levels}
+        stems.append(f"request_tt_c{code:02X}")
+        units.append(unit)
+        corners.append({**unit, "process": "tt", "measurements": [{"name": "fosc", "value": mhz * 1e6}]})
+    (run / "units.json").write_text(json.dumps({"request_set0": stems}))
+    (run / "request_set0.json").write_text(json.dumps({"corners": {"units": units}}))
+    _report(run, {"corners": corners})
+
+
+def _calib_table(scratch):
+    return subprocess.run([sys.executable, "-I", str(Path(__file__).with_name("tables.py")), "calib", str(scratch)],
+                          capture_output=True, text=True)
+
+
+def test_second_split_cannot_mix_calibrations(tmp_path):
+    first, second = tmp_path / "first", tmp_path / "second"
+    _calib_run(first, {0xA3: 48.0})
+    _calib_run(second, {0xA4: 47.9, 0xA5: 48.2})
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()  # An existing empty destination also works.
+    sr.split(first, scratch)
+    initial = _calib_table(scratch)
+    assert initial.returncode == 0 and "**0xA3 48.000 MHz**" in initial.stdout
+
+    with pytest.raises(FileExistsError):
+        sr.split(second, scratch)
+    assert not (scratch / "request_tt_cA4.json").exists()
+    assert _calib_table(scratch).stdout == initial.stdout
+
+    fresh = tmp_path / "fresh"
+    sr.split(second, fresh)
+    current = _calib_table(fresh)
+    assert current.returncode == 0 and "**0xA4 47.900 MHz**" in current.stdout
+    assert "0xA3" not in current.stdout
+
+
+@pytest.mark.parametrize("interior", [
+    {0xA3: 48.1, 0xA4: 48.5},  # above target
+    {0xA3: 47.4, 0xA4: 47.9},  # below target
+    {0xA3: 47.9, 0xA5: 48.5},  # missing the intervening code
+    {0xBE: 47.4, 0xBF: 48.5, 0xC1: 47.9},  # second crossing at the carry still needs refinement
+])
+def test_calib_withholds_code_until_interior_scan_brackets_target(tmp_path, interior):
+    run, scratch = tmp_path / "run", tmp_path / "scratch"
+    _calib_run(run, {0x00: 27.0, **interior, 0xFF: 115.0})
+    sr.split(run, scratch)
+    result = _calib_table(scratch)
+    assert result.returncode != 0
+    table = (scratch / "table.md").read_text()
+    assert "extend or refine" in table
+    assert "**0x" not in table
+
+
+def test_calib_accepts_a_descending_bracket_at_a_trim_carry(tmp_path):
+    run, scratch = tmp_path / "run", tmp_path / "scratch"
+    _calib_run(run, {0xBF: 48.1, 0xC0: 47.5})
+    sr.split(run, scratch)
+    result = _calib_table(scratch)
+    assert result.returncode == 0 and "**0xBF 48.100 MHz**" in result.stdout
