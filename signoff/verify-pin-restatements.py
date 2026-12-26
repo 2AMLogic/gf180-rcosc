@@ -63,7 +63,6 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SIDECAR = REPO_ROOT / "signoff" / "pin-restatements.json"
 
 # (pin name, declaring path, extraction regex). If a site moves or changes
 # shape, the guard fails until it is repointed -- it never guesses.

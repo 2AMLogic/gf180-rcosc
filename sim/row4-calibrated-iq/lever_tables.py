@@ -34,7 +34,6 @@ PROCS, LABS = T.PROCS, T.LABS
 TGT = 48.0e6
 ROW4, ROW5 = (-2.9, 2.0), (-10.8, 8.8)
 S27 = ("27_30", "27_33", "27_36")
-HOT, HV = "85", "36"
 
 
 def cand_dies(canddir: Path, proc: str) -> dict[int, dict]:
