@@ -25,14 +25,13 @@ sim/pvt-postlayout/
 
 ```bash
 # Requires: ngspice, xschem, klt, python3, and a gf180mcuC PDK resolvable
-# the same way design/regen-netlist.sh resolves it.
-sim/pvt-postlayout/run-pex-pvt-sweep.sh
+# the same way design/regen-netlist.sh resolves it, plus the configured artifact store.
+sim/pvt-postlayout/run-pex-pvt-sweep.sh --baseline-runid 20260923T030125Z
 ```
 
 Default `--jobs` is 2 (shared hosts); grids of more than a handful of corners belong in a `klt sim` corners request (see sim/startup/README.md, Run section); this driver is for single-unit/debug use or dedicated simulation hosts.
 
-Two knobs added by issue #61, both opt-in (the default path is
-byte-identical to issue #28's flow):
+The driver accepts two options for reproducing the comparison.
 
 - `--guardrails` additionally re-verifies the current decision record's
   schematic-basis guardrails against the extracted netlist inside the same
@@ -55,16 +54,21 @@ byte-identical to issue #28's flow):
 
 ## Methodology
 
-Each of the 27 points is simulated **twice**, sharing everything (the
-`design/netlist/pvt_tb.spice` harness -- VDD/VT0..VT7 sources, transient
-measurement window) except the DUT body:
+Each of the 27 points is simulated **twice** with the supply, trim sources
+and transient measurement window from `design/netlist/pvt_tb.spice`.
 
-- **schematic side**: `design/netlist/pvt_tb.spice` unmodified -- the exact
-  netlist `sim/pvt/pvt_sweep.py` itself simulates.
-- **extracted side**: the same harness with only the embedded
-  `.subckt rcosc_top ... .ends` region swapped for `klt extract
-  --parasitics`'s own output (header pin order rewritten to match, see
-  `pex_pvt_sweep.py`'s `reorder_extracted_header` docstring).
+- **Schematic runs** use the same unmodified `design/netlist/pvt_tb.spice`
+  that `sim/pvt/pvt_sweep.py` simulates.
+- **Extracted runs** substitute the `klt extract --parasitics` DUT in
+  schematic pin order and connect its parasitic substrate to DUT VSS
+  (node 0) with `Vsubstrate_return vsubs 0 0`. The local PVT sweep, its
+  optional trim guardrails and the `klt pex` templates use the same tie.
+
+The local run's `manifest.json` records `substrate_model` as
+`ideal-vsubs-to-vss`. The `raw_extraction_sha256` identifies the archived
+`rcosc_top.pex.spice`, including its 1 TΩ shunt. The
+`extracted_harness_sha256` identifies `extracted_harness.spice`, the stored
+bench before the driver inserts the per-corner models and measurement controls.
 
 ## Why not `klt pex` / `klt sim` request JSON files verbatim
 

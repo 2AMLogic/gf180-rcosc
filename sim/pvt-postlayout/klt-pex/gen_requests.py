@@ -26,7 +26,7 @@ here = Path(__file__).parent
 sys.path.insert(0, str(here.parent.parent))
 sys.path.insert(0, str(here.parent.parent / "pvt"))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, trim_pin_sources, vdd_tag  # noqa: E402
+from harness.bench import PVT_SUBSTRATE_RETURN, STAT_PARAMS, trim_pin_sources, vdd_tag  # noqa: E402
 from pvt_sweep import process_sections, schematic_dut_lines  # noqa: E402
 
 CODE = 0xA3
@@ -61,8 +61,7 @@ for vdd in VDDS:
         STAT_PARAMS,
         '.include "rcosc_top_schematic.spice"',
         "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top",
-        "* Substrate model for the drawn P+ ties: ideal-vsubs-to-vss (VSS is node 0).",
-        "Vsubstrate_return vsubs 0 0",
+        PVT_SUBSTRATE_RETURN,
         f"VDD vdd 0 DC {vdd:g}",
         *trim_pin_sources(CODE, vdd),
     ]

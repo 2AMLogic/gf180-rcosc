@@ -14,6 +14,13 @@ from collections.abc import Iterable
 
 TRIM_BITS = 8
 STAT_PARAMS = ".param sw_stat_global=0 sw_stat_mismatch=0 mc_skew=3 res_mc_skew=3 cap_mc_skew=3 fnoicor=0"
+# Both post-layout PVT benches connect the DUT's VSS port to node 0.
+PVT_SUBSTRATE_MODEL = "ideal-vsubs-to-vss"
+PVT_SUBSTRATE_RETURN = (
+    f"* Substrate model for the drawn P+ ties: {PVT_SUBSTRATE_MODEL} (VSS is node 0).\n"
+    ".global vsubs\n"
+    "Vsubstrate_return vsubs 0 0"
+)
 EXTRACTED_SUBCKT = ".SUBCKT rcosc_top vdd vss clk t0 t1 t2 t3 t4 t5 t6 t7"
 INTEG_LINES = (
     "* supply-current integrator (analysis only): v(qint) = integral of -i(VDD) dt / 1 nF\n"
