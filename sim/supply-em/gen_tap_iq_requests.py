@@ -4,24 +4,25 @@
 The tap map (``layout/power/rcosc_top.supply-taps.json``, from
 ``layout/power/supply_taps.py``) says which device terminals of a flat
 extraction each supply tap feeds. This generator writes a PROBED COPY of that
-extraction in which every tap's current is measured directly:
+extraction with one integrator per exclusive tap and one for the shared
+substrate return. The latter measures all substrate bulks together, leaving
+the split among their contacted risers unknown.
 
-  - each star arm the map puts under a tap (``vdd__tK``, one arm per terminal
-    copy) gets its own 0 V source into that tap's integrator node, and the
+  - each star arm (``vdd__tK``, one arm per terminal copy) gets its own
+    0 V source into its measurement group's integrator node, and the
     terminals on the arm are re-terminated onto the source. No two arms share
     a node, so every star resistor keeps its own current and the parasitic
     network is not perturbed: a 0 V source is an ideal short;
-  - each tap's charge is integrated on 1 nF inside the subckt (the #347
+  - each group's charge is integrated on 1 nF inside the subckt (the #347
     scheme), on the same clk-edge 5 -> 25 window as the total, and exposed as
-    pin ``pq_<tap>``. The total is the DR-0044 ``iq_run`` integrator on
+    pin ``pq_<group>``. The total is the DR-0044 ``iq_run`` integrator on
     ``-i(VDD)``;
   - one ``klt sim`` request per trim code and process (its units are the
     temperatures), on the batch backend with ``capacity_wait_s: 600``; or,
     with ``--units``, one request for the whole set (below).
 
-Sign: a tap's integrator accumulates the current the tap delivers to its
-devices on ``vdd`` and the current its devices return on ``vss``, both
-positive.
+Sign: the integrators accumulate the current delivered to devices on
+``vdd`` and the current devices return on ``vss``, both positive.
 
 Launches nothing. Usage:
 
@@ -68,22 +69,33 @@ SET_NETLIST, SET_REQUEST = "tb_units_v36.spice", "request_units_v36.json"
 DEV_COMMENT = re.compile(r"\* device instance (\S+) ")
 
 
+def probe_groups(net):
+    """Each terminal belongs to one measurement, including shared bulks."""
+    yield from net["taps"]
+    if "shared_substrate" in net:
+        yield net["shared_substrate"]
+
+
 def load_map(path=MAP):
     m = json.loads(Path(path).read_text())
-    taps = [t for net in m["nets"].values() for t in net["taps"]]
+    taps = [t for net in m["nets"].values() for t in probe_groups(net)]
     assert len({t["id"] for t in taps}) == len(taps), "tap ids repeat"
     arm_owner = {}
+    terminals = set()
     for t in taps:
         for dev, idx, arm, _ in t["fed_terminals"]:
             assert arm_owner.setdefault(arm, t["id"]) == t["id"], f"{arm} is under two taps"
+            if (dev, idx) in terminals:
+                raise ValueError(f"{dev}[{idx}] is measured twice")
+            terminals.add((dev, idx))
     return m
 
 
 def probed_dut(text, m):
-    """The probed copy: one 0 V source per (tap, arm) and one integrator per tap."""
+    """One 0 V source per arm and one integrator per measurement group."""
     rewrite, sources, pins = {}, {}, []
     for net, n in m["nets"].items():
-        for t in n["taps"]:
+        for t in probe_groups(n):
             arms = sorted({arm for _, _, arm, _ in t["fed_terminals"]})
             if not arms:
                 continue
@@ -109,13 +121,13 @@ def probed_dut(text, m):
         if raw.startswith(".SUBCKT") and pins:
             raw += " " + " ".join(pins)
         if not inserted and raw.startswith(".ENDS") and sources:
-            out += ["* per-tap supply probes (analysis only, issue #658): every star arm under a tap is",
+            out += ["* supply probes (analysis only, issue #658): each star arm in a measurement group is",
                     "* re-terminated through its own 0 V source (an ideal short; no two arms share a node,",
-                    "* so the parasitic star keeps every arm's own current). Each tap's charge is integrated",
-                    "* on 1 nF over the same edge-5-to-25 window as the total; v(pq_<tap>) is the pin."]
+                    "* so the parasitic star keeps every arm's own current). Each group's charge is integrated",
+                    "* on 1 nF over the same edge-5-to-25 window as the total; v(pq_<group>) is the pin."]
             for net, n in m["nets"].items():
                 sign = "-" if net == "vdd" else ""
-                for t in n["taps"]:
+                for t in probe_groups(n):
                     srcs = sources.get(t["id"], [])
                     if not srcs:
                         continue
@@ -125,7 +137,7 @@ def probed_dut(text, m):
                             f".ic v(pq_{t['id']})=0"]
             inserted = True
         out.append(raw)
-    want = sum(len(t["fed_terminals"]) for n in m["nets"].values() for t in n["taps"])
+    want = sum(len(t["fed_terminals"]) for n in m["nets"].values() for t in probe_groups(n))
     assert inserted and nterm == want, f"probed DUT: rewrote {nterm} terminals, the map wants {want}"
     return "\n".join(out) + "\n", pins
 
@@ -138,11 +150,11 @@ def bench_lines(code, pins, dut="rcosc_top_probed.spice", header=None):
          "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 " + " ".join(pins) + " rcosc_top",
          f"VDD vdd 0 DC {VDD:g}",
          *trim_pin_sources(code, VDD)]
-    return "\n".join(L) + "\n" + INTEG_LINES + "* tap integrators are inside the probed DUT; pins pq_<tap> expose v(pq_<tap>)\n"
+    return "\n".join(L) + "\n" + INTEG_LINES + "* integrators are inside the probed DUT; pins pq_<group> expose v(pq_<group>)\n"
 
 
 def measurements(pins):
-    """The total's and every tap's measurements, on the same window for all."""
+    """The total and every measurement group, on the same window for all."""
     m = VDD / 2
 
     def meas(name, expr, unit):

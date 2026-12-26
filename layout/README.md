@@ -546,7 +546,8 @@ controls by `test_check_implants.py`) checks the drawn geometry without a
 PDK: every `Comp` under exactly the right implant, every substrate tap
 traced through contact and metal to `vss`, every well tap to `vdd`, and a
 tap within 20 um of every device. For a PMOS the 20 um reach follows its
-connected n-well.
+connected n-well. For an NMOS the checker uses the DF.14_LV diamond
+and edge separation test, including diagonal gaps.
 
 `rcosc_top`'s reference is written hierarchically (`XXBIAS`/`XXTRIM`/
 `XXCMPH`/`XXCMPL` subcircuit calls, reading like the schematic) but compared
@@ -768,8 +769,9 @@ chip supply strap lands.
   from end to end. Against the gf180mcu design manual's limits at 85 C, the
   top of the block's range (2.09 mA per um of width, 0.58 mA per via), one
   0.42 um rail or riser may carry 0.88 mA and one Via2 0.58 mA.
-  Measured on the extraction of this GDS at `ff` / 3.6 V / 85 C, every tap is
-  inside that limit through trim `0xF0` (the largest is comparator-H's 218 uA
+  Measured on the pre-implant layout (deck `20261219T162816Z-klt-pex`) at
+  `ff` / 3.6 V / 85 C, every tap is inside that limit through trim `0xF0`
+  (the largest is comparator-H's 218 uA
   through one Via2, 0.37 of the limit). At trim `0xFF` the ladder tap,
   `vdd_t01`, and its return, `vss_t04`, are over it: 633 uA through one Via2
   each, 1.09 of the limit; every other tap is inside (comparator-H's 230 uA,
@@ -779,6 +781,8 @@ chip supply strap lands.
   limit at trim `0xC0`, 1.02 at `0xE0`, 1.23 at `0xF0`, 1.94 at `0xFF`. A
   strap on each rail takes that current off the pin, and from `0xFF` a second
   strap on the far side of the ladder tap keeps every rail segment inside.
+  The new layout awaits EM measurements. Its five substrate feeds share
+  a return whose split is unresolved.
   The landing geometry states where a strap may land; what the metal carries
   is `sim/supply-em/README.md`.
 - **The descriptor is not `klt socket-check` clean, by design.** That verb's
@@ -793,17 +797,16 @@ chip supply strap lands.
 
 **Status (issue #658): `power/rcosc_top.supply-taps.json` is the committed
 GDS resolved into supply taps, checked against the GDS and the extraction of
-it.** It answers what the strap `PORT` tables cannot: which riser under the
-rail feeds which device, so that a measured current can be followed to one
-via. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
+it.** It identifies exclusive terminal feeds and the risers reaching the
+shared substrate. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
 extraction of that GDS,
 `sim/pvt-postlayout/results/20261225T213924Z-extract/rcosc_top.pex.spice`.
 
 | | |
 |---|---|
 | What a tap is | One Metal2 riser under the rail with every Via2 cut on the rail above it (`via2_cuts`; one cut in the committed layout), and every device terminal that riser alone feeds |
-| `power/supply_taps.py` | Traces each supply from its label, splits the net at the rail and assigns the deck's supply terminals to taps by the contacts under each tap's metal. It needs the `klayout` module only. It fails unless every tap's metal is its own, the taps and the rail are the whole net, and every supply terminal of the deck is fed by exactly one tap |
-| `power/rcosc_top.supply-taps.json` | The result for `vdd` (8 taps, 62 terminals) and `vss` (10 taps, 90 terminals, the NMOS and resistor bulks included since issue #674), with each riser's box and narrowest width and its Via1 and contact counts |
+| `power/supply_taps.py` | Traces each supply from its label, splits the net at the rail and follows metal through contact cuts. It checks exclusive metal paths and ties PMOS bodies to their contacted n-wells. It needs the `klayout` module only |
+| `power/rcosc_top.supply-taps.json` | `vdd` has 8 taps and 62 terminals. `vss` has 10 taps and 31 exclusive terminals. The 59 NMOS and resistor bulks share one return through `vss_t00` to `vss_t04`. The map records each riser's box, narrowest width, Via1 and contact counts |
 | Check | `power/supply_taps.py --check` regenerates the map and compares byte for byte; `.github/workflows/offline-suites.yml` runs it (`supply-taps-offline`) with `power/test_supply_taps.py` |
 
 Two facts the trace corrects, both read from the GDS:
@@ -822,11 +825,11 @@ The limits, the currents measured on every tap and the verdict are in
 `DCCURRENTDENSITY AVERAGE 0.67` is mA per um of width at 125 C, the manual's
 Table 14.3 unidirectional column, not a density per um².
 
-**What the trace does not rate.** It follows each tap's metal down to the
-contacts that feed its terminals, inside the sub-cells, so it knows which tap
-carries each terminal's current; the report rates the Via2, the Metal2 riser
-and each Via1 cut under it. It does not rate the width of the Metal1 between
-those cuts and the contacts inside the four sub-cells, any further via on
+**What the trace rates.** The report rates Via2, the Metal2 riser and each
+Via1 cut where the current is determined. For a path carrying a fraction of
+the shared substrate current the rating is unresolved. The report omits
+the width of the Metal1 between those cuts and the contacts inside the four
+sub-cells, any further via on
 that path, or the contacts, and makes no claim about them. If a tap has to
 be re-laid out, the path below its Via1 cuts inside the sub-cell has to be
 looked at with it: the ladder tap reaches RFIX's supply end through one

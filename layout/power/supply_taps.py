@@ -13,8 +13,8 @@ two cuts, and two risers are two taps however many cuts each has. A cut is
 one Via2 polygon, so cuts that touch are one polygon and count as one cut,
 which can only under-count. It then says which device terminals of a flat
 extraction each tap feeds, so a per-terminal current
-measurement can be summed per riser and per via by Kirchhoff's current law,
-with no assumption about how metal resistance splits a current.
+measurement can be summed per riser and per via by Kirchhoff's current law
+where the path is unique.
 
 Nothing is guessed. The build fails unless
 
@@ -26,9 +26,10 @@ Nothing is guessed. The build fails unless
   multi-finger instance gets the region its own terminals can lie in;
 * every source, drain or resistor terminal the deck puts on the supply net
   is fed by exactly one tap, through a contact under that tap's metal;
-* every bulk terminal on the supply net has one feeding riser in its cell.
-  Its Metal1 reaches N+ Comp inside Nwell or P+ Comp outside Nwell through
-  a Contact cut.
+* each PMOS well has one feeding riser through a Contact cut to N+ Comp;
+* the substrate has a feed through a Contact cut to P+ Comp outside Nwell.
+  Where several risers reach it, the NMOS and resistor bulks belong to a
+  single shared substrate return with those risers as possible paths.
 
 A terminal fed through contacts is one the deck connects to the net's
 parasitic star (``vdd__tK``); the star hub itself (``vdd``) has no geometry
@@ -70,7 +71,6 @@ PARASITIC_R = re.compile(r"^R\S*\s+(\S+)\s+(\S+)\s+[\d.eE+-]+\s*$")
 DEVICE_LINE = re.compile(r"^[XMRC]\S+\s")
 MODEL = re.compile(r"^(?:nfet|pfet|nmos|pmos|ppolyf|cap_mim)\w*$")
 DEVICE_PREFIXES = ("mos_array", "res_array")
-WELL_TAP_PREFIX = "well_island"
 FET = ("nfet", "pfet", "nmos", "pmos")
 
 
@@ -273,39 +273,68 @@ def trace_net(regions: dict, dbu: float, label: tuple, name: str) -> dict:
 # --------------------------------------------------------------------------- #
 
 
-def instances(top, comp_layer, regions, dbu: float) -> tuple:
-    """Device boxes and body-tap diffusion by parent cell, in absolute placement."""
-    devices, body_taps = [], []
-    nwell = regions["nwell"]
-    tap_implant = (regions["pplus"] - nwell) | (regions["nplus"] & nwell)
-
-    def kind(cell):
-        kids = [inst.cell for inst in cell.each_inst()]
-        if not kids or any(k.child_instances() for k in kids):
-            return None
-        if all(k.name.startswith(WELL_TAP_PREFIX) for k in kids):
-            return "well"
-        if all(k.name.startswith(DEVICE_PREFIXES) for k in kids):
-            return "device"
-        return None
+def instances(top, dbu: float) -> list:
+    """Device boxes in absolute placement. Body taps use flattened masks."""
+    devices = []
 
     def walk(cell, tr, path):
-        comp = kdb.Region(cell.shapes(comp_layer)).transformed(tr)
         for inst in cell.each_inst():
-            t, c, k = tr * inst.cplx_trans, inst.cell, kind(inst.cell)
-            if k == "device":
-                devices.append(("/".join(path + [c.name]), "/".join(path), um(t * c.bbox(), dbu)))
-            elif k == "well":
-                # The well_island belongs to the same parent as the devices.
-                comp += kdb.Region(c.begin_shapes_rec(comp_layer)).transformed(t)
-            elif c.child_instances():
+            t, c = tr * inst.cplx_trans, inst.cell
+            kids = [child.cell for child in c.each_inst()]
+            if kids and all(k.name.startswith(DEVICE_PREFIXES) and not k.child_instances() for k in kids):
+                devices.append(("/".join(path + [c.name]), um(t * c.bbox(), dbu)))
+            elif kids:
                 walk(c, t, path + [c.name])
-        taps = comp & tap_implant
-        if not taps.is_empty():
-            body_taps.append(("/".join(path), taps))
 
     walk(top, kdb.ICplxTrans(1), [top.name])
-    return devices, body_taps
+    return devices
+
+
+def assign_bulks(net, devs, terms, regions, contacts, dbu, fed):
+    """Trace body feeds through the flattened contact masks. An n-well is
+    local to its polygon, but the substrate spans the entire block."""
+    ntaps = regions["comp"] & regions["nplus"] & regions["nwell"]
+    ptaps = (regions["comp"] & regions["pplus"]) - regions["nwell"]
+    wells = []
+    for well in regions["nwell"].each():
+        diffusion = ntaps & kdb.Region(well)
+        owners = [k for k, cuts in enumerate(contacts) if not (cuts & diffusion).is_empty()]
+        wells.append((well, owners))
+    substrate = []
+    contacted = kdb.Region()
+    for k, cuts in enumerate(contacts):
+        hits = cuts & ptaps
+        if not hits.is_empty():
+            substrate.append(k)
+            contacted += hits
+    if substrate and not ptaps.not_interacting(contacted).is_empty():
+        raise TapError(f"{net}: a substrate tap has no contact to a riser")
+    shared = []
+    for d in devs:
+        for idx, arm, kind in terms.get(d["name"], []):
+            if kind != "bulk":
+                continue
+            terminal = [d["name"], idx, arm, kind]
+            in_well = d["cclass"].startswith(("pfet", "pmos"))
+            if in_well:
+                point = kdb.Point(round(d["x"] / dbu), round(d["y"] / dbu))
+                owners = next((feeds for well, feeds in wells if well.inside(point)), None)
+                if owners is None:
+                    raise TapError(f"{net}: {d['name']} is outside every n-well")
+            else:
+                owners = substrate
+            if not owners:
+                raise TapError(f"{net}: no fed body tap for {d['name']}'s bulk terminal")
+            if len(owners) == 1:
+                fed[owners[0]].append(terminal)
+            elif in_well:
+                raise TapError(f"{net}: {d['name']}'s n-well has feeds on {len(owners)} risers")
+            else:
+                shared.append(terminal)
+    if shared:
+        return {"id": f"{net}_substrate", "risers": [f"{net}_t{k:02d}" for k in substrate],
+                "fed_terminals": sorted(shared)}
+    return None
 
 
 def build(gds: Path, deck: Path, nets: list) -> dict:
@@ -322,8 +351,7 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
     text = deck.read_text()
     devs = parse_deck(text)
     find = star_finder(text)
-    devices, body_taps = instances(top, layer_of["comp"], regions, dbu)
-    fingers = finger_boxes([(n, b) for n, _, b in devices], [(d["name"], d["x"], d["y"]) for d in devs])
+    fingers = finger_boxes(instances(top, dbu), [(d["name"], d["x"], d["y"]) for d in devs])
     missing = [d["name"] for d in devs if d["name"] not in fingers and not d["cclass"].startswith("cap_mim")]
     if missing:
         raise TapError(f"devices inside no device instance: {missing}")
@@ -336,18 +364,13 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
             raise TapError(f"{net}: {len(lab)} labels on {LABEL_LAYER[0]}/{LABEL_LAYER[1]}")
         tr = trace_net(regions, dbu, lab[0], net)
         terms = supply_terminals(devs, find, net)
-        fed, body_owner = defaultdict(list), {}
+        fed, contact_regions = defaultdict(list), []
         for k, t in enumerate(tr["taps"]):
             down = defaultdict(list)
             for l, i in t["down"]:
                 down[l].append(regions[l][i])
             contacts = [c for c in regions["contact"] if any(overlaps(c, m) for m in down["metal1"])]
-            contact_region = kdb.Region(contacts)
-            for cell, diffusion in body_taps:
-                if not (contact_region & diffusion).is_empty():
-                    if body_owner.get(cell, k) != k:
-                        raise TapError(f"{net}: cell {cell} has body taps on two taps")
-                    body_owner[cell] = k
+            contact_regions.append(kdb.Region(contacts))
             if any(l == ABOVE_RAIL for l in down):
                 for d in devs:
                     for h in terms.get(d["name"], []) if d["cclass"].startswith("cap_mim") else []:
@@ -362,15 +385,13 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
                     raise TapError(f"{net}: a tap contacts device {dname}, but the deck puts no source or drain "
                                    f"terminal of it on {net}")
                 fed[k] += [[dname, h[0], h[1], "sd"] for h in sd]
+        shared = assign_bulks(net, devs, terms, regions, contact_regions, dbu, fed)
         for dname, hits in terms.items():
             for h in hits:
-                owners = [k for k, f in fed.items() if [dname, h[0], h[1]] in [g[:3] for g in f]]
                 if h[2] == "bulk":
-                    cell = fingers[dname][0].rsplit("/", 1)[0]
-                    if cell not in body_owner:
-                        raise TapError(f"{net}: no fed body tap in {cell} for {dname}'s bulk terminal")
-                    fed[body_owner[cell]].append([dname, h[0], h[1], "bulk"])
-                elif len(owners) != 1:
+                    continue
+                owners = [k for k, f in fed.items() if [dname, h[0], h[1]] in [g[:3] for g in f]]
+                if len(owners) != 1:
                     raise TapError(f"{net}: terminal {dname}[{h[0]}] is fed by {len(owners)} taps, want 1")
         taps = []
         for k, t in enumerate(tr["taps"]):
@@ -386,7 +407,7 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
                 "id": f"{net}_t{k:02d}", "x": round(vb.center().x * dbu, 4), "y": round(vb.center().y * dbu, 4),
                 "riser_box": um(rb, dbu), "riser_width_um": narrowest_width(riser, dbu),
                 "via2_cuts": len(t["via2"]), "via1_cuts": len(via1),
-                "contact_cuts": sum(1 for c in regions["contact"] if any(overlaps(c, m) for m in down_m1)),
+                "contact_cuts": contact_regions[k].count(),
                 "pin_riser": t["riser"] == tr["label_riser"],
                 "above_rail": any(l == ABOVE_RAIL for l, _ in t["down"]),
                 "cells": sorted({fingers[g[0]][0].rsplit("/", 1)[0] for g in f if g[3] != "cap"}),
@@ -397,6 +418,8 @@ def build(gds: Path, deck: Path, nets: list) -> dict:
             "label": [lab[0][1], lab[0][2]], "rail_box": um(rail_box, dbu),
             "pin_riser_box": next(t["riser_box"] for t in taps if t["pin_riser"]),
             "rail_width_um": round(min(rail_box.width(), rail_box.height()) * dbu, 4), "taps": taps}
+        if shared:
+            out["nets"][net]["shared_substrate"] = shared
     return out
 
 
@@ -420,7 +443,9 @@ def main(argv=None) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text)
     for net, n in data["nets"].items():
-        print(f"{net}: {len(n['taps'])} taps, {sum(len(t['fed_terminals']) for t in n['taps'])} terminals")
+        shared = len(n.get("shared_substrate", {}).get("fed_terminals", []))
+        print(f"{net}: {len(n['taps'])} taps, {sum(len(t['fed_terminals']) for t in n['taps'])} "
+              f"exclusive terminals, {shared} shared substrate terminals")
     return 0
 
 

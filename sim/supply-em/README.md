@@ -11,14 +11,15 @@ a strap may land; this bench says what the metal it lands on carries.
   extraction of it and resolves each supply net into its taps (`layout/power/rcosc_top.supply-taps.json`):
   the rail, and per riser under the rail (one Metal2 polygon, under one or
   more Via2 cuts: the tap's `via2_cuts`) the riser and the device
-  terminals that riser alone feeds. It fails unless every tap's metal is its
-  own, the taps and the rail are the whole net, and every supply terminal of
-  the deck is fed by exactly one tap. So a tap's current is the sum of its
-  terminals' currents by Kirchhoff's current law; no metal resistance enters.
-- **Currents**: `gen_tap_iq_requests.py` writes a probed copy of that
-  extraction in which every tap's current is integrated on its own 1 nF
-  capacitor over the same 20-period window as the running-Iq bench
-  (`sim/iq-attribution`, DR-0044): each star arm under a tap gets its own 0 V
+  terminals that riser alone feeds. The tracer requires exclusive metal
+  paths and checks each body feed through a Contact cut. It locates each
+  PMOS in a connected n-well. NMOS and resistor bulks share the substrate,
+  so the map lists those terminals once in `shared_substrate` along with
+  the risers whose Metal1 reaches P+ COMP outside the wells.
+- **Currents**: `gen_tap_iq_requests.py` writes a probed copy of the
+  extraction. Each tap's exclusive current and the shared return have
+  separate 1 nF integrators over the same 20-period window as the running-Iq
+  bench (`sim/iq-attribution`, DR-0044). Each star arm gets its own 0 V
   source, so no two arms share a node and the parasitic network is not
   perturbed. One `klt sim` request per trim code and process at 3.6 V, on the
   batch fleet; or, with `--units`, one request for a whole set, so that one
@@ -47,10 +48,15 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
   cuts taken to share its current equally; no derating of a via array is
   applied), its Metal2 riser at its narrowest width and each Via1 cut
   under the riser; per net, every rail segment between two taps and the pin
-  path, the pin's Via2 by the pin tap's cut count. The tracer follows each
-  tap's metal down to the contacts that feed its
-  terminals, inside the sub-cells, so it knows which tap carries each
-  terminal's current; it does not rate what that metal is below the riser.
+  path, the pin's Via2 by the pin tap's cut count. The net sum includes
+  the shared current once. A path carrying all of the shared return includes
+  that current in its rating. A path carrying only some of it has an
+  unresolved current and ratio. For this layout that includes the first
+  five `vss` risers, their vias, the pin Via2 and the rail segments between
+  those risers. The pin riser above Via2 carries the full net total.
+  The JSON lists `unresolved_elements`, reports `shared_substrate_ua` beside
+  exclusive `taps_ua` and gives a null combined pin ratio when either net
+  is unresolved. `pin_via2_ratio85_by_net` retains each known ratio.
   Not rated, and no claim is made about them: the width of the Metal1 (and
   any further Metal2) between a tap's Via1 cuts and its contacts inside
   `rcosc_bias`, `rcosc_trim_bank`, `rcosc_comparator` and
@@ -63,16 +69,15 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 ## The taps of the committed layout
 
 The deck is `sim/pvt-postlayout/results/20261225T213924Z-extract/rcosc_top.pex.spice`,
-extracted from the committed GDS. **The currents and verdict in this file were
-measured on the previous layout** (before issue #674 added implants and body
-taps, deck `20261219T162816Z-klt-pex`) and have not been re-measured. They are
-expected to hold, by argument and not by measurement: the terminals added to the
-tap map are MOS and resistor bulks, which draw only junction leakage, and no
-source or drain moved to a different riser. The
-rails, risers and Via1/Via2 cuts are unchanged; the contact counts below now
-include the body-tap contacts on each tap's Metal1, which carry no device
-supply current, and the `vss` taps also feed NMOS and resistor bulks. Every riser is 0.42 um wide at
-its narrowest and every Via2 on a rail is one 0.26 um cut. The latch devices'
+extracted from the committed GDS. The measurements below cover the previous
+layout (deck `20261219T162816Z-klt-pex`, before #674). The current layout
+awaits a new EM run. Its 46 NMOS bodies and 13 resistor bulks form the
+`vss_substrate` measurement. The five P+ feeds are `vss_t00` through
+`vss_t04`. A cell boundary cannot determine their current split.
+
+The table lists exclusive terminals. Contact counts include body-tap cuts.
+Every riser is 0.42 um wide at its narrowest and every Via2 on a rail is
+one 0.26 um cut. The latch devices'
 risers look 2.18 um (`vdd`) or 2.03 um (`vss`) wide in a bounding box, but
 only a 0.42 um tall foot at the device is that wide; the column above it is
 0.42 um over the whole run.
@@ -87,11 +92,11 @@ only a 0.42 um tall foot at the device is that wide; the column above it is
 | `vdd_t05` | 988.325 | latch pfet `X$70`'s source | 1 | 1 |
 | `vdd_t06` | 999.605 | latch pfet `X$72`'s source | 1 | 1 |
 | `vdd_t07` | 1013.355 | four latch pfet bodies | 1 | 12 |
-| `vss_t00` | 313.530 | bias block on the `vss` pin riser (two nfet sources, two resistor ends, ten nfet bodies and four resistor bulks) | 5 | 71 |
-| `vss_t01` | 437.550 | trim bank `vss` pad (eight inverter nfet sources, sixteen nfet bodies and nine resistor bulks) | 9 | 40 |
-| `vss_t02` | 836.775 | comparator-H (the buffer nfet's source, eight tail-array source/drain terminals and eleven nfet bodies) | 3 | 35 |
-| `vss_t03` | 899.985 | comparator-L (four nfet sources and four nfet bodies) | 5 | 14 |
-| `vss_t04` | 961.625 | top-level discharge switch's source and five nfet bodies | 1 | 11 |
+| `vss_t00` | 313.530 | bias block on the `vss` pin riser (two nfet sources, two resistor ends) | 5 | 71 |
+| `vss_t01` | 437.550 | trim bank `vss` pad (eight inverter nfet sources) | 9 | 40 |
+| `vss_t02` | 836.775 | comparator-H (the buffer nfet's source, eight tail-array source/drain terminals) | 3 | 35 |
+| `vss_t03` | 899.985 | comparator-L (four nfet sources) | 5 | 14 |
+| `vss_t04` | 961.625 | top-level discharge switch's source | 1 | 11 |
 | `vss_t05` to `vss_t08` | 966.965 to 982.985 | the four latch nfets' sources | 1 each | 1 each |
 | `vss_t09` | 1018.635 | the timing capacitor's other plate | 1 | 0 |
 
@@ -189,7 +194,13 @@ code its `supply_v` on `VT0`..`VT7` encodes.
     queued, b's and c's among them, were cancelled by `cancel-abandoned.sh`
     (`cancelled_jobs.txt`).
 
-## Result
+## Results on the previous layout
+
+To reproduce the 36-cell report, use the map pinned in the three runs'
+`dut.txt` files. From the repository root, save it with
+`git show 95d04cd89:layout/power/rcosc_top.supply-taps.json > /tmp/old-taps.json`
+and pass `--map /tmp/old-taps.json` to `em_report.py`. The map hashes to
+`ee99357ce75bfdf2c0381c589a109e80ea9319b9efc3ff8ae1efd59a17900f75`.
 
 `results/20261224T150500Z-tap-iq-w25r20/table.md`, all three runs, 36 cells. At the
 graded corner, `ff` / 3.6 V / 85 C (uA; a ratio is against the 85 C limit):
@@ -248,7 +259,7 @@ graded corner, `ff` / 3.6 V / 85 C (uA; a ratio is against the 85 C limit):
   re-opens the DRC, LVS, ERC and extraction evidence, which is an operator's
   scheduling decision. The record is
   [DR-0057](../../spec/decision-records/0057-supply-taps-against-the-gf180mcu-limits-the-ladder-tap-and-its-return-over-their-85c-via-limit-at-trim-0xff-every-other-tap-inside-the-pin-via2-over-it-from-trim-0xe0-when-fed-through-the-pin.md). Until it is taken, the
-  committed layout is rated through `0xF0`.
+  measured layout is rated through `0xF0`.
 - The `tt` cells read 289 to 912 uA total; the `vss` sum equals the `vdd` sum
   at every cell, and both equal `iq_run`.
 
@@ -281,6 +292,7 @@ for the request generator (probed deck, sign per net, one request per code
 and process, the set request: one unit per cell, its code on the trim
 sources, the same measurements as the per-code request) and the report
 (limit arithmetic, the current law, the sum check, cells joined from two
-directories and a duplicate refused, the pin Via2 by code, a set request's
-units keyed by the code their trim sources encode). `layout/power/test_supply_taps.py` covers the tracer on a
+directories and a duplicate refused, the pin Via2 by code, shared substrate
+accounting and unresolved paths, a set request's units keyed by the code
+their trim sources encode). `layout/power/test_supply_taps.py` covers the tracer on a
 synthetic net and on the committed GDS; it needs the `klayout` module.

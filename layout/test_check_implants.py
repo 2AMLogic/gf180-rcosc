@@ -81,3 +81,32 @@ def test_nearby_tap_in_another_well_cannot_feed_a_pmos():
     assert counts == {"nmos": 3, "pmos": 2, "substrate_taps": 3, "nwell_taps": 3}
     assert len(errors) == 1
     assert "PMOS" in errors[0] and "(397.970, 0.000)" in errors[0]
+
+
+def _diagonal_gap(dx, dy):
+    layout = _load("rcosc_bias")
+    top = layout.top_cell()
+    # Move the strapped P+ tap below the NMOS at (372.980, 0) to its
+    # lower left. Keep the implant and cuts with it, and extend the strap.
+    tap = kdb.Box(372980, -1400, 393820, -800)
+    shift = kdb.Trans(-tap.width() - dx * 1000, 800 - dy * 1000)
+    for layer in (ci.COMP, ci.PPLUS, ci.CONTACT):
+        shapes = top.shapes(layout.layer(*layer))
+        for shape in list(shapes.each_overlapping(tap)):
+            shape.transform(shift)
+    moved = shift * tap
+    metal = top.shapes(layout.layer(34, 0))
+    metal.insert(kdb.Box(moved.left, moved.bottom + 90, moved.right, moved.top - 90))
+    metal.insert(kdb.Box(moved.left, moved.bottom + 90, moved.left + 420, -890))
+    return layout
+
+
+@pytest.mark.parametrize("dx, dy, too_far", [(16, 16, True), (12, 15, False)])
+def test_diagonal_substrate_gap_uses_edge_separation(dx, dy, too_far):
+    errors, counts = ci.check(_diagonal_gap(dx, dy))
+    assert counts == {"nmos": 3, "pmos": 2, "substrate_taps": 3, "nwell_taps": 3}
+    if too_far:
+        assert len(errors) == 1
+        assert "NMOS" in errors[0] and "(372.980, 0.000)" in errors[0]
+    else:
+        assert errors == []

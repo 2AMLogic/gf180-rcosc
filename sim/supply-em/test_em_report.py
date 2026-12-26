@@ -26,6 +26,7 @@ MAP = json.loads((REPO / "layout" / "power" / "rcosc_top.supply-taps.json").read
 def _cell(**taps):
     """Measurements for one cell: every tap 10 uA unless overridden."""
     m = {f"i_{t['id']}": 10e-6 for n in MAP["nets"].values() for t in n["taps"]}
+    m["i_vss_substrate"] = 0.0
     m.update({f"i_{k}": v * 1e-6 for k, v in taps.items()})
     m["iq_run"] = sum(m[f"i_{t['id']}"] for t in MAP["nets"]["vdd"]["taps"])
     m["fosc"] = 48e6
@@ -174,9 +175,48 @@ def test_report_states_its_directories_and_the_pin_by_code(tmp_path):
     assert "so its Via2 ratio bounds them" not in text and "contacts are not graded here" in text
     v = json.loads(js.read_text())
     assert v["sources"] == {str(a): 2, str(b): 2}
-    assert v["pin_via2_ratio85_by_code"] == {"0x4D": pytest.approx(70 / 580), "0xFF": pytest.approx(960 / 580)}
+    assert v["pin_via2_ratio85_by_code"] == {"0x4D": None, "0xFF": None}
+    assert v["pin_via2_ratio85_by_net"]["vdd"] == {"0x4D": pytest.approx(70 / 580), "0xFF": pytest.approx(960 / 580)}
+    assert v["pin_via2_ratio85_by_net"]["vss"] == {"0x4D": None, "0xFF": None}
     line = [l for l in text.splitlines() if l.startswith("- Pin Via2, the block fed through the pin")]
-    assert len(line) == 1 and "0x4D 0.12, 0xFF 1.66. Inside through 0x4D among the codes measured; over from 0xFF." in line[0]
+    assert len(line) == 1 and "the worst net is unresolved" in line[0]
+
+
+def test_shared_return_counts_once_and_only_partial_paths_are_unresolved():
+    net = MAP["nets"]["vss"]
+    meas = _cell_both_nets(ladder=890)
+    meas.update(i_vss_t04=800e-6, i_vss_substrate=100e-6)
+    els, cur, total = rpt.net_elements("vss", net, meas)
+    by = {e["name"]: e for e in els}
+    assert cur["vss_t04"] == pytest.approx(800e-6)
+    assert total == pytest.approx(970e-6)
+    assert by["vss pin riser, Via2 up to the pin"]["current_ua"] == pytest.approx(970)
+    pin = "vss pin Via2 (block fed through the pin)"
+    via = "vss_t04 (rcosc_top): Via2"
+    for name in (pin, via, "vss_t04 (rcosc_top): riser", "vss_t04 (rcosc_top): Via1 per cut",
+                 "vss pin riser, below the Via2", "vss rail x 899.985 to 961.625"):
+        assert by[name]["current_ua"] is by[name]["ratio"] is by[name]["ratio125"] is None
+    assert by["vss rail x 961.625 to 966.965"]["current_ua"] == pytest.approx(30)
+    assert by["vss_t05 (rcosc_top): Via2"]["ratio"] == pytest.approx(10 / 580)
+    key = ("0xFF", "ff", "85")
+    lines, verdict, fails = rpt.report({key: meas}, MAP)
+    assert not fails
+    assert verdict["cells"]["0xFF|ff|85"]["shared_substrate_ua"]["vss"] == pytest.approx(100)
+    assert {pin, via} <= set(verdict["unresolved_elements"])
+    assert via not in verdict["worst_ratio"] and via not in verdict["over_limit_at_graded_corner"]
+    assert "vdd_t01 (rcosc_trim_bank): Via2" in verdict["over_limit_at_graded_corner"]
+    assert "| vss_t04 (rcosc_top): Via2 | 1 cut(s) | unresolved |" in lines
+    assert "**Unresolved**" in "\n".join(lines)
+
+    # With the pin outside the shared group the whole return crosses its Via2.
+    other = json.loads(json.dumps(net))
+    other["shared_substrate"]["risers"] = ["vss_t01", "vss_t02"]
+    rated = {e["name"]: e for e in rpt.net_elements("vss", other, meas)[0]}
+    assert rated[pin]["current_ua"] == pytest.approx(960)
+    assert rated["vss rail x 313.53 to 437.55"]["current_ua"] == pytest.approx(960)
+    del meas["i_vss_substrate"]
+    with pytest.raises(ValueError, match="i_vss_substrate"):
+        rpt.report({key: meas}, MAP)
 
 
 def _main_fails(tmp_path, env):

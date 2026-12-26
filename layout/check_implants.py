@@ -99,7 +99,11 @@ def check(layout: kdb.Layout) -> tuple[list[str], dict[str, int]]:
                 errors.append(f"tap at {um(p.bbox())} is on {found!r}, not {supply!r}")
 
     reach = int(round(MAX_TAP_DISTANCE_UM / layout.dbu))
-    nmos_far = nmos.not_interacting(ptap.sized(reach))
+    # DF.14_LV first accepts the diamond around each tap (mode 0), then
+    # checks Euclidean edge separation for the remaining diagonal cases.
+    candidates = nmos.not_interacting(ptap.sized(reach, 0))
+    near = candidates.separation_check(ptap, reach).polygons()
+    nmos_far = candidates.not_interacting(near)
     errors += [f"NMOS farther than {MAX_TAP_DISTANCE_UM}um from a substrate tap at {um(p.bbox())}"
                for p in nmos_far.each()]
     for polygon in nwell.each():

@@ -217,3 +217,56 @@ def test_check_mode_compares_the_committed_map(tmp_path, capsys):
     out.write_text(out.read_text().replace('"via2_cuts": 1', '"via2_cuts": 2', 1))
     assert st.main(["--deck", str(DECK), "--out", str(out), "--check"]) == 1
     assert "FAIL" in capsys.readouterr().out
+
+
+def test_substrate_return_is_invariant_to_tap_hierarchy(tmp_path):
+    ly = kdb.Layout()
+    ly.read(str(GDS))
+    top = ly.top_cell()
+    comparator = next(i for i in top.each_inst() if i.cell.name == "rcosc_comparator_p")
+    comp = ly.layer(*st.LAYERS["comp"])
+    pplus = kdb.Region(top.begin_shapes_rec(ly.layer(*st.LAYERS["pplus"]))).merged()
+    before = {li: kdb.Region(top.begin_shapes_rec(li)).merged() for li in ly.layer_indices()}
+
+    # Swap just the P+ COMP rectangles between the top and comparator-L,
+    # keeping the mask coordinates fixed in the top cell's frame.
+    def take_taps(cell, placement):
+        boxes = []
+        for shape in list(cell.shapes(comp).each()):
+            box = placement * shape.bbox()
+            if (kdb.Region(box) - pplus).is_empty():
+                boxes.append(box)
+                shape.delete()
+        return boxes
+
+    top_taps = take_taps(top, kdb.Trans())
+    cmp_taps = take_taps(comparator.cell, comparator.trans)
+    assert (len(top_taps), len(cmp_taps)) == (5, 4)
+    for box in top_taps:
+        comparator.cell.shapes(comp).insert(comparator.trans.inverted() * box)
+    for box in cmp_taps:
+        top.shapes(comp).insert(box)
+    for li, original in before.items():
+        assert (original ^ kdb.Region(top.begin_shapes_rec(li)).merged()).is_empty()
+
+    gds = tmp_path / "swapped.gds"
+    ly.write(str(gds))
+    original = st.build(GDS, DECK, ["vdd", "vss"])
+    swapped = st.build(gds, DECK, ["vdd", "vss"])
+    assert swapped["nets"] == original["nets"]
+
+
+def test_an_uncontacted_substrate_tap_fails_even_with_other_feeds(tmp_path):
+    ly = kdb.Layout()
+    ly.read(str(GDS))
+    top = ly.top_cell()
+    contacts = top.shapes(ly.layer(*st.LAYERS["contact"]))
+    # Remove the contacts on the discharge switch's P+ tap only.
+    cuts = list(contacts.each_overlapping(kdb.Box(963025, -1400, 964365, -800)))
+    assert cuts
+    for cut in cuts:
+        cut.delete()
+    gds = tmp_path / "missing-contact.gds"
+    ly.write(str(gds))
+    with pytest.raises(st.TapError, match="substrate tap has no contact"):
+        st.build(gds, DECK, ["vss"])

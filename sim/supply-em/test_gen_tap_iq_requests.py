@@ -156,3 +156,26 @@ def test_a_set_request_is_one_job_with_each_cell_a_unit_and_its_code_on_the_trim
 def test_the_default_deck_is_the_one_the_committed_tap_map_was_built_from():
     want = gen.load_map(gen.MAP)["deck_sha256"]
     assert gen.hashlib.sha256(gen.DUT.read_bytes()).hexdigest() == want, "repoint DUT with the tap map"
+
+
+def test_substrate_arms_share_one_integrator_on_the_committed_deck():
+    data = gen.load_map()
+    vss = data["nets"]["vss"]
+    shared = vss["shared_substrate"]
+    assert shared["risers"] == [f"vss_t{k:02d}" for k in range(5)]
+    assert len(shared["fed_terminals"]) == 59
+    assert all(t[3] == "bulk" for t in shared["fed_terminals"])
+    assert all(t[3] != "bulk" for tap in vss["taps"] for t in tap["fed_terminals"])
+    text, pins = gen.probed_dut(gen.DUT.read_text(), data)
+    assert pins.count("pq_vss_substrate") == 1
+    assert [m["name"] for m in gen.measurements(pins)].count("i_vss_substrate") == 1
+    lines = text.splitlines()
+    integrator = next(line for line in lines if line.startswith("Bint_vss_substrate "))
+    assert integrator.count("i(Vvss_substrate_") == 59
+    assert "i(Vvss_t" not in integrator
+    devices = {line.split()[0]: line.split() for line in lines if line.startswith("X$")}
+    for dev, idx, arm, _ in shared["fed_terminals"]:
+        node = devices[dev][1 + idx]
+        assert node.startswith("Vvss_substrate_")
+        assert f"{node.removesuffix('_n')} {node} {arm} 0" in lines
+    assert devices["X$26"][3].startswith("Vvss_t04_")
