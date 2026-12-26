@@ -123,10 +123,12 @@ code its `supply_v` on `VT0`..`VT7` encodes.
 
 The three runs of 2026-12-24 were generated from the December 19 extraction,
 `sim/pvt-postlayout/results/20261219T162816Z-klt-pex/`, then the default, and
-each `dut.txt` records it. That layout differs from the committed one only by
-the #677 grid snap, which moved every off-grid tap and rail edge by 2 nm and
-changed no tap, terminal, via or contact count; the Result quotes that
-layout's positions.
+each `dut.txt` records it. That layout differs from the committed one by the
+#677 grid snap, which moved every off-grid tap and rail edge by 2 nm and
+changed no tap, terminal, via or contact count. The extractions also differ
+electrically (resistor `X$92` is 0.748 um long in the December 19 one and
+0.750 um in the December 25 one), so the Result's currents, ratios and
+positions are that earlier layout's.
 
 - `results/20261224T043910Z-tap-iq-w25r20/`: nine trim codes (`0x00`, `0x4D`,
   `0x80`, `0xA3`, `0xBC`, `0xC0`, `0xE0`, `0xF0`, `0xFF`) at `ff` and `tt`,
@@ -249,8 +251,10 @@ graded corner, `ff` / 3.6 V / 85 C (uA; a ratio is against the 85 C limit):
   graded corner at `0xFF`, by 9 %; what they need is a layout change that
   re-opens the DRC, LVS, ERC and extraction evidence, which is an operator's
   scheduling decision. The record is
-  [DR-0057](../../spec/decision-records/0057-supply-taps-against-the-gf180mcu-limits-the-ladder-tap-and-its-return-over-their-85c-via-limit-at-trim-0xff-every-other-tap-inside-the-pin-via2-over-it-from-trim-0xe0-when-fed-through-the-pin.md). Until it is taken, the
-  committed layout is rated through `0xF0`.
+  [DR-0057](../../spec/decision-records/0057-supply-taps-against-the-gf180mcu-limits-the-ladder-tap-and-its-return-over-their-85c-via-limit-at-trim-0xff-every-other-tap-inside-the-pin-via2-over-it-from-trim-0xe0-when-fed-through-the-pin.md). The
+  rating through `0xF0` that it states is for the layout it measured, before
+  the #677 grid snap (the December 19 extraction). These runs do not rate the
+  December 25 extraction.
 - The `tt` cells read 289 to 912 uA total; the `vss` sum equals the `vdd` sum
   at every cell, and both equal `iq_run`.
 
