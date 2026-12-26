@@ -1,7 +1,8 @@
 """Offline tests for sim/supply-em/gen_tap_iq_requests.py (issue #658).
 
 A hand-written flat deck and a tap map are turned into the probed deck, and
-the requests, without the PDK, ``klt`` or a simulator.
+the requests, without the PDK, ``klt`` or a simulator. The last test runs the
+generator with its committed defaults, against the committed deck and map.
 
 Run (CI: .github/workflows/offline-suites.yml, supply-em-offline):
 
@@ -151,3 +152,15 @@ def test_a_set_request_is_one_job_with_each_cell_a_unit_and_its_code_on_the_trim
         "both forms probe the same deck"
     with pytest.raises(AssertionError, match="listed twice"):
         gen.generate_set(tmp_path / "again", cells + [cells[0]], map_path=_map_at(tmp_path), deck=deck)
+
+
+def test_the_committed_defaults_build_both_forms_from_the_deck_the_tap_map_pins(tmp_path):
+    """The regression of #695: the default deck is the extraction the committed map was built from."""
+    want = json.loads(gen.MAP.read_text())["deck_sha256"]
+    assert gen.hashlib.sha256(gen.DUT.read_bytes()).hexdigest() == want, f"{gen.DUT} is not the deck {gen.MAP} pins"
+    assert gen.generate_set(tmp_path / "set", [(0x00, "tt", 27.0)]) == [gen.SET_REQUEST]
+    assert gen.generate(tmp_path / "per") == [f"request_c{c:02X}_v36_{p}.json" for c in gen.CODES for p in gen.PROCS]
+    for run in ("set", "per"):
+        rec = (tmp_path / run / "dut.txt").read_text()
+        assert f"source_dut: {gen.DUT.relative_to(gen.REPO)}\n" in rec
+        assert f"source_dut_sha256: {want}\n" in rec
