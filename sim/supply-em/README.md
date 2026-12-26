@@ -78,7 +78,7 @@ is 0.54 times the manual's 125 C figure and 0.17 times its 85 C figure.
 
 ## The taps of the committed layout
 
-The deck is `sim/pvt-postlayout/results/20261226T031609Z-extract/rcosc_top.pex.spice`,
+The deck is `sim/pvt-postlayout/results/20261226T045955Z-extract/rcosc_top.pex.spice`,
 extracted from the committed GDS. The measurements below cover the previous
 layout (deck `20261219T162816Z-klt-pex`, before #674). The current layout
 awaits a new EM run. Its 46 NMOS bodies and 13 resistor bulks form the
@@ -97,20 +97,20 @@ only a 0.42 um tall foot at the device is that wide; the column above it is
 | Tap | Via2 at x (um) | Feeds | Via1 cuts | Contact cuts |
 |---|---|---|---|---|
 | `vdd_t00` | 0.210 | the `vdd` pin riser: the bias block (RBA's supply end, two pfet sources, their bodies) | 5 | 15 |
-| `vdd_t01` | 419.760 | the trim bank's `p` pad: RFIX's supply end | 2 | 1 |
-| `vdd_t02` | 835.395 | trim bank `vdd` pad (eight inverter pfet sources and sixteen pfet bodies) | 10 | 52 |
-| `vdd_t03` | 874.075 | comparator-H (three pfet sources and three pfet bodies) | 5 | 16 |
-| `vdd_t04` | 922.705 | comparator-L (four pfet sources, two pfet drains and fourteen pfet bodies) | 5 | 46 |
-| `vdd_t05` | 996.425 | latch pfet `X$70`'s source | 1 | 1 |
-| `vdd_t06` | 1007.905 | latch pfet `X$72`'s source | 1 | 1 |
-| `vdd_t07` | 1021.855 | four latch pfet bodies | 1 | 16 |
-| `vss_t00` | 313.530 | bias block on the `vss` pin riser (two nfet sources, two resistor ends) | 5 | 75 |
-| `vss_t01` | 438.850 | trim bank `vss` pad (eight inverter nfet sources) | 9 | 48 |
-| `vss_t02` | 841.175 | comparator-H (the buffer nfet's source, eight tail-array source/drain terminals) | 3 | 40 |
-| `vss_t03` | 905.885 | comparator-L (four nfet sources) | 5 | 18 |
-| `vss_t04` | 969.225 | top-level discharge switch's source | 1 | 16 |
-| `vss_t05` to `vss_t08` | 974.665 to 990.985 | the four latch nfets' sources | 1 each | 1 each |
-| `vss_t09` | 1027.135 | the timing capacitor's other plate | 1 | 0 |
+| `vdd_t01` | 421.520 | the trim bank's `p` pad: RFIX's supply end | 2 | 1 |
+| `vdd_t02` | 841.115 | trim bank `vdd` pad (eight inverter pfet sources and sixteen pfet bodies) | 10 | 52 |
+| `vdd_t03` | 879.795 | comparator-H (three pfet sources and three pfet bodies) | 5 | 16 |
+| `vdd_t04` | 928.425 | comparator-L (four pfet sources, two pfet drains and fourteen pfet bodies) | 5 | 46 |
+| `vdd_t05` | 1002.145 | latch pfet `X$70`'s source | 1 | 1 |
+| `vdd_t06` | 1013.625 | latch pfet `X$72`'s source | 1 | 1 |
+| `vdd_t07` | 1027.575 | four latch pfet bodies | 1 | 16 |
+| `vss_t00` | 314.850 | bias block on the `vss` pin riser (two nfet sources, two resistor ends) | 5 | 75 |
+| `vss_t01` | 441.490 | trim bank `vss` pad (eight inverter nfet sources) | 9 | 48 |
+| `vss_t02` | 846.895 | comparator-H (the buffer nfet's source, eight tail-array source/drain terminals) | 3 | 40 |
+| `vss_t03` | 911.605 | comparator-L (four nfet sources) | 5 | 18 |
+| `vss_t04` | 974.945 | top-level discharge switch's source | 1 | 16 |
+| `vss_t05` to `vss_t08` | 980.385 to 996.705 | the four latch nfets' sources | 1 each | 1 each |
+| `vss_t09` | 1032.855 | the timing capacitor's other plate | 1 | 0 |
 
 The rail is tapped twice inside the trim bank, on two pads that are separate
 nets inside the cell: the ladder current enters at `p` and the switches'
@@ -119,7 +119,7 @@ pad: the ladder ends at the timing node, so its current returns through the
 discharge switch's source (`vss_t04`). `vss_t09` carries displacement current
 only: zero mean over whole periods.
 
-## Runs
+## Reproduce the tap map and generate current-layout requests
 
 From the repository root, verify the committed map, then generate the full
 36-cell request in a new directory (nine codes × two processes × two
@@ -128,7 +128,7 @@ requires the same provenance when adding requests to an existing run.
 
 ```bash
 uv run --no-project --with klayout python3 -I layout/power/supply_taps.py \
-  --deck sim/pvt-postlayout/results/20261226T031609Z-extract/rcosc_top.pex.spice \
+  --deck sim/pvt-postlayout/results/20261226T045955Z-extract/rcosc_top.pex.spice \
   --out layout/power/rcosc_top.supply-taps.json --check
 run="sim/supply-em/results/$(date -u +%Y%m%dT%H%M%SZ)-tap-iq"
 codes=0x00,0x4D,0x80,0xA3,0xBC,0xC0,0xE0,0xF0,0xFF
@@ -300,11 +300,12 @@ graded corner, `ff` / 3.6 V / 85 C (uA; a ratio is against the 85 C limit):
   graded corner at `0xFF`, by 9 %; what they need is a layout change that
   re-opens the DRC, LVS, ERC and extraction evidence, which is an operator's
   scheduling decision. The record is
-  [DR-0057](../../spec/decision-records/0057-supply-taps-against-the-gf180mcu-limits-the-ladder-tap-and-its-return-over-their-85c-via-limit-at-trim-0xff-every-other-tap-inside-the-pin-via2-over-it-from-trim-0xe0-when-fed-through-the-pin.md). That layout was rated through `0xF0`.
+  [DR-0057](../../spec/decision-records/0057-supply-taps-against-the-gf180mcu-limits-the-ladder-tap-and-its-return-over-their-85c-via-limit-at-trim-0xff-every-other-tap-inside-the-pin-via2-over-it-from-trim-0xe0-when-fed-through-the-pin.md). The
+  December 19 layout was rated through `0xF0` when fed from the rail.
 - The `tt` cells read 289 to 912 uA total; the `vss` sum equals the `vdd` sum
   at every cell, and both equal `iq_run`.
 
-## Not done
+## Open work from the December 24 measurements
 
 - The layout change the `0xFF` verdict calls for: more Via2 cuts at `vdd_t01`
   and `vss_t04`, and at `vss_t04` more Via1 cuts and contacts too; the path

@@ -157,6 +157,10 @@ echo "== building layout/cells/*.gds from klt gen primitives =="
 echo "== implants and body taps (check_implants.py) =="
 "${PYTHON[@]}" "$LAYOUT_DIR/check_implants.py"
 
+# Resistor body shape (issue #676): LVS cannot see a Pplus-doped body.
+echo "== checking high-sheet resistor geometry =="
+"${PYTHON[@]}" "$LAYOUT_DIR/check_hres.py"
+
 # MOSFET gate end cap, contact-to-gate and gate-pad space (issue #675): the
 # pinned curated deck has no rule for any of the three.
 echo "== layout/cells/*.gds: gate geometry (PL.4 / CO.7 / PL.5) =="

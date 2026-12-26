@@ -36,12 +36,13 @@ NATIVE_OPTS=(--engine klayout --pdk gf180mcuC
 
 "${PY[@]}" "$HERE/plant.py" "$GDS" "$SCRATCH/rcosc_top_planted.gds"
 
-# drc LAYOUT REPORT ARGS... -- exit 3 (violations) is the expected result here.
+# Baselines can be clean (0) or have violations (3). The planted layout must fail DRC.
 drc() {
   local layout="$1" report="$2" rc=0
   shift 2
   "${KLT[@]}" drc "$layout" --top rcosc_top "$@" --portable-paths --format json \
     -o "$report" > /dev/null || rc=$?
+  if [ "$layout" = "$GDS" ] && [ "$rc" -eq 0 ]; then return 0; fi
   [ "$rc" -eq 3 ] || { echo "ERROR: klt drc exited $rc for $report" >&2; exit 1; }
 }
 

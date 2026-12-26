@@ -276,12 +276,14 @@ def trace_net(regions: dict, dbu: float, label: tuple, name: str) -> dict:
 def instances(top, dbu: float) -> list:
     """Device boxes in absolute placement. Body taps use flattened masks."""
     devices = []
+    res_mark = top.layout().find_layer(110, 5)  # RES_MK on hand-drawn high-sheet resistors
 
     def walk(cell, tr, path):
         for inst in cell.each_inst():
             t, c = tr * inst.cplx_trans, inst.cell
             kids = [child.cell for child in c.each_inst()]
-            if kids and all(k.name.startswith(DEVICE_PREFIXES) and not k.child_instances() for k in kids):
+            resistor = not kids and res_mark is not None and not c.shapes(res_mark).is_empty()
+            if resistor or (kids and all(k.name.startswith(DEVICE_PREFIXES) and not k.child_instances() for k in kids)):
                 devices.append(("/".join(path + [c.name]), um(t * c.bbox(), dbu)))
             elif kids:
                 walk(c, t, path + [c.name])

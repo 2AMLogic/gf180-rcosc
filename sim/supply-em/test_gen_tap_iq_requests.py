@@ -22,7 +22,7 @@ gen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gen)
 
 DECK = """* cell rcosc_top
-.SUBCKT rcosc_top vdd vss clk
+.SUBCKT rcosc_top vdd vss clk t0 t1 t2 t3 t4 t5 t6 t7
 * device instance $1 r0 *1 0,0 nfet
 X$1 a__t0 vdd__t0 vss__t0 vsubs nfet_03v3 L=0.5U W=2U
 * device instance $2 r0 *1 0,0 nfet
@@ -52,7 +52,7 @@ def test_every_arm_keeps_its_own_node_and_the_tap_sums_them():
     text, pins = gen.probed_dut(DECK, MAP)
     lines = text.splitlines()
     assert pins == ["pq_vdd_t00", "pq_vdd_t01", "pq_vss_t00"], "an empty tap gets no pin"
-    assert lines[1].endswith("clk pq_vdd_t00 pq_vdd_t01 pq_vss_t00")
+    assert lines[1].endswith("t7 pq_vdd_t00 pq_vdd_t01 pq_vss_t00")
     assert "X$1 a__t0 Vvdd_t00_0_n Vvss_t00_0_n vsubs nfet_03v3 L=0.5U W=2U" in lines
     assert "X$2 Vvdd_t00_0_n Vvdd_t01_0_n vss__t1 vsubs nfet_03v3 L=0.5U W=2U" in lines
     src = [l for l in lines if l.startswith("V")]
@@ -125,6 +125,17 @@ def _map_at(tmp_path):
     m["gds_sha256"] = "0" * 64
     p.write_text(json.dumps(m))
     return p
+
+
+def test_defaults_generate_requests_for_the_committed_layout(tmp_path):
+    gds = gen.REPO / "layout" / "cells" / "rcosc_top.gds"
+    assert gen.load_map()["gds_sha256"] == gen.hashlib.sha256(gds.read_bytes()).hexdigest()
+    assert gen.generate(tmp_path, codes=(0xA3,), procs=("tt",)) == ["request_cA3_v36_tt.json"]
+    deck = (tmp_path / "rcosc_top_probed.spice").read_text().splitlines()
+    bench = (tmp_path / "tb_cA3_v36.spice").read_text().splitlines()
+    pins = next(line.split()[2:] for line in deck if line.startswith(".SUBCKT rcosc_top "))
+    nodes = next(line.split()[1:-1] for line in bench if line.startswith("XXDUT "))
+    assert ["0" if pin == "vss" else pin for pin in pins] == nodes
 
 
 def test_generate_refuses_a_map_built_from_another_deck(tmp_path, monkeypatch):

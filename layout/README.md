@@ -15,31 +15,31 @@ re-run against the bias re-spin as part of issue #44, and re-run against
 the trim re-spin as part of issue #50; the post-#57 pass against the new
 comparator cell is the pending follow-up in that series.
 
-**Current with the gate-geometry fix (issue #675).** All five cells are
+**Current with the gate and resistor fixes (issues #675 and #676).** All five cells are
 redrawn: gate poly now runs 0.25 um past COMP (`PL.4`, at least 0.22), a
 source/drain contact sits 0.15 um from a gate (`CO.7`, was 0.10) and the gate
 landing pad stands 0.10 um off COMP (`PL.5a/b`). The pinned generator has no
 parameter for any of the three, so `gen_lib.py` wraps its two MOS layout
 helpers under the pin; ports and footprint move with the boxes and the routing
-follows. `rcosc_top` grows from 1042.655 to 1051.155 um wide and 0.10 um taller.
+follows. `rcosc_top` is 1056.875 um wide and 112.690 um tall.
 Gate W and L are unchanged. The GDS files now carry no PCell context (a reader
 with klt's PCell library loaded would otherwise redraw each cell with its own
 generator), and imported cells are renamed on a name clash.
 `check_gate_geometry.py` (run by `run_checks.sh` and the `Cell generator`
 workflow) guards the three dimensions, which the pinned curated deck has no rule
-for. The [PDK cross-check of the combined layout](drc-crosscheck/2026-12-26-gates-and-taps/README.md)
-covers the gate redraw, the #674 implants and taps, the #677 grid snap and the wider #678 MiM jumper.
+for. The [PDK cross-check of the combined layout](drc-crosscheck/2026-12-26-hres-and-taps/README.md)
+covers the gate and resistor redraws, the #674 implants and taps, the #677 grid snap and the wider #678 MiM jumper.
 
 **Post-layout measurements are still owed on this GDS.** The single-point probe in
 `sim/pvt-postlayout/results/20261225T194500Z-klt-pex-probe/` used the
 pre-grid-snap GDS (`b52a8df8…`). Issue #693 tracks the final-layout PVT and trim campaign. The EM bench also awaits measurements on this extraction.
 
 **DRC coverage.** The older curated deck used for the per-cell checks lacks
-the rules that still fire on the top cell in the PDK deck (#676 resistor layers and die-level density). The
+the rules that still fire on the top cell in the PDK deck (eight die-level density rules). The
 [original cross-check](drc-crosscheck/2026-12-25/README.md) records the
 deck options and planted spacing control.
 
-**Current with the issue #337 `w2.5r75` trim bank (adopted by the operator
+**Earlier issue #337 `w2.5r75` trim bank (adopted by the operator
 ruling of 2026-12-06, [DR-0052](../spec/decision-records/0052-row4-calibrated-code-running-iq-w25r75-adopted-zero-dice-at-0xff-ff-hot-high-v-finding-open.md);
 landed in the schematic, netlist and layout by [DR-0054](../spec/decision-records/0054-row4-w25r75-landed-in-schematic-netlist-and-layout-drc-clean-lvs-match-ss-span-5-37-pt-on-the-rebuilt-extraction.md)):**
 `rcosc_trim_bank.gds` is re-drawn against the re-sized
@@ -53,9 +53,11 @@ every dimension from the regenerated netlist, so only the blocks grew.
 DRC clean on all five cells, LVS match, supply ERC one island per supply
 (62 `erc.floating_gate`, the disclosed Contact-omission artifact below), and
 `build_cells.py --check` reproduces the committed cells under the pinned
-toolchain. The extraction of this GDS is the DUT of `sim/row4-w25r75/`.
+toolchain. The extraction of that GDS is the DUT of `sim/row4-w25r75/`. The current
+layout uses the `w2.5r20` bank. Its [as-drawn extraction](../sim/row4-hres/README.md)
+keeps the 3.440 µm RFIX.
 
-**Current with the post-#57 schematic (issue #57's re-spin):** `rcosc_bias`
+**Issue #57 schematic re-spin:** `rcosc_bias`
 was re-spun minimally (one new `pb` pad above P1's gate column, its GDS
 otherwise byte-for-byte the #44 geometry) to export the beta-multiplier's
 PMOS gate bus for the new cell's 4:1 tail mirror; `rcosc_comparator_p` is
@@ -75,7 +77,7 @@ shorted on the untouched pre-#57 GDS too. The hierarchy re-verified end to
 end -- DRC clean, LVS matched, supply-ERC one island per supply for all
 five cells.
 
-**Current with the post-#43 schematic (issue #50's re-spin):** the
+**Issue #50 re-spin after #43:** the
 `rcosc_trim_bank` cell geometry was re-drawn against the
 transmission-gate shunt restructure issue #43 put on `main`
 ([DR-0014](../spec/decision-records/0014-trim-bank-pass-switch-restructure.md))
@@ -184,10 +186,10 @@ in that script; a stale committed netlist **stops the run and is reported**, it
 is never regenerated here: `build_cells.py` consumes the committed
 `design/netlist/rcosc_top.spice`, so the run needs it *current*, not
 rewritten — see [design/README.md](../design/README.md) for regenerating
-deliberately), rebuilds all five GDS from `klt gen` primitives (plus, for
-`rcosc_top`, sub-cell instantiation of the other four), fails if any vertex
-of a rebuilt cell is off the manufacturing grid (`layout/check_grid.py`,
-issue #677), and re-runs
+deliberately), rebuilds all five GDS from generated MOS devices,
+hand-drawn resistors and the MiM capacitor. It checks resistor implants
+(`check_hres.py`), gate geometry (`check_gate_geometry.py`) and the manufacturing
+grid (`check_grid.py`) before running
 `klt drc` / `klt extract` / `klt lvs` for each cell, asserting `status ==
 "clean"` / `"match"` and failing loudly otherwise — then the block-level
 `klt erc` supply-island check of the section below. `layout/build_cells.py
@@ -327,8 +329,8 @@ What the committed report says, and on what each part rests:
   the ERC build and later grader pins ship the fix, and `klt signoff`'s item 11 now
   *requires* a declared tie — "an uncomputed check is not a clean one".)
 - **The report's overall `status` is `"violations"`, and item 11 does
-  not grade that.** Its findings (60 on the current, issue-#50 re-spun
-  GDS; 36 on the #44 re-spin; 32 pre-re-spin) are all `erc.floating_gate`, the
+  not grade that.** Its findings (62 on the combined GDS, 60 on the #50
+  re-spin, 36 on the #44 re-spin and 32 before #44) are all `erc.floating_gate`, the
   disclosed artifact of omitting the `Contact` (33/0) vias entry: the
   bias generator's resistor ladder is drawn poly straight across the
   rails (`vdd→vh→vl→vss`, plus the trim chain
@@ -337,7 +339,7 @@ What the committed report says, and on what each part rests:
   `Contact` declared those resistor bodies conduct the two supplies into
   one island and report a false `erc.supply_short`. Omitting `Contact`
   keeps the supply verdict about the metal power delivery —
-  measured both ways on this GDS — at the cost of reporting every real,
+  measured both ways on the earlier GDS — at the cost of reporting every real,
   contacted gate as floating (klayout-tools#2183; item 11's own text
   pre-declares antenna-verdict and floating-gate findings non-blocking,
   klayout-tools#1994). Antenna verdicts themselves are all `"unchecked"`:
@@ -352,16 +354,40 @@ What the committed report says, and on what each part rests:
 
 ## Approach: `klt gen` primitives, composed by hand
 
-Every resistor is one `klt gen res_array` call (`num=1` — these are not a
-*matched* array, each has its own binary-weighted length per "Trim bank
-sizing" in `design/README.md`) and every switch/diode-connected transistor
-is one `klt gen mos_array` call. Both generators produce DRC-clean gf180mcu
-geometry (contacts, enclosures, spacing) already — no active-device geometry
-in this directory is hand-drawn from scratch (the one exception, the MiM
-timing capacitor, is called out below). `layout/gen_lib.py`'s `Composer`
-imports each generated cell into one composing `klayout.db` layout, places
-it at a computed offset, and wires ports together with plain Manhattan
-metal rectangles.
+Every switch/diode-connected transistor is one `klt gen mos_array` call.
+`layout/gen_lib.py`'s `Composer` imports each generated cell into one
+composing `klayout.db` layout, places it at a computed offset, and wires ports
+together with plain Manhattan metal rectangles. Two devices are drawn from
+base layers instead: the MiM timing capacitor (below) and the resistors.
+
+### High-sheet-rho resistors (issue #676)
+
+Every resistor is one `Composer.place_high_sheet_resistor()` call (not a
+*matched* array; each has its own binary-weighted length per "Trim bank
+sizing" in `design/README.md`). The shape follows the PDK's own
+`draw_ppolyf_u_high_Rs_res` PCell:
+
+| Layer | Drawn |
+|---|---|
+| RES_MK (110/5) | the body: the schematic `r_length` x `r_width` |
+| Poly2 | 0.64 um beyond RES_MK at each end |
+| Pplus | the two heads only, ending at RES_MK; 0.18 um beyond the poly |
+| SAB | RES_MK plus 0.1 um at each end (the Pplus overlap) and 0.28 um at each side; widened where needed to reach 2 um² |
+| Resistor (62/0) | 0.4 um beyond the poly all round |
+| Contact, Metal1 | one 0.22 um cut per head, 0.22 um from SAB, on a 0.42 um pad |
+
+The contact count and position within the head are those of the earlier
+`res_array` geometry; the PDK PCell draws a contact column.
+
+Until issue #676 these were `klt gen res_array` cells plus a hand-added
+`Resistor` marker. That build's `res_array` draws the generic `ppolyf_u`
+shape, with Pplus over the whole body, and the PDK's LVS derivation does not
+look at Pplus, so LVS and `klt extract` matched it as `ppolyf_u_1k` anyway.
+`layout/check_hres.py` checks the drawn shape for that reason; `run_checks.sh`
+and CI (`hres-geometry-offline`) run it. The PDK deck's result on the
+redrawn cell, with zero `HRES.*` and `SB.*` markers, is in
+`drc-crosscheck/2026-12-26-hres-and-taps/`. The same report lists eight die-level density violations, so `rcosc_top` is not yet DRC clean
+under the PDK deck.
 
 Every cell in the hierarchy is now channel-routed on
 `gen_lib.Channel`'s two-layer discipline (metal1 columns, metal2 tracks —
@@ -427,20 +453,10 @@ design-specific issue — filed per `CLAUDE.md`'s friction protocol against
 `2AMLogic/klayout-tools`, kept generic there (the last two entries below are
 included for completeness — one worked as documented, needing no new issue):
 
-- **[klayout-tools#1550](https://github.com/2AMLogic/klayout-tools/issues/1550)**:
-  `klt gen res_array`'s gf180mcu support has only one resistor flavor
-  (`"generic"`, the base `ppolyf_u`, ~350 Ω/sq) — no way to select the
-  PDK's high-sheet-rho `ppolyf_u_1k`/`2k`/`3k` flavors `klt extract`'s own
-  gf180mcu deck already recognizes. This design's timing/trim/threshold
-  resistor is `ppolyf_u_1k` (DR-0003 sec 5.1/6.1 — the only poly flavor
-  gf180mcu publishes TCR data for). Worked around in `gen_lib.py`'s
-  `Composer.patch_high_sheet_resistors()`: after generating each resistor,
-  draw the gf180mcu `Resistor` (62/0) high-sheet-rho marker over its
-  `RES_MK` footprint by hand — the one drawn layer `res_array`'s flavor
-  table is missing for gf180mcu. Verified this is load-bearing, not
-  cosmetic: before the patch, `klt extract` recognized a `res_array`
-  resistor as the base `ppolyf_u` class at ~350 Ω/sq — a >2.5x resistance
-  misrecognition, not a naming difference.
+- **[klayout-tools#1550](https://github.com/2AMLogic/klayout-tools/issues/1550)**
+  (closed): `klt gen res_array` had no gf180mcu high-sheet-rho flavor. Later
+  builds accept `flavor: "1k"`; the geometry pin here predates it, so the
+  resistors are drawn by hand (see "High-sheet-rho resistors" above).
 - **[klayout-tools#1551](https://github.com/2AMLogic/klayout-tools/issues/1551)**:
   `klt gen res_array --deck gf180mcu` draws a 219 nm (not the required
   220 nm minimum) end contact at `length_um=1.4965` exactly — reproduced in
@@ -455,12 +471,10 @@ included for completeness — one worked as documented, needing no new issue):
   `12.8985 um`, then `3.4397 um` for issue #614's `3.4396 um`), each
   disclosed in the LVS reference's tolerated-parameter delta below, never a
   schematic change.
-  **Since issue #677 the nudges are gone.** Every resistor is drawn at its
-  `r_length` snapped to the 5 nm manufacturing grid, a whole number of
-  nanometres that can never sit on the half-nanometre tie, and the
-  [cross-check on the rebuilt GDS](drc-crosscheck/2026-12-25-grid/README.md)
-  shows `contact.width.1` firing on neither deck. The generator bug is
-  still open upstream; nothing this design draws now reaches it.
+  **Since issues #677 and #676 the nudges are gone.** Every resistor is
+  drawn by hand (see "High-sheet-rho resistors" above) at its `r_length`
+  snapped to the 5 nm manufacturing grid, so this design no longer reaches
+  the generator bug.
 - **(no issue filed, workaround only)** `klt lvs`'s `reference.form:
   "subckt-call"` normalizer (`klayout_tools.netlist_normalize`) only
   converts MOS device calls (anything carrying an `l`/`w` parameter) —
@@ -533,7 +547,7 @@ included for completeness — one worked as documented, needing no new issue):
   MiM cap's top-plate `Via4` reads as a metal-to-metal short across the
   dielectric. Worked around here by omitting `Contact` and `Via4` from
   the supply spec's `vias[]` (each omission justified in the spec's
-  `_comment`, measured both ways on this GDS — see "Supply ERC" above):
+  `_comment`, measured both ways on the earlier GDS — see "Supply ERC" above):
   the supply-island verdict stays about the metal rails, and the cost —
   every real gate reported as `erc.floating_gate`, 32 findings — is
   disclosed and pre-declared non-blocking by item 11's own text. The
@@ -612,10 +626,9 @@ is resolved, empirically, not just asserted**: `rcosc_trim_bank.gds`'s `R0`
 (`0.7482 um`, the shortest segment) is DRC-clean as drawn; `klt`'s curated
 gf180mcu deck has no resistor minimum-*length* rule at all (only
 `poly2.width.1`, a minimum *width* — i.e. perpendicular-to-current-flow —
-of `0.18 um`, which every segment's `r_width=2u` clears trivially). The
-only DRC issue any trim-bank segment length actually hit was `R1`'s
-half-nm-grid-tie generator bug above, unrelated to segment shortness (`R0`,
-shorter still, is clean).
+of `0.18 um`, which every segment's `r_width=2u` clears trivially). The PDK
+deck's `SB.13` minimum SAB area does bear on `R0`; its SAB is long enough to
+pass at the standard width.
 
 ## Manufacturing grid (issue #677)
 
@@ -636,7 +649,7 @@ Where they came from, and what fixes each:
 | 46 instance placements at off-grid offsets | `Row.place`/`place_cell` advance the cursor by each block's width, so the 7 off-grid resistors shifted every later block in `rcosc_trim_bank`, and everything after the trim bank in `rcosc_top` | `Row` keeps its cursor, block edges and `top_um` on the grid |
 | hand-drawn routing, vias, wells, MiM capacitor, labels | `_um_to_dbu` rounded to the 1 nm database unit | `_um_to_dbu` snaps to the grid; it is the one place every drawn shape and placement goes through |
 
-The three MOS-only cells were already on grid and are byte-identical.
+In the grid-only rebuild the three MOS-only cells were already on grid and byte-identical.
 `rcosc_trim_bank` and `rcosc_top` grew 2 nm at their right edge.
 
 The checker needs only the `klayout` module. `run_checks.sh` runs it after
@@ -711,11 +724,11 @@ guards the width on the geometry `add_mim_cap` draws, since the curated deck
 `run_checks.sh` runs would accept the old one; CI runs it with the grid
 checker (`manufacturing-grid-offline`).
 
-The jumper and the Metal4 pad it lands on are the easternmost shapes of the
-block, so the wider jumper moves the east edge by 0.02 um: `rcosc_top.gds`
-now spans x 0 to 1051.155 um, and the LEF `SIZE` and the socket outline in the
-next section follow it. The other four cells are byte-identical, and the
-extraction is unchanged apart from provenance: the MiM capacitor is still
+The jumper and its Metal4 pad set the east edge of the block. Widening
+the jumper moved that edge by 0.02 um. The combined layout spans x 0 to
+1056.875 um. The LEF `SIZE` and socket outline follow that edge. For the
+jumper-only change, the other four cells were byte-identical and the
+extraction was unchanged apart from provenance: the MiM capacitor is still
 one `cap_mim_1f0_m4m5_noshield` of the same value on the same nets.
 
 ## LEF abstract and placement rules (`layout/views/`)
@@ -740,7 +753,7 @@ the committed GDS limits what the abstract can promise, that is filed as
 
 ### The frame and the header
 
-The GDS bounding box is x 0 to 1051.155 and y **-1.90** to 110.79. Its
+The GDS bounding box is x 0 to 1056.875 and y **-1.90** to 110.79. Its
 lower-left corner is not at the origin, because the body taps of the bottom
 row (issue #674) and the n-wells around them lie below the device row. The LEF
 puts that corner at
@@ -754,7 +767,7 @@ merges a DEF through) lands the GDS content on the placed `SIZE` box.
 | `CLASS` | `BLOCK` |
 | `ORIGIN` | `0 0` |
 | `FOREIGN` | `rcosc_top 0.0000 -1.9000` |
-| `SIZE` | `1051.1550 BY 112.6900` |
+| `SIZE` | `1056.8750 BY 112.6900` |
 | `SYMMETRY` | `X Y` |
 
 `check_lef.py` reads this table and the pin, strap and keep-away tables below. A
@@ -765,17 +778,17 @@ cannot go stale while the view is checked.
 
 | Pin | `DIRECTION` / `USE` | GDS label (um) | Metal2 `PORT`, LEF frame (um) | Metal3 `PORT`, LEF frame (um) |
 |---|---|---|---|---|
-| `clk` | `OUTPUT` / `SIGNAL` | (971.345, 110.58) | x 971.135 to 971.555, y 101.98 to 112.69 | none |
-| `t0` | `INPUT` / `SIGNAL` | (435.640, 110.58) | x 435.430 to 435.850, y 104.68 to 112.69 | none |
-| `t1` | `INPUT` / `SIGNAL` | (452.635, 110.58) | x 452.425 to 452.845, y 105.58 to 112.69 | none |
-| `t2` | `INPUT` / `SIGNAL` | (471.130, 110.58) | x 470.920 to 471.340, y 106.48 to 112.69 | none |
-| `t3` | `INPUT` / `SIGNAL` | (492.615, 110.58) | x 492.405 to 492.825, y 107.38 to 112.69 | none |
-| `t4` | `INPUT` / `SIGNAL` | (520.085, 110.58) | x 519.875 to 520.295, y 108.28 to 112.69 | none |
-| `t5` | `INPUT` / `SIGNAL` | (559.530, 110.58) | x 559.320 to 559.740, y 109.18 to 112.69 | none |
-| `t6` | `INPUT` / `SIGNAL` | (622.920, 110.58) | x 622.710 to 623.130, y 110.08 to 112.69 | none |
-| `t7` | `INPUT` / `SIGNAL` | (734.195, 110.58) | x 733.985 to 734.405, y 110.98 to 112.69 | none |
+| `clk` | `OUTPUT` / `SIGNAL` | (977.065, 110.58) | x 976.855 to 977.275, y 101.98 to 112.69 | none |
+| `t0` | `INPUT` / `SIGNAL` | (438.280, 110.58) | x 438.07 to 438.49, y 104.68 to 112.69 | none |
+| `t1` | `INPUT` / `SIGNAL` | (455.715, 110.58) | x 455.505 to 455.925, y 105.58 to 112.69 | none |
+| `t2` | `INPUT` / `SIGNAL` | (474.650, 110.58) | x 474.44 to 474.86, y 106.48 to 112.69 | none |
+| `t3` | `INPUT` / `SIGNAL` | (496.575, 110.58) | x 496.365 to 496.785, y 107.38 to 112.69 | none |
+| `t4` | `INPUT` / `SIGNAL` | (524.485, 110.58) | x 524.275 to 524.695, y 108.28 to 112.69 | none |
+| `t5` | `INPUT` / `SIGNAL` | (564.370, 110.58) | x 564.16 to 564.58, y 109.18 to 112.69 | none |
+| `t6` | `INPUT` / `SIGNAL` | (628.200, 110.58) | x 627.99 to 628.41, y 110.08 to 112.69 | none |
+| `t7` | `INPUT` / `SIGNAL` | (739.915, 110.58) | x 739.705 to 740.125, y 110.98 to 112.69 | none |
 | `vdd` | `INOUT` / `POWER` | (0.210, 110.58) | x 0 to 0.42, y 102.88 to 112.69 | the strap `PORT` below |
-| `vss` | `INOUT` / `GROUND` | (313.530, 110.58) | x 313.32 to 313.74, y 103.78 to 112.69 | the strap `PORT` below |
+| `vss` | `INOUT` / `GROUND` | (314.850, 110.58) | x 314.64 to 315.06, y 103.78 to 112.69 | the strap `PORT` below |
 
 - **Every pin is one column of metal that reaches the north edge.** Each
   label sits on a 0.42 um wide vertical Metal2 riser ending at y 110.79 (GDS
@@ -801,9 +814,9 @@ cannot go stale while the view is checked.
 | Routing layer | Free tracks |
 |---|---:|
 | Metal1 | 39 |
-| Metal2 | 107 |
+| Metal2 | 106 |
 | Metal3 | 176 |
-| Metal4 | 1835 |
+| Metal4 | 1846 |
 | Metal5 | 123 |
 
 ### Supply strap landing
@@ -813,20 +826,20 @@ chip supply strap lands.
 
 | Pin | Strap `PORT` |
 |---|---|
-| `vdd` | `Metal3 RECT 0.0000 102.6700 1022.0650 103.0900` |
-| `vss` | `Metal3 RECT 313.3200 103.5700 1027.3450 103.9900` |
+| `vdd` | `Metal3 RECT 0.0000 102.6700 1027.7850 103.0900` |
+| `vss` | `Metal3 RECT 314.6400 103.5700 1033.0650 103.9900` |
 
 - **Where a strap can land: anywhere along either rail, as many as the
   floorplan wants.** Both are 0.42 um wide horizontal Metal3 tracks, the
   highest Metal3 track of their net. In the GDS frame `vdd` runs x 0 to
-  1022.065 at y 100.77 to 101.19 and `vss` x 313.32 to 1027.345 at y 101.67
+  1027.785 at y 100.77 to 101.19 and `vss` x 314.64 to 1033.065 at y 101.67
   to 102.09. Nothing is drawn above them: the block's only Metal4 and Metal5
-  is the timing MiM, at x 1026.9 to 1051.2 and y 0 to 12. A strap on Metal4 or
+  is the timing MiM, at x 1032.6 to 1056.9 and y 0 to 12. A strap on Metal4 or
   Metal5 can drop its vias onto a rail at any x in the table.
 - **How the descriptor says it.** `klt lef-abstract` writes a `PORT` from
   the drawn shape that contains an entry's declared point. The strap entry's
   point is on the rail directly under the pin's own Metal2 riser, where that
-  riser's Via2 lands: (0.210, 100.98) for `vdd` and (313.530, 101.88) for
+  riser's Via2 lands: (0.210, 100.98) for `vdd` and (314.850, 101.88) for
   `vss`, both on 42/0. `check_lef.py` holds each strap entry under its pin's
   label riser and the resulting strap `PORT` to the table above, so a redraw
   that moves a rail, or puts another net's track under an entry, cannot pass
@@ -834,7 +847,7 @@ chip supply strap lands.
   in the pins table.
 - **What a rail and its taps may carry ([#658](https://github.com/2AMLogic/gf180-rcosc/issues/658),
   "Supply taps" below).** The nominal gf180mcu tech LEF gives Metal3 0.09 ohm
-  per square on 0.54 um, so the rails are about 219 ohm (`vdd`) and 153 ohm (`vss`)
+  per square on 0.54 um, so the rails are about 220 ohm (`vdd`) and 154 ohm (`vss`)
   from end to end. Against the gf180mcu design manual's limits at 85 C, the
   top of the block's range (2.09 mA per um of width, 0.58 mA per via), one
   0.42 um rail or riser may carry 0.88 mA and one Via2 0.58 mA.
@@ -869,7 +882,7 @@ GDS resolved into supply taps, checked against the GDS and the extraction of
 it.** It identifies exclusive terminal feeds and the risers reaching the
 shared substrate. It is built by `power/supply_taps.py` from `cells/rcosc_top.gds` and the
 extraction of that GDS,
-`sim/pvt-postlayout/results/20261226T031609Z-extract/rcosc_top.pex.spice`.
+`sim/pvt-postlayout/results/20261226T045955Z-extract/rcosc_top.pex.spice`.
 
 | | |
 |---|---|
@@ -889,7 +902,7 @@ Two facts the trace corrects, both read from the GDS:
   trim bank's return leaves through the discharge switch's source, at
   `vss_t04`, not through its own `vss` pad.
 
-The limits, the currents measured on every tap and the verdict are in
+The limits, historical currents and the December 19 layout’s verdict are in
 [`sim/supply-em/README.md`](../sim/supply-em/README.md). The tech LEF's
 `DCCURRENTDENSITY AVERAGE 0.67` is mA per um of width at 125 C, the manual's
 Table 14.3 unidirectional column, not a density per um².
@@ -950,10 +963,10 @@ How far inside the `SIZE` box the nearest drawn shape of each layer stays:
 
 | Layer | West | East | South | North |
 |---|---|---|---|---|
-| N-well (21/0) | 399.93 | 27.73 | 0.00 | 21.21 |
-| Diffusion, COMP (22/0) | 316.13 | 28.38 | 0.50 | 50.79 |
-| Pplus (31/0) | 2.030 | 34.290 | 0.340 | 50.560 |
-| Nplus (32/0) | 315.900 | 28.220 | 0.340 | 50.560 |
+| N-well (21/0) | 401.69 | 27.73 | 0.00 | 21.21 |
+| Diffusion, COMP (22/0) | 317.45 | 28.38 | 0.50 | 50.79 |
+| Pplus (31/0) | 1.430 | 34.290 | 0.340 | 50.560 |
+| Nplus (32/0) | 317.220 | 28.220 | 0.340 | 50.560 |
 
 - **The n-well touches the south edge**: five well islands of the bottom row
   end exactly on it. Diffusion stays 0.5 um inside on the south (the body

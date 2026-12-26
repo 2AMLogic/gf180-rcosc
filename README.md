@@ -13,11 +13,8 @@ The graded T1 verdict in
 items met, tier not yet awarded** — items 3 (DRC), 5 (corner verification),
 6 (Monte Carlo) and 7 (post-layout) are unmet, with reasons `check_failed`,
 `check_failed`, `negative_control_not_detected` and `no_evidence`. Item 3 cites the PDK-deck DRC report,
-which finds violations: the top cell is not DRC clean
-([#676](https://github.com/2AMLogic/gf180-rcosc/issues/676);
-the implants and taps (#674), gate geometry (#675), the off-grid vertices of [#677](https://github.com/2AMLogic/gf180-rcosc/issues/677) and
-the too-narrow top-metal jumper of [#678](https://github.com/2AMLogic/gf180-rcosc/issues/678)
-are fixed).
+which records eight die-level density markers. The [combined layout](layout/drc-crosscheck/2026-12-26-hres-and-taps/README.md)
+clears the implant, gate, resistor, manufacturing-grid and top-metal width rules.
 The grade rests on the 2026-11-06
 campaigns. Item 5, on
 [`sim/item5/results/20261106T051832Z/`](sim/item5/results/20261106T051832Z/summary.md)
@@ -37,7 +34,7 @@ corner-endpoint points, schematic against parasitic-extracted netlist, both
 legs on the batch fleet — and the extracted oscillator is **27.21–32.34 %
 slower at every point** at trim `0xA3` (39.36–71.78 MHz schematic against
 28.30–48.75 MHz extracted, mean −29.97 %). That report is of
-the GDS before the implant, gate, grid and top-metal rebuilds, so the citation is
+the GDS before the implant, gate, resistor, grid and top-metal rebuilds, so the citation is
 withdrawn: the final-layout PVT and trim campaign is tracked in #693 ([`signoff/README.md`](signoff/README.md), item 7).
 The design has moved since this grade — the current row-by-row position
 is in [`docs/ROADMAP.md`](docs/ROADMAP.md) (§ "Where it stands") and
@@ -134,8 +131,7 @@ Maturity ladder: spec ratified → schematic simulated across PVT → layout
 DRC/LVS-clean → post-layout re-verification → shuttle seat → measured
 silicon. **Current position: spec ratified, schematic simulated across
 PVT, layout LVS-clean but not DRC clean under the PDK deck
-([#676](https://github.com/2AMLogic/gf180-rcosc/issues/676);
-its DRC-clean results are from the older curated deck only) — rebuilt for the comparator-H mirror-load
+(eight die-level density markers on the unfilled macro) — rebuilt for the comparator-H mirror-load
 change (L 1.0 → 0.7 µm,
 [DR-0039](spec/decision-records/0039-row5-comparator-h-mirror-load-l07-landed-in-schematic-and-netlist-layout-lvs-not-rebuilt.md),
 [DR-0042](spec/decision-records/0042-row5-comparator-h-mirror-load-l07-layout-rebuilt-drc-clean-lvs-match-extraction-reconfirm-and-mismatch-open.md))
