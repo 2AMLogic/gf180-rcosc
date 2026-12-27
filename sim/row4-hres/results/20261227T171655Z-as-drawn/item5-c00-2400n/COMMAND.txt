@@ -1,0 +1,6 @@
+# The three ../item5/ request_c00_v*.json with analysis.args "200p 1200n" -> "200p 2400n" (kind stays "tran").
+# ../item5/ returned fosc=None at the slow 0x00 corners: at ~20 MHz the 5th clk edge is at ~210 ns and the 25th at
+# ~1215 ns, past the 1200 ns window (ngspice: "measure tb when(WHEN): out of interval"). 2400 ns is the window
+# sim/pvt-postlayout/results/20261226T071133Z-klt-trim/ (#693) used for its code sweep. Testbench, DUT, the fosc
+# (edges 5..25 at VDD/2) and iq_run_ua (200-1200 ns) cards and the 150 s timeout are unchanged.
+klt sim --batch-set request_c00_v30.json request_c00_v33.json request_c00_v36.json --backend batch --wait-for-capacity 600 --max-in-flight 3 --portable-paths --format json -o art > batch-report.json 2> batch-stderr.txt

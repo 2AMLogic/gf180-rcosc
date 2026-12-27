@@ -1,0 +1,3 @@
+# The four ../stage/ requests whose first fleet jobs never launched (not_launched, then cancelled: ../cancel-log.txt):
+# ff v30 / v33 and ss v30 / v36 at tt=0xD4, ff=0xC0, ss=0xE9. Files are byte-identical copies of ../stage/.
+klt sim --batch-set request_*.json --backend batch --wait-for-capacity 600 --max-in-flight 4 --portable-paths --format json -o art > batch-report.json 2> batch-stderr.txt

@@ -1,0 +1,4367 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/tb_calib.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 60,
+  "passed": 60,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "dc_homotopy_recovery": 60,
+      "nonconvergence": 5
+    },
+    "by_severity": {
+      "info": 60,
+      "warning": 5
+    },
+    "corners_with_diagnostics": 60
+  },
+  "metrics": {
+    "sim__corner__count": 60,
+    "sim__corner__passed_count": 60,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "6e30ed0e73d1dc90f29d5055dbe74f5ff71df4a2aa8762ab93a9322f76a7eed6",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/tb_calib.spice",
+        "scope": "repo",
+        "sha256": "6e30ed0e73d1dc90f29d5055dbe74f5ff71df4a2aa8762ab93a9322f76a7eed6"
+      },
+      {
+        "path": "sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/rcosc_top_as_drawn.spice",
+        "scope": "repo",
+        "sha256": "454c5002332353cbd3123c1af14fc726512ce3cb43b0145a5f5735e6614a1498"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:94ecfd1c2bb1be2a8e68f91bf6e9eb7b82272e5363f56e362625cee2e5e341dc",
+    "netlist_source": "extracted",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-c1d01303be8c",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "m6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 43,
+      "client_submitted_at": "2026-12-27T18:24:59.292464Z",
+      "client_launched_at": "2026-12-27T18:28:05.417199Z",
+      "client_status_terminal_at": "2026-12-27T18:29:13.756272Z",
+      "client_collected_at": "2026-12-27T18:29:18.218861Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 20.256,
+        "attempts": 1
+      },
+      "requested_max_workers": null,
+      "worker_max_workers": 8,
+      "runner_netlist_closure": [
+        {
+          "sha256": "6e30ed0e73d1dc90f29d5055dbe74f5ff71df4a2aa8762ab93a9322f76a7eed6"
+        },
+        {
+          "sha256": "454c5002332353cbd3123c1af14fc726512ce3cb43b0145a5f5735e6614a1498"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "options.ngspice_init",
+          "corners.params"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "gf180mcuC",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set measureprec=8"
+          ],
+          "sha256": "sha256:50411651e3a1ae2db37a7212db27323737473e006ac772db8c486b20d1c37ce4"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "corner_ids": [
+        "tt/novdd/27C/params:code=169",
+        "tt/novdd/27C/params:code=170",
+        "tt/novdd/27C/params:code=171",
+        "tt/novdd/27C/params:code=172",
+        "tt/novdd/27C/params:code=173",
+        "tt/novdd/27C/params:code=191",
+        "tt/novdd/27C/params:code=192",
+        "tt/novdd/27C/params:code=193",
+        "tt/novdd/27C/params:code=194",
+        "tt/novdd/27C/params:code=210",
+        "tt/novdd/27C/params:code=211",
+        "tt/novdd/27C/params:code=212",
+        "tt/novdd/27C/params:code=213",
+        "tt/novdd/27C/params:code=214",
+        "tt/novdd/27C/params:code=231",
+        "tt/novdd/27C/params:code=232",
+        "tt/novdd/27C/params:code=233",
+        "tt/novdd/27C/params:code=234",
+        "tt/novdd/27C/params:code=235",
+        "tt/novdd/27C/params:code=236",
+        "ff/novdd/27C/params:code=169",
+        "ff/novdd/27C/params:code=170",
+        "ff/novdd/27C/params:code=171",
+        "ff/novdd/27C/params:code=172",
+        "ff/novdd/27C/params:code=173",
+        "ff/novdd/27C/params:code=191",
+        "ff/novdd/27C/params:code=192",
+        "ff/novdd/27C/params:code=193",
+        "ff/novdd/27C/params:code=194",
+        "ff/novdd/27C/params:code=210",
+        "ff/novdd/27C/params:code=211",
+        "ff/novdd/27C/params:code=212",
+        "ff/novdd/27C/params:code=213",
+        "ff/novdd/27C/params:code=214",
+        "ff/novdd/27C/params:code=231",
+        "ff/novdd/27C/params:code=232",
+        "ff/novdd/27C/params:code=233",
+        "ff/novdd/27C/params:code=234",
+        "ff/novdd/27C/params:code=235",
+        "ff/novdd/27C/params:code=236",
+        "ss/novdd/27C/params:code=169",
+        "ss/novdd/27C/params:code=170",
+        "ss/novdd/27C/params:code=171",
+        "ss/novdd/27C/params:code=172",
+        "ss/novdd/27C/params:code=173",
+        "ss/novdd/27C/params:code=191",
+        "ss/novdd/27C/params:code=192",
+        "ss/novdd/27C/params:code=193",
+        "ss/novdd/27C/params:code=194",
+        "ss/novdd/27C/params:code=210",
+        "ss/novdd/27C/params:code=211",
+        "ss/novdd/27C/params:code=212",
+        "ss/novdd/27C/params:code=213",
+        "ss/novdd/27C/params:code=214",
+        "ss/novdd/27C/params:code=231",
+        "ss/novdd/27C/params:code=232",
+        "ss/novdd/27C/params:code=233",
+        "ss/novdd/27C/params:code=234",
+        "ss/novdd/27C/params:code=235",
+        "ss/novdd/27C/params:code=236"
+      ],
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 60,
+        "job_unit_count": 60,
+        "per_unit_timeout_s": 50,
+        "overhead_s": 120.0,
+        "job_bound_s": 3120.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 69,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    },
+    "timeout_preflight_warning": "options.timeout_s (50s) looks implausible for a tran analysis with ~6e+03 timepoints (200p step, 1200n window) -- even 50 timepoints/s (a generous floor, not a real engine-rate estimate) would need 120s per corner. This is only a coarse, advisory pre-grid heuristic -- it does not block the sweep, and a plausible-looking budget can still turn out to be too short in practice."
+  },
+  "coverage": {
+    "corners_simulated": 60,
+    "measurements_declared": 3,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"tt/novdd/27C/params:code=169\",\"fosc\"]/observation",
+      "measurement:[0,\"tt/novdd/27C/params:code=169\",\"ta\"]/observation",
+      "measurement:[0,\"tt/novdd/27C/params:code=169\",\"tb\"]/observation",
+      "measurement:[1,\"tt/novdd/27C/params:code=170\",\"fosc\"]/observation",
+      "measurement:[1,\"tt/novdd/27C/params:code=170\",\"ta\"]/observation",
+      "measurement:[1,\"tt/novdd/27C/params:code=170\",\"tb\"]/observation",
+      "measurement:[10,\"tt/novdd/27C/params:code=211\",\"fosc\"]/observation",
+      "measurement:[10,\"tt/novdd/27C/params:code=211\",\"ta\"]/observation",
+      "measurement:[10,\"tt/novdd/27C/params:code=211\",\"tb\"]/observation",
+      "measurement:[11,\"tt/novdd/27C/params:code=212\",\"fosc\"]/observation",
+      "measurement:[11,\"tt/novdd/27C/params:code=212\",\"ta\"]/observation",
+      "measurement:[11,\"tt/novdd/27C/params:code=212\",\"tb\"]/observation",
+      "measurement:[12,\"tt/novdd/27C/params:code=213\",\"fosc\"]/observation",
+      "measurement:[12,\"tt/novdd/27C/params:code=213\",\"ta\"]/observation",
+      "measurement:[12,\"tt/novdd/27C/params:code=213\",\"tb\"]/observation",
+      "measurement:[13,\"tt/novdd/27C/params:code=214\",\"fosc\"]/observation",
+      "measurement:[13,\"tt/novdd/27C/params:code=214\",\"ta\"]/observation",
+      "measurement:[13,\"tt/novdd/27C/params:code=214\",\"tb\"]/observation",
+      "measurement:[14,\"tt/novdd/27C/params:code=231\",\"fosc\"]/observation",
+      "measurement:[14,\"tt/novdd/27C/params:code=231\",\"ta\"]/observation",
+      "measurement:[14,\"tt/novdd/27C/params:code=231\",\"tb\"]/observation",
+      "measurement:[15,\"tt/novdd/27C/params:code=232\",\"fosc\"]/observation",
+      "measurement:[15,\"tt/novdd/27C/params:code=232\",\"ta\"]/observation",
+      "measurement:[15,\"tt/novdd/27C/params:code=232\",\"tb\"]/observation",
+      "measurement:[16,\"tt/novdd/27C/params:code=233\",\"fosc\"]/observation",
+      "measurement:[16,\"tt/novdd/27C/params:code=233\",\"ta\"]/observation",
+      "measurement:[16,\"tt/novdd/27C/params:code=233\",\"tb\"]/observation",
+      "measurement:[17,\"tt/novdd/27C/params:code=234\",\"fosc\"]/observation",
+      "measurement:[17,\"tt/novdd/27C/params:code=234\",\"ta\"]/observation",
+      "measurement:[17,\"tt/novdd/27C/params:code=234\",\"tb\"]/observation",
+      "measurement:[18,\"tt/novdd/27C/params:code=235\",\"fosc\"]/observation",
+      "measurement:[18,\"tt/novdd/27C/params:code=235\",\"ta\"]/observation",
+      "measurement:[18,\"tt/novdd/27C/params:code=235\",\"tb\"]/observation",
+      "measurement:[19,\"tt/novdd/27C/params:code=236\",\"fosc\"]/observation",
+      "measurement:[19,\"tt/novdd/27C/params:code=236\",\"ta\"]/observation",
+      "measurement:[19,\"tt/novdd/27C/params:code=236\",\"tb\"]/observation",
+      "measurement:[2,\"tt/novdd/27C/params:code=171\",\"fosc\"]/observation",
+      "measurement:[2,\"tt/novdd/27C/params:code=171\",\"ta\"]/observation",
+      "measurement:[2,\"tt/novdd/27C/params:code=171\",\"tb\"]/observation",
+      "measurement:[20,\"ff/novdd/27C/params:code=169\",\"fosc\"]/observation",
+      "measurement:[20,\"ff/novdd/27C/params:code=169\",\"ta\"]/observation",
+      "measurement:[20,\"ff/novdd/27C/params:code=169\",\"tb\"]/observation",
+      "measurement:[21,\"ff/novdd/27C/params:code=170\",\"fosc\"]/observation",
+      "measurement:[21,\"ff/novdd/27C/params:code=170\",\"ta\"]/observation",
+      "measurement:[21,\"ff/novdd/27C/params:code=170\",\"tb\"]/observation",
+      "measurement:[22,\"ff/novdd/27C/params:code=171\",\"fosc\"]/observation",
+      "measurement:[22,\"ff/novdd/27C/params:code=171\",\"ta\"]/observation",
+      "measurement:[22,\"ff/novdd/27C/params:code=171\",\"tb\"]/observation",
+      "measurement:[23,\"ff/novdd/27C/params:code=172\",\"fosc\"]/observation",
+      "measurement:[23,\"ff/novdd/27C/params:code=172\",\"ta\"]/observation",
+      "measurement:[23,\"ff/novdd/27C/params:code=172\",\"tb\"]/observation",
+      "measurement:[24,\"ff/novdd/27C/params:code=173\",\"fosc\"]/observation",
+      "measurement:[24,\"ff/novdd/27C/params:code=173\",\"ta\"]/observation",
+      "measurement:[24,\"ff/novdd/27C/params:code=173\",\"tb\"]/observation",
+      "measurement:[25,\"ff/novdd/27C/params:code=191\",\"fosc\"]/observation",
+      "measurement:[25,\"ff/novdd/27C/params:code=191\",\"ta\"]/observation",
+      "measurement:[25,\"ff/novdd/27C/params:code=191\",\"tb\"]/observation",
+      "measurement:[26,\"ff/novdd/27C/params:code=192\",\"fosc\"]/observation",
+      "measurement:[26,\"ff/novdd/27C/params:code=192\",\"ta\"]/observation",
+      "measurement:[26,\"ff/novdd/27C/params:code=192\",\"tb\"]/observation",
+      "measurement:[27,\"ff/novdd/27C/params:code=193\",\"fosc\"]/observation",
+      "measurement:[27,\"ff/novdd/27C/params:code=193\",\"ta\"]/observation",
+      "measurement:[27,\"ff/novdd/27C/params:code=193\",\"tb\"]/observation",
+      "measurement:[28,\"ff/novdd/27C/params:code=194\",\"fosc\"]/observation",
+      "measurement:[28,\"ff/novdd/27C/params:code=194\",\"ta\"]/observation",
+      "measurement:[28,\"ff/novdd/27C/params:code=194\",\"tb\"]/observation",
+      "measurement:[29,\"ff/novdd/27C/params:code=210\",\"fosc\"]/observation",
+      "measurement:[29,\"ff/novdd/27C/params:code=210\",\"ta\"]/observation",
+      "measurement:[29,\"ff/novdd/27C/params:code=210\",\"tb\"]/observation",
+      "measurement:[3,\"tt/novdd/27C/params:code=172\",\"fosc\"]/observation",
+      "measurement:[3,\"tt/novdd/27C/params:code=172\",\"ta\"]/observation",
+      "measurement:[3,\"tt/novdd/27C/params:code=172\",\"tb\"]/observation",
+      "measurement:[30,\"ff/novdd/27C/params:code=211\",\"fosc\"]/observation",
+      "measurement:[30,\"ff/novdd/27C/params:code=211\",\"ta\"]/observation",
+      "measurement:[30,\"ff/novdd/27C/params:code=211\",\"tb\"]/observation",
+      "measurement:[31,\"ff/novdd/27C/params:code=212\",\"fosc\"]/observation",
+      "measurement:[31,\"ff/novdd/27C/params:code=212\",\"ta\"]/observation",
+      "measurement:[31,\"ff/novdd/27C/params:code=212\",\"tb\"]/observation",
+      "measurement:[32,\"ff/novdd/27C/params:code=213\",\"fosc\"]/observation",
+      "measurement:[32,\"ff/novdd/27C/params:code=213\",\"ta\"]/observation",
+      "measurement:[32,\"ff/novdd/27C/params:code=213\",\"tb\"]/observation",
+      "measurement:[33,\"ff/novdd/27C/params:code=214\",\"fosc\"]/observation",
+      "measurement:[33,\"ff/novdd/27C/params:code=214\",\"ta\"]/observation",
+      "measurement:[33,\"ff/novdd/27C/params:code=214\",\"tb\"]/observation",
+      "measurement:[34,\"ff/novdd/27C/params:code=231\",\"fosc\"]/observation",
+      "measurement:[34,\"ff/novdd/27C/params:code=231\",\"ta\"]/observation",
+      "measurement:[34,\"ff/novdd/27C/params:code=231\",\"tb\"]/observation",
+      "measurement:[35,\"ff/novdd/27C/params:code=232\",\"fosc\"]/observation",
+      "measurement:[35,\"ff/novdd/27C/params:code=232\",\"ta\"]/observation",
+      "measurement:[35,\"ff/novdd/27C/params:code=232\",\"tb\"]/observation",
+      "measurement:[36,\"ff/novdd/27C/params:code=233\",\"fosc\"]/observation",
+      "measurement:[36,\"ff/novdd/27C/params:code=233\",\"ta\"]/observation",
+      "measurement:[36,\"ff/novdd/27C/params:code=233\",\"tb\"]/observation",
+      "measurement:[37,\"ff/novdd/27C/params:code=234\",\"fosc\"]/observation",
+      "measurement:[37,\"ff/novdd/27C/params:code=234\",\"ta\"]/observation",
+      "measurement:[37,\"ff/novdd/27C/params:code=234\",\"tb\"]/observation",
+      "measurement:[38,\"ff/novdd/27C/params:code=235\",\"fosc\"]/observation",
+      "measurement:[38,\"ff/novdd/27C/params:code=235\",\"ta\"]/observation",
+      "measurement:[38,\"ff/novdd/27C/params:code=235\",\"tb\"]/observation",
+      "measurement:[39,\"ff/novdd/27C/params:code=236\",\"fosc\"]/observation",
+      "measurement:[39,\"ff/novdd/27C/params:code=236\",\"ta\"]/observation",
+      "measurement:[39,\"ff/novdd/27C/params:code=236\",\"tb\"]/observation",
+      "measurement:[4,\"tt/novdd/27C/params:code=173\",\"fosc\"]/observation",
+      "measurement:[4,\"tt/novdd/27C/params:code=173\",\"ta\"]/observation",
+      "measurement:[4,\"tt/novdd/27C/params:code=173\",\"tb\"]/observation",
+      "measurement:[40,\"ss/novdd/27C/params:code=169\",\"fosc\"]/observation",
+      "measurement:[40,\"ss/novdd/27C/params:code=169\",\"ta\"]/observation",
+      "measurement:[40,\"ss/novdd/27C/params:code=169\",\"tb\"]/observation",
+      "measurement:[41,\"ss/novdd/27C/params:code=170\",\"fosc\"]/observation",
+      "measurement:[41,\"ss/novdd/27C/params:code=170\",\"ta\"]/observation",
+      "measurement:[41,\"ss/novdd/27C/params:code=170\",\"tb\"]/observation",
+      "measurement:[42,\"ss/novdd/27C/params:code=171\",\"fosc\"]/observation",
+      "measurement:[42,\"ss/novdd/27C/params:code=171\",\"ta\"]/observation",
+      "measurement:[42,\"ss/novdd/27C/params:code=171\",\"tb\"]/observation",
+      "measurement:[43,\"ss/novdd/27C/params:code=172\",\"fosc\"]/observation",
+      "measurement:[43,\"ss/novdd/27C/params:code=172\",\"ta\"]/observation",
+      "measurement:[43,\"ss/novdd/27C/params:code=172\",\"tb\"]/observation",
+      "measurement:[44,\"ss/novdd/27C/params:code=173\",\"fosc\"]/observation",
+      "measurement:[44,\"ss/novdd/27C/params:code=173\",\"ta\"]/observation",
+      "measurement:[44,\"ss/novdd/27C/params:code=173\",\"tb\"]/observation",
+      "measurement:[45,\"ss/novdd/27C/params:code=191\",\"fosc\"]/observation",
+      "measurement:[45,\"ss/novdd/27C/params:code=191\",\"ta\"]/observation",
+      "measurement:[45,\"ss/novdd/27C/params:code=191\",\"tb\"]/observation",
+      "measurement:[46,\"ss/novdd/27C/params:code=192\",\"fosc\"]/observation",
+      "measurement:[46,\"ss/novdd/27C/params:code=192\",\"ta\"]/observation",
+      "measurement:[46,\"ss/novdd/27C/params:code=192\",\"tb\"]/observation",
+      "measurement:[47,\"ss/novdd/27C/params:code=193\",\"fosc\"]/observation",
+      "measurement:[47,\"ss/novdd/27C/params:code=193\",\"ta\"]/observation",
+      "measurement:[47,\"ss/novdd/27C/params:code=193\",\"tb\"]/observation",
+      "measurement:[48,\"ss/novdd/27C/params:code=194\",\"fosc\"]/observation",
+      "measurement:[48,\"ss/novdd/27C/params:code=194\",\"ta\"]/observation",
+      "measurement:[48,\"ss/novdd/27C/params:code=194\",\"tb\"]/observation",
+      "measurement:[49,\"ss/novdd/27C/params:code=210\",\"fosc\"]/observation",
+      "measurement:[49,\"ss/novdd/27C/params:code=210\",\"ta\"]/observation",
+      "measurement:[49,\"ss/novdd/27C/params:code=210\",\"tb\"]/observation",
+      "measurement:[5,\"tt/novdd/27C/params:code=191\",\"fosc\"]/observation",
+      "measurement:[5,\"tt/novdd/27C/params:code=191\",\"ta\"]/observation",
+      "measurement:[5,\"tt/novdd/27C/params:code=191\",\"tb\"]/observation",
+      "measurement:[50,\"ss/novdd/27C/params:code=211\",\"fosc\"]/observation",
+      "measurement:[50,\"ss/novdd/27C/params:code=211\",\"ta\"]/observation",
+      "measurement:[50,\"ss/novdd/27C/params:code=211\",\"tb\"]/observation",
+      "measurement:[51,\"ss/novdd/27C/params:code=212\",\"fosc\"]/observation",
+      "measurement:[51,\"ss/novdd/27C/params:code=212\",\"ta\"]/observation",
+      "measurement:[51,\"ss/novdd/27C/params:code=212\",\"tb\"]/observation",
+      "measurement:[52,\"ss/novdd/27C/params:code=213\",\"fosc\"]/observation",
+      "measurement:[52,\"ss/novdd/27C/params:code=213\",\"ta\"]/observation",
+      "measurement:[52,\"ss/novdd/27C/params:code=213\",\"tb\"]/observation",
+      "measurement:[53,\"ss/novdd/27C/params:code=214\",\"fosc\"]/observation",
+      "measurement:[53,\"ss/novdd/27C/params:code=214\",\"ta\"]/observation",
+      "measurement:[53,\"ss/novdd/27C/params:code=214\",\"tb\"]/observation",
+      "measurement:[54,\"ss/novdd/27C/params:code=231\",\"fosc\"]/observation",
+      "measurement:[54,\"ss/novdd/27C/params:code=231\",\"ta\"]/observation",
+      "measurement:[54,\"ss/novdd/27C/params:code=231\",\"tb\"]/observation",
+      "measurement:[55,\"ss/novdd/27C/params:code=232\",\"fosc\"]/observation",
+      "measurement:[55,\"ss/novdd/27C/params:code=232\",\"ta\"]/observation",
+      "measurement:[55,\"ss/novdd/27C/params:code=232\",\"tb\"]/observation",
+      "measurement:[56,\"ss/novdd/27C/params:code=233\",\"fosc\"]/observation",
+      "measurement:[56,\"ss/novdd/27C/params:code=233\",\"ta\"]/observation",
+      "measurement:[56,\"ss/novdd/27C/params:code=233\",\"tb\"]/observation",
+      "measurement:[57,\"ss/novdd/27C/params:code=234\",\"fosc\"]/observation",
+      "measurement:[57,\"ss/novdd/27C/params:code=234\",\"ta\"]/observation",
+      "measurement:[57,\"ss/novdd/27C/params:code=234\",\"tb\"]/observation",
+      "measurement:[58,\"ss/novdd/27C/params:code=235\",\"fosc\"]/observation",
+      "measurement:[58,\"ss/novdd/27C/params:code=235\",\"ta\"]/observation",
+      "measurement:[58,\"ss/novdd/27C/params:code=235\",\"tb\"]/observation",
+      "measurement:[59,\"ss/novdd/27C/params:code=236\",\"fosc\"]/observation",
+      "measurement:[59,\"ss/novdd/27C/params:code=236\",\"ta\"]/observation",
+      "measurement:[59,\"ss/novdd/27C/params:code=236\",\"tb\"]/observation",
+      "measurement:[6,\"tt/novdd/27C/params:code=192\",\"fosc\"]/observation",
+      "measurement:[6,\"tt/novdd/27C/params:code=192\",\"ta\"]/observation",
+      "measurement:[6,\"tt/novdd/27C/params:code=192\",\"tb\"]/observation",
+      "measurement:[7,\"tt/novdd/27C/params:code=193\",\"fosc\"]/observation",
+      "measurement:[7,\"tt/novdd/27C/params:code=193\",\"ta\"]/observation",
+      "measurement:[7,\"tt/novdd/27C/params:code=193\",\"tb\"]/observation",
+      "measurement:[8,\"tt/novdd/27C/params:code=194\",\"fosc\"]/observation",
+      "measurement:[8,\"tt/novdd/27C/params:code=194\",\"ta\"]/observation",
+      "measurement:[8,\"tt/novdd/27C/params:code=194\",\"tb\"]/observation",
+      "measurement:[9,\"tt/novdd/27C/params:code=210\",\"fosc\"]/observation",
+      "measurement:[9,\"tt/novdd/27C/params:code=210\",\"ta\"]/observation",
+      "measurement:[9,\"tt/novdd/27C/params:code=210\",\"tb\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/novdd/27C/params:code=169\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/27C/params:code=169\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/27C/params:code=169\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C/params:code=170\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C/params:code=170\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C/params:code=170\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"tt/novdd/27C/params:code=211\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"tt/novdd/27C/params:code=211\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"tt/novdd/27C/params:code=211\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"tt/novdd/27C/params:code=212\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"tt/novdd/27C/params:code=212\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"tt/novdd/27C/params:code=212\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"tt/novdd/27C/params:code=213\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"tt/novdd/27C/params:code=213\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"tt/novdd/27C/params:code=213\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"tt/novdd/27C/params:code=214\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"tt/novdd/27C/params:code=214\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"tt/novdd/27C/params:code=214\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"tt/novdd/27C/params:code=231\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"tt/novdd/27C/params:code=231\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"tt/novdd/27C/params:code=231\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"tt/novdd/27C/params:code=232\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"tt/novdd/27C/params:code=232\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"tt/novdd/27C/params:code=232\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"tt/novdd/27C/params:code=233\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"tt/novdd/27C/params:code=233\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"tt/novdd/27C/params:code=233\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"tt/novdd/27C/params:code=234\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"tt/novdd/27C/params:code=234\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"tt/novdd/27C/params:code=234\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"tt/novdd/27C/params:code=235\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"tt/novdd/27C/params:code=235\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"tt/novdd/27C/params:code=235\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"tt/novdd/27C/params:code=236\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"tt/novdd/27C/params:code=236\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"tt/novdd/27C/params:code=236\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/27C/params:code=171\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/27C/params:code=171\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/27C/params:code=171\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[20,\"ff/novdd/27C/params:code=169\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[20,\"ff/novdd/27C/params:code=169\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[20,\"ff/novdd/27C/params:code=169\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[21,\"ff/novdd/27C/params:code=170\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[21,\"ff/novdd/27C/params:code=170\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[21,\"ff/novdd/27C/params:code=170\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[22,\"ff/novdd/27C/params:code=171\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[22,\"ff/novdd/27C/params:code=171\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[22,\"ff/novdd/27C/params:code=171\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[23,\"ff/novdd/27C/params:code=172\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[23,\"ff/novdd/27C/params:code=172\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[23,\"ff/novdd/27C/params:code=172\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[24,\"ff/novdd/27C/params:code=173\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[24,\"ff/novdd/27C/params:code=173\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[24,\"ff/novdd/27C/params:code=173\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[25,\"ff/novdd/27C/params:code=191\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[25,\"ff/novdd/27C/params:code=191\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[25,\"ff/novdd/27C/params:code=191\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[26,\"ff/novdd/27C/params:code=192\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[26,\"ff/novdd/27C/params:code=192\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[26,\"ff/novdd/27C/params:code=192\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[27,\"ff/novdd/27C/params:code=193\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[27,\"ff/novdd/27C/params:code=193\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[27,\"ff/novdd/27C/params:code=193\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[28,\"ff/novdd/27C/params:code=194\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[28,\"ff/novdd/27C/params:code=194\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[28,\"ff/novdd/27C/params:code=194\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[29,\"ff/novdd/27C/params:code=210\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[29,\"ff/novdd/27C/params:code=210\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[29,\"ff/novdd/27C/params:code=210\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/novdd/27C/params:code=172\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/novdd/27C/params:code=172\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/novdd/27C/params:code=172\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[30,\"ff/novdd/27C/params:code=211\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[30,\"ff/novdd/27C/params:code=211\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[30,\"ff/novdd/27C/params:code=211\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[31,\"ff/novdd/27C/params:code=212\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[31,\"ff/novdd/27C/params:code=212\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[31,\"ff/novdd/27C/params:code=212\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[32,\"ff/novdd/27C/params:code=213\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[32,\"ff/novdd/27C/params:code=213\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[32,\"ff/novdd/27C/params:code=213\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[33,\"ff/novdd/27C/params:code=214\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[33,\"ff/novdd/27C/params:code=214\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[33,\"ff/novdd/27C/params:code=214\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[34,\"ff/novdd/27C/params:code=231\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[34,\"ff/novdd/27C/params:code=231\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[34,\"ff/novdd/27C/params:code=231\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[35,\"ff/novdd/27C/params:code=232\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[35,\"ff/novdd/27C/params:code=232\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[35,\"ff/novdd/27C/params:code=232\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[36,\"ff/novdd/27C/params:code=233\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[36,\"ff/novdd/27C/params:code=233\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[36,\"ff/novdd/27C/params:code=233\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[37,\"ff/novdd/27C/params:code=234\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[37,\"ff/novdd/27C/params:code=234\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[37,\"ff/novdd/27C/params:code=234\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[38,\"ff/novdd/27C/params:code=235\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[38,\"ff/novdd/27C/params:code=235\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[38,\"ff/novdd/27C/params:code=235\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[39,\"ff/novdd/27C/params:code=236\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[39,\"ff/novdd/27C/params:code=236\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[39,\"ff/novdd/27C/params:code=236\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/novdd/27C/params:code=173\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/novdd/27C/params:code=173\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/novdd/27C/params:code=173\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[40,\"ss/novdd/27C/params:code=169\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[40,\"ss/novdd/27C/params:code=169\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[40,\"ss/novdd/27C/params:code=169\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[41,\"ss/novdd/27C/params:code=170\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[41,\"ss/novdd/27C/params:code=170\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[41,\"ss/novdd/27C/params:code=170\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[42,\"ss/novdd/27C/params:code=171\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[42,\"ss/novdd/27C/params:code=171\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[42,\"ss/novdd/27C/params:code=171\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[43,\"ss/novdd/27C/params:code=172\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[43,\"ss/novdd/27C/params:code=172\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[43,\"ss/novdd/27C/params:code=172\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[44,\"ss/novdd/27C/params:code=173\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[44,\"ss/novdd/27C/params:code=173\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[44,\"ss/novdd/27C/params:code=173\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[45,\"ss/novdd/27C/params:code=191\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[45,\"ss/novdd/27C/params:code=191\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[45,\"ss/novdd/27C/params:code=191\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[46,\"ss/novdd/27C/params:code=192\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[46,\"ss/novdd/27C/params:code=192\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[46,\"ss/novdd/27C/params:code=192\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[47,\"ss/novdd/27C/params:code=193\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[47,\"ss/novdd/27C/params:code=193\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[47,\"ss/novdd/27C/params:code=193\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[48,\"ss/novdd/27C/params:code=194\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[48,\"ss/novdd/27C/params:code=194\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[48,\"ss/novdd/27C/params:code=194\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[49,\"ss/novdd/27C/params:code=210\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[49,\"ss/novdd/27C/params:code=210\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[49,\"ss/novdd/27C/params:code=210\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/novdd/27C/params:code=191\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/novdd/27C/params:code=191\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/novdd/27C/params:code=191\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[50,\"ss/novdd/27C/params:code=211\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[50,\"ss/novdd/27C/params:code=211\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[50,\"ss/novdd/27C/params:code=211\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[51,\"ss/novdd/27C/params:code=212\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[51,\"ss/novdd/27C/params:code=212\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[51,\"ss/novdd/27C/params:code=212\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[52,\"ss/novdd/27C/params:code=213\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[52,\"ss/novdd/27C/params:code=213\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[52,\"ss/novdd/27C/params:code=213\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[53,\"ss/novdd/27C/params:code=214\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[53,\"ss/novdd/27C/params:code=214\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[53,\"ss/novdd/27C/params:code=214\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[54,\"ss/novdd/27C/params:code=231\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[54,\"ss/novdd/27C/params:code=231\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[54,\"ss/novdd/27C/params:code=231\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[55,\"ss/novdd/27C/params:code=232\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[55,\"ss/novdd/27C/params:code=232\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[55,\"ss/novdd/27C/params:code=232\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[56,\"ss/novdd/27C/params:code=233\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[56,\"ss/novdd/27C/params:code=233\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[56,\"ss/novdd/27C/params:code=233\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[57,\"ss/novdd/27C/params:code=234\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[57,\"ss/novdd/27C/params:code=234\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[57,\"ss/novdd/27C/params:code=234\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[58,\"ss/novdd/27C/params:code=235\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[58,\"ss/novdd/27C/params:code=235\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[58,\"ss/novdd/27C/params:code=235\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[59,\"ss/novdd/27C/params:code=236\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[59,\"ss/novdd/27C/params:code=236\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[59,\"ss/novdd/27C/params:code=236\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/novdd/27C/params:code=192\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/novdd/27C/params:code=192\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/novdd/27C/params:code=192\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/novdd/27C/params:code=193\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/novdd/27C/params:code=193\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/novdd/27C/params:code=193\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/novdd/27C/params:code=194\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/novdd/27C/params:code=194\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/novdd/27C/params:code=194\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"tt/novdd/27C/params:code=210\",\"fosc\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"tt/novdd/27C/params:code=210\",\"ta\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"tt/novdd/27C/params:code=210\",\"tb\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.14.dev1239+ga53d10ccab03",
+    "klt_git_commit": "a53d10ccab031e6af996d2e7ba5db35b556531b3",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@a53d10ccab031e6af996d2e7ba5db35b556531b3",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuC",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:25Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:6e30ed0e73d1dc90f29d5055dbe74f5ff71df4a2aa8762ab93a9322f76a7eed6",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "ta",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/27C/params:code=169",
+        "value": 1.16347076e-07,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/27C/params:code=236",
+        "value": 5.65023797e-08
+      },
+      "max": {
+        "corner_id": "ss/novdd/27C/params:code=169",
+        "value": 1.43828266e-07
+      }
+    },
+    {
+      "name": "tb",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/27C/params:code=169",
+        "value": 6.58611466e-07,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/27C/params:code=236",
+        "value": 3.09223235e-07
+      },
+      "max": {
+        "corner_id": "ss/novdd/27C/params:code=169",
+        "value": 8.1851398e-07
+      }
+    },
+    {
+      "name": "fosc",
+      "unit": "Hz",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/27C/params:code=169",
+        "value": 36882377.6,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/27C/params:code=169",
+        "value": 29643431.9
+      },
+      "max": {
+        "corner_id": "ff/novdd/27C/params:code=236",
+        "value": 79138700.1
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/novdd/27C/params:code=169",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 169
+      },
+      "status": "pass",
+      "runtime_s": 3.823,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.16347076e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.58611466e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 36882377.6,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_e50bc499742089494d2ff4ef5fb25bbdc520742c2179c0b721beebb0b922144e/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_e50bc499742089494d2ff4ef5fb25bbdc520742c2179c0b721beebb0b922144e/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=170",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 170
+      },
+      "status": "pass",
+      "runtime_s": 3.924,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.15225373e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.52662091e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 37213683.6,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_e3250786102d2ae9b4dc92b7683f081c43d2318a52a11c0b5f03b905c7d1c1cc/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_e3250786102d2ae9b4dc92b7683f081c43d2318a52a11c0b5f03b905c7d1c1cc/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=171",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 171
+      },
+      "status": "pass",
+      "runtime_s": 3.925,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.14094072e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.46070463e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 37595653.4,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_a68220fb1b78cc1eb98c65a2b0012712ea035344b49fab4c00d5d93979438b97/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_a68220fb1b78cc1eb98c65a2b0012712ea035344b49fab4c00d5d93979438b97/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=172",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 172
+      },
+      "status": "pass",
+      "runtime_s": 3.827,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.13323015e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.40825425e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 37914518.7,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_6afb33d42bd0522821ebcb335774b1c883d21edcf008bc52d53bcde85d9edad2/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_6afb33d42bd0522821ebcb335774b1c883d21edcf008bc52d53bcde85d9edad2/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=173",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 173
+      },
+      "status": "pass",
+      "runtime_s": 4.024,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.12437694e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.34576574e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 38303985.3,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_f1fb69bf1f65a7a198c9c3af415da718fd5de22207bf20bd2e608d72fa08faba/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_f1fb69bf1f65a7a198c9c3af415da718fd5de22207bf20bd2e608d72fa08faba/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=191",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 191
+      },
+      "status": "pass",
+      "runtime_s": 3.94,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 9.47810458e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.31950763e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 45748822.9,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_9c3d9d3f56ef1ce174aa0528c5b6b6b15cfc4e780a94f37b7223e4a2b498d01a/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_9c3d9d3f56ef1ce174aa0528c5b6b6b15cfc4e780a94f37b7223e4a2b498d01a/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=192",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 192
+      },
+      "status": "pass",
+      "runtime_s": 3.977,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.21829953e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.53266215e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 37633864.0,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "code": "nonconvergence",
+          "message": "Warning: Dynamic gmin stepping failed"
+        },
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "true_gmin_stepping",
+          "message": "DC operating point recovered via true gmin stepping after dynamic gmin stepping failed"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_c0e4080d1a281022752942f382e631975f9dd7d955c2d30085e43a62b30d6c06/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_c0e4080d1a281022752942f382e631975f9dd7d955c2d30085e43a62b30d6c06/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=193",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 193
+      },
+      "status": "pass",
+      "runtime_s": 3.826,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.12441967e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.37094934e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 38120436.3,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_3dfb3d4b72a69a04769758d32af382cb196d943c74219077d75091f5b022ace4/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_3dfb3d4b72a69a04769758d32af382cb196d943c74219077d75091f5b022ace4/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=194",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 194
+      },
+      "status": "pass",
+      "runtime_s": 3.522,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.1140184e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.29859449e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 38575960.1,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_920097d31e80a74decb406146c8484fe7b0dfe53f802f72ba2c40397005c4ac2/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_920097d31e80a74decb406146c8484fe7b0dfe53f802f72ba2c40397005c4ac2/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=210",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 210
+      },
+      "status": "pass",
+      "runtime_s": 3.821,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 9.33921464e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.22730712e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 46583283.2,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_335d8a1fe3dbb2498d0b6847f966fd068992cf9971a46196add8d16c6669564d/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_335d8a1fe3dbb2498d0b6847f966fd068992cf9971a46196add8d16c6669564d/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=211",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 211
+      },
+      "status": "pass",
+      "runtime_s": 3.771,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 9.19527533e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.14274043e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 47357309.4,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_264f6908f514755bf31fce6901f14c2f3e57c2a8c176f1a1a8c65d0dd9f05cd0/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_264f6908f514755bf31fce6901f14c2f3e57c2a8c176f1a1a8c65d0dd9f05cd0/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=212",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 212
+      },
+      "status": "pass",
+      "runtime_s": 3.878,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 9.0956257e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.0814385e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 47940064.3,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_a90bdb95959de81a5045137715d0f1b8c603ebe53bf52f9e1b8cddaef09c5d54/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_a90bdb95959de81a5045137715d0f1b8c603ebe53bf52f9e1b8cddaef09c5d54/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=213",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 213
+      },
+      "status": "pass",
+      "runtime_s": 4.027,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 8.95566871e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.99694923e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 48764046.5,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_06fcf483ba7b19b3e19acfb8e9ad34eae0b1aac997e1b0f137a7cd63b128d38a/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_06fcf483ba7b19b3e19acfb8e9ad34eae0b1aac997e1b0f137a7cd63b128d38a/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=214",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 214
+      },
+      "status": "pass",
+      "runtime_s": 3.884,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 8.81696936e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.92149405e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 49507436.7,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_86e63fafd2ca4ed09d93322e94f7408b98989a7788a24d38f916c7512a13aa3d/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_86e63fafd2ca4ed09d93322e94f7408b98989a7788a24d38f916c7512a13aa3d/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=231",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 231
+      },
+      "status": "pass",
+      "runtime_s": 4.136,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 7.64396045e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.23369194e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 57648585.3,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_e836ac6545f96f0fd9327e7d881f9357a58d6f952560069b4d433da4caa519f9/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_e836ac6545f96f0fd9327e7d881f9357a58d6f952560069b4d433da4caa519f9/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=232",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 232
+      },
+      "status": "pass",
+      "runtime_s": 4.172,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 7.65339096e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.23822588e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 57588977.9,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_79d3bd59bdf0085598d084b9fdc9d642c690237f60825ba86a41c68ae74129a6/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_79d3bd59bdf0085598d084b9fdc9d642c690237f60825ba86a41c68ae74129a6/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=233",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 233
+      },
+      "status": "pass",
+      "runtime_s": 4.126,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 7.46763695e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.13332029e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 59057037.5,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_be8d6309f59d6865436269286ceb6eb56e1db3d36c517c0921ba9df4f8e7533a/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_be8d6309f59d6865436269286ceb6eb56e1db3d36c517c0921ba9df4f8e7533a/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=234",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 234
+      },
+      "status": "pass",
+      "runtime_s": 4.181,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 7.32035349e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.04603357e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 60350062.6,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_cc55901b4ea72b64589cf11b9d1f7fa189d591d50e9212b720949cdcff42b53c/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_cc55901b4ea72b64589cf11b9d1f7fa189d591d50e9212b720949cdcff42b53c/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=235",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 235
+      },
+      "status": "pass",
+      "runtime_s": 4.177,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 7.14573548e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 3.94159334e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 61976688.4,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_64ebf76af8cac4addbd1aa1e51f18ed9ccf3a31d15f89244e25598b51d1371e0/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_64ebf76af8cac4addbd1aa1e51f18ed9ccf3a31d15f89244e25598b51d1371e0/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C/params:code=236",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 236
+      },
+      "status": "pass",
+      "runtime_s": 4.123,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 7.06031173e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 3.88857064e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 62842897.0,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_85e6faa87228144205868f458bfc7b59aa8c8e1c332fd779d86a37ded4845693/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/tt_novdd_27C_params_85e6faa87228144205868f458bfc7b59aa8c8e1c332fd779d86a37ded4845693/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=169",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 169
+      },
+      "status": "pass",
+      "runtime_s": 4.072,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 9.0862134e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.12852092e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 47394492.7,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_ece25a1f3d94191a37dafdaf8da2f2a8b88b12f0f449865a819f2fef32b4cc41/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_ece25a1f3d94191a37dafdaf8da2f2a8b88b12f0f449865a819f2fef32b4cc41/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=170",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 170
+      },
+      "status": "pass",
+      "runtime_s": 4.029,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 9.01082174e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.08420033e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 47811224.2,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_4f2ddb28c22b09b7bb779dd7162f3b00f5f01a322d09960c211d967e4eeaca48/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_4f2ddb28c22b09b7bb779dd7162f3b00f5f01a322d09960c211d967e4eeaca48/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=171",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 171
+      },
+      "status": "pass",
+      "runtime_s": 4.031,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 8.92725682e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.03368045e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 48298040.2,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_749afcd30112564a3935e0f1745c8145a01a47106d52cc030c903d80e366444b/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_749afcd30112564a3935e0f1745c8145a01a47106d52cc030c903d80e366444b/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=172",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 172
+      },
+      "status": "pass",
+      "runtime_s": 4.079,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 8.8628894e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.99504275e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 48676559.7,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_f49c3842e9efd1bb2d913e98f82fbc2443f75264f5215ace22a3199628ae772a/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_f49c3842e9efd1bb2d913e98f82fbc2443f75264f5215ace22a3199628ae772a/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=173",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 173
+      },
+      "status": "pass",
+      "runtime_s": 4.13,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 8.77906905e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.94507203e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 49174300.5,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_edec1ad6a956330900b1f59628e053dd5f872e9ab626d6952f7b89ecda76fd04/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_edec1ad6a956330900b1f59628e053dd5f872e9ab626d6952f7b89ecda76fd04/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=191",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 191
+      },
+      "status": "pass",
+      "runtime_s": 4.333,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 7.46026764e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.16338097e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 58524808.3,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_cd0f4b1ebd5144ff3c64cbd194e9cb1257153aa59b3c377fec92be2888fccbd5/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_cd0f4b1ebd5144ff3c64cbd194e9cb1257153aa59b3c377fec92be2888fccbd5/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=192",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 192
+      },
+      "status": "pass",
+      "runtime_s": 3.98,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 8.98026975e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.06895311e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 47950981.0,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_7ff0b7ea275afc6c74e3177aac4c3c3e39af36da82e7b844ec1a74ebe53a4537/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_7ff0b7ea275afc6c74e3177aac4c3c3e39af36da82e7b844ec1a74ebe53a4537/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=193",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 193
+      },
+      "status": "pass",
+      "runtime_s": 3.972,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 8.87131886e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.00333011e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 48588525.0,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_4a87773928bdc0d9ae5c74bc4f995523cdecd2031638e465f327b3310b85bdd9/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_4a87773928bdc0d9ae5c74bc4f995523cdecd2031638e465f327b3310b85bdd9/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=194",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 194
+      },
+      "status": "pass",
+      "runtime_s": 3.935,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 8.77555818e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.94739486e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 49141992.5,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_3e5605229ea022b81766f92939986ca2e615fc1ae4782603e2e5db5edf66cd0b/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_3e5605229ea022b81766f92939986ca2e615fc1ae4782603e2e5db5edf66cd0b/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=210",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 210
+      },
+      "status": "pass",
+      "runtime_s": 4.133,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 7.37891287e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.11740382e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 59180132.6,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_63df2098cbb803ec672b7f8d0d25d7b9cdc48c5e495f949f6f013784dc8b7316/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_63df2098cbb803ec672b7f8d0d25d7b9cdc48c5e495f949f6f013784dc8b7316/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=211",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 211
+      },
+      "status": "pass",
+      "runtime_s": 4.233,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 7.26656244e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.05059713e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 60169541.7,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_2898b43d2bd130517c7760210f0fcedb1a5b9ab13adb5b5712f35f3b79b53578/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_2898b43d2bd130517c7760210f0fcedb1a5b9ab13adb5b5712f35f3b79b53578/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=212",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 212
+      },
+      "status": "pass",
+      "runtime_s": 4.277,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 7.19079942e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.00625681e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 60842482.1,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_0ccea66c15296a229d3e8457f0a2064db69b43134f3132ba96547698a7dc4ff3/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_0ccea66c15296a229d3e8457f0a2064db69b43134f3132ba96547698a7dc4ff3/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=213",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 213
+      },
+      "status": "pass",
+      "runtime_s": 4.223,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 7.0802695e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 3.93932962e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 61894542.4,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_da03e1c7ed75f0107b17b34bd6ef6f1c7f22f5ad9a5a9c2520a2412fd5d2095a/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_da03e1c7ed75f0107b17b34bd6ef6f1c7f22f5ad9a5a9c2520a2412fd5d2095a/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=214",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 214
+      },
+      "status": "pass",
+      "runtime_s": 4.282,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 6.98611674e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 3.88369175e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 62792769.9,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_7f86e521998a192376428e7974b7afdc9d7076d6d23f7098d6833108763e5e04/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_7f86e521998a192376428e7974b7afdc9d7076d6d23f7098d6833108763e5e04/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=231",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 231
+      },
+      "status": "pass",
+      "runtime_s": 4.372,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 6.09809369e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 3.36122208e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 72689930.9,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_dde1f8139f6421d49e28a3325985d4dcc28fe1962a5e542f54d23ed22bbdab9b/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_dde1f8139f6421d49e28a3325985d4dcc28fe1962a5e542f54d23ed22bbdab9b/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=232",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 232
+      },
+      "status": "pass",
+      "runtime_s": 4.378,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 6.83915725e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 3.4396518e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 72575890.6,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_6d7c4820e8decf017401e67c48c6875ea2256fb27f6e42b496884f25ada5b0ae/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_6d7c4820e8decf017401e67c48c6875ea2256fb27f6e42b496884f25ada5b0ae/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=233",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 233
+      },
+      "status": "pass",
+      "runtime_s": 4.424,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 5.97625558e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 3.28377621e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 74455987.8,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_2d9214529555d9bcdc7d3aefba6cab769acb1a889ecce8f47e34416f1a29aa17/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_2d9214529555d9bcdc7d3aefba6cab769acb1a889ecce8f47e34416f1a29aa17/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=234",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 234
+      },
+      "status": "pass",
+      "runtime_s": 4.436,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 5.85600832e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 3.21542294e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 76050771.5,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_316b3b48c6585d43450c015e5c4a596e437e82b1ed4322a03270540089084a8c/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_316b3b48c6585d43450c015e5c4a596e437e82b1ed4322a03270540089084a8c/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=235",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 235
+      },
+      "status": "pass",
+      "runtime_s": 4.479,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 5.70852903e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 3.13246867e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 78075721.7,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_010ad394524d0debfa4c0e4c00e1013e1ddc0508788dd97b3e4570d9229fd77f/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_010ad394524d0debfa4c0e4c00e1013e1ddc0508788dd97b3e4570d9229fd77f/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C/params:code=236",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 236
+      },
+      "status": "pass",
+      "runtime_s": 4.575,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 5.65023797e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 3.09223235e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 79138700.1,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_5e16a84ef248638f9c4bf6081ff589f16942f87374d322bc04c9bfcd26f23528/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ff_novdd_27C_params_5e16a84ef248638f9c4bf6081ff589f16942f87374d322bc04c9bfcd26f23528/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=169",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 169
+      },
+      "status": "pass",
+      "runtime_s": 3.738,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.43828266e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 8.1851398e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 29643431.9,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "code": "nonconvergence",
+          "message": "Warning: Dynamic gmin stepping failed"
+        },
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "true_gmin_stepping",
+          "message": "DC operating point recovered via true gmin stepping after dynamic gmin stepping failed"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_07160c91b92b0428a4b6ccd92280028b1867b6f5ab2dc6e84d6c1a261923010c/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_07160c91b92b0428a4b6ccd92280028b1867b6f5ab2dc6e84d6c1a261923010c/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=170",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 170
+      },
+      "status": "pass",
+      "runtime_s": 3.829,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.4275257e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 8.11391049e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 29911530.1,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "code": "nonconvergence",
+          "message": "Warning: Dynamic gmin stepping failed"
+        },
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "true_gmin_stepping",
+          "message": "DC operating point recovered via true gmin stepping after dynamic gmin stepping failed"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_5eeb606a64a7cef253fca84d77afb9c1a35a15a29d33398835fd161525ff5afb/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_5eeb606a64a7cef253fca84d77afb9c1a35a15a29d33398835fd161525ff5afb/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=171",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 171
+      },
+      "status": "pass",
+      "runtime_s": 3.722,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.41332095e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 8.03179e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 30218468.7,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "code": "nonconvergence",
+          "message": "Warning: Dynamic gmin stepping failed"
+        },
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "true_gmin_stepping",
+          "message": "DC operating point recovered via true gmin stepping after dynamic gmin stepping failed"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_4302878132c4dfd3393f6bcc33493faca6b98482683e01180499a99a29283402/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_4302878132c4dfd3393f6bcc33493faca6b98482683e01180499a99a29283402/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=172",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 172
+      },
+      "status": "pass",
+      "runtime_s": 3.321,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.40695045e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 7.96837418e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 30481189.5,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_fc8c89408b94a4d3130dfb099e2b598bc159780f3ba0626a21ef7e3133ddf580/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_fc8c89408b94a4d3130dfb099e2b598bc159780f3ba0626a21ef7e3133ddf580/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=173",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 173
+      },
+      "status": "pass",
+      "runtime_s": 3.326,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.39225571e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 7.88720644e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 30793151.2,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_3fbcb88a8298d17d4c54b98db4897f3e86a7ef17d4fff6d508bb1c1e3f73db30/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_3fbcb88a8298d17d4c54b98db4897f3e86a7ef17d4fff6d508bb1c1e3f73db30/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=191",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 191
+      },
+      "status": "pass",
+      "runtime_s": 3.687,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.17762569e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.60636323e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 36840977.9,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_618560ef4a4785429bacb8a6c2654200dc5ee0a8411edac34661ee33d63e6f2b/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_618560ef4a4785429bacb8a6c2654200dc5ee0a8411edac34661ee33d63e6f2b/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=192",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 192
+      },
+      "status": "pass",
+      "runtime_s": 3.438,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.40858729e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 7.97951294e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 30437112.0,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_a5a0bad3da2fb73b860503d79fb4bd749ad9a6ec0e05b738c6759e35074a14ff/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_a5a0bad3da2fb73b860503d79fb4bd749ad9a6ec0e05b738c6759e35074a14ff/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=193",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 193
+      },
+      "status": "pass",
+      "runtime_s": 3.48,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.38958322e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 7.87682176e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 30829758.9,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_021ec56ca82d402e541e8752bca5e49db057e77a8eb22e1167358103d84b53a7/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_021ec56ca82d402e541e8752bca5e49db057e77a8eb22e1167358103d84b53a7/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=194",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 194
+      },
+      "status": "pass",
+      "runtime_s": 3.573,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.37226289e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 7.78328995e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 31196249.5,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_1117d38ee9e34195a1d08a1a690bb636d9cba9c32fb548dc1eb3fb68588378fd/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_1117d38ee9e34195a1d08a1a690bb636d9cba9c32fb548dc1eb3fb68588378fd/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=210",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 210
+      },
+      "status": "pass",
+      "runtime_s": 3.573,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.1533872e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.45926278e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 37694061.4,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_1f905a10d58b1e368cb5146d6ad47322c393b95219c592724c6f6ced421267cd/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_1f905a10d58b1e368cb5146d6ad47322c393b95219c592724c6f6ced421267cd/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=211",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 211
+      },
+      "status": "pass",
+      "runtime_s": 3.679,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.13631731e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.35562865e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 38319231.6,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_9b44e8f9f74596cd84f452e718f7bb5b40af00b4e34a136c95b831df1978bbdf/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_9b44e8f9f74596cd84f452e718f7bb5b40af00b4e34a136c95b831df1978bbdf/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=212",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 212
+      },
+      "status": "pass",
+      "runtime_s": 3.927,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.11779966e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.2694798e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 38822286.1,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "code": "nonconvergence",
+          "message": "Warning: Dynamic gmin stepping failed"
+        },
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "true_gmin_stepping",
+          "message": "DC operating point recovered via true gmin stepping after dynamic gmin stepping failed"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_abaea206f762b431ac7b90a380d78f26d06a65af8b612c25f1594acf09cf481d/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_abaea206f762b431ac7b90a380d78f26d06a65af8b612c25f1594acf09cf481d/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=213",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 213
+      },
+      "status": "pass",
+      "runtime_s": 3.625,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.10355778e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.16966539e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 39478040.2,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_2eb995088124fe1c4212cee6fbdc5a9cd8f5c57b3e2bc715aa53871ab9391589/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_2eb995088124fe1c4212cee6fbdc5a9cd8f5c57b3e2bc715aa53871ab9391589/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=214",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 214
+      },
+      "status": "pass",
+      "runtime_s": 3.629,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 1.08581212e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 6.07260706e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 40105920.2,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_ffb02aeca257a67c6931646aa50b3b8b87be00282baa4fbec4f43cbf74a7934c/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_ffb02aeca257a67c6931646aa50b3b8b87be00282baa4fbec4f43cbf74a7934c/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=231",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 231
+      },
+      "status": "pass",
+      "runtime_s": 3.584,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 9.39204681e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.20716092e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 46860836.6,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_aae13fb24918db8a9cb79c15083cbde3a3f0f0381cc547e498be495bd5edc8b5/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_aae13fb24918db8a9cb79c15083cbde3a3f0f0381cc547e498be495bd5edc8b5/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=232",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 232
+      },
+      "status": "pass",
+      "runtime_s": 3.431,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 9.43284561e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.21934732e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 46771998.3,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_5472cf55c4a00976980431ec7df581e5de1f73da065f3bcf13f9dc19281f11cf/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_5472cf55c4a00976980431ec7df581e5de1f73da065f3bcf13f9dc19281f11cf/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=233",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 233
+      },
+      "status": "pass",
+      "runtime_s": 3.823,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 9.2014748e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 5.0921757e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 47938314.2,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_120c7fcd69be188dab2ee4f9547b9bf82f47fff1cb86129202e6df75f79bc856/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_120c7fcd69be188dab2ee4f9547b9bf82f47fff1cb86129202e6df75f79bc856/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=234",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 234
+      },
+      "status": "pass",
+      "runtime_s": 3.723,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 8.99555216e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.97978218e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 49016881.1,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_b27d2622261a075d74ba087eab1011e2d7db1ec62340118f0f3b6ab73692b112/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_b27d2622261a075d74ba087eab1011e2d7db1ec62340118f0f3b6ab73692b112/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=235",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 235
+      },
+      "status": "pass",
+      "runtime_s": 3.832,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 8.81826462e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.85706595e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 50311434.2,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_c7fccbd8fd33596013013d4ea32d831016338e76cba22bab0833f0660896d69a/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_c7fccbd8fd33596013013d4ea32d831016338e76cba22bab0833f0660896d69a/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C/params:code=236",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "params": {
+        "code": 236
+      },
+      "status": "pass",
+      "runtime_s": 3.823,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "ta",
+          "value": 8.66422157e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "tb",
+          "value": 4.78273581e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "fosc",
+          "value": 51068432.6,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_beef075dcff7e31f8950e6d0f232beaef8cfac3cdb765f22488cd785f021b863/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261227T171655Z-as-drawn/calib-sweep/art/request_calib/ss_novdd_27C_params_beef075dcff7e31f8950e6d0f232beaef8cfac3cdb765f22488cd785f021b863/corner.cir"
+      },
+      "monte_carlo": null
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-c1d01303be8c",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ]
+}
