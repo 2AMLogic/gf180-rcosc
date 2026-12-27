@@ -9,6 +9,40 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #705**: chore(loom): resync installed Loom to v0.20.187
+- **PR #704**: trim-dense: reuse the verified manifest and DUT hashes in the dense-trim preflight
+- **PR #703**: Post-layout trim sweep on the current extraction; item-7 PVT rerun refused by the fleet (part of #693)
+- **PR #700**: refactor(sim): reuse harness.bench.fosc_meas in five ta/tb request generators
+- **PR #701**: Remove eight unread module-level constants
+- **PR #697**: fix(supply-em): generate tap-Iq requests from the extraction the tap map pins (issue #695)
+- **PR #699**: chore(loom): resync installed Loom to v0.20.186
+- **PR #690**: layout: draw MOS implants, body taps and a substrate tie (post-layout sim still owed)
+- **PR #692**: layout: fix high-sheet resistor marker, SAB and Pplus geometry (#676)
+- **PR #689**: layout: fix MOSFET gate end cap, contact-to-gate and gate-pad space (post-layout sims still owed)
+- **PR #694**: fix(layout): widen the MiM Metal5 jumper to the top-metal minimum and guard it
+- **Issue #702** (closed): Reuse the verified manifest and DUT hashes in dense-trim preflight
+- **Issue #698** (closed): Reuse the shared frequency measurement in five ta/tb request generators
+- **Issue #688** (closed): Remove eight unread module-level constants from design/, signoff/ and sim/ scripts
+- **Issue #695** (closed): Supply-EM request generation defaults to an extraction older than its tap map
+- **Issue #674** (closed): layout: MOSFETs have no Nplus/Pplus implant, taps have no Nplus extension, and there is no substrate tap
+- **Issue #678** (closed): layout: MiM Metal5 jumper is narrower than the minimum top-metal width
+
+### 2026-12-25
+
+- **PR #691**: fix(layout): snap every cell to the 0.005 um manufacturing grid and guard it
+- **PR #685**: chore(loom): resync installed Loom to v0.20.184
+- **PR #687**: refactor: remove uncalled tap_ids and seven unread parameters from sim/ scripts
+- **PR #686**: signoff: item 3 is unmet; cite the PDK-deck DRC report (8 of 11)
+- **PR #683**: refactor: remove inert fit scaffolding and unread locals from sim/discipline models
+- **PR #680**: layout: PDK and current curated DRC cross-check of rcosc_top (not clean)
+- **Issue #677** (closed): layout: 4820 off-grid vertex markers from off-grid placements, routing and resistor lengths
+- **Issue #682** (closed): Remove the uncalled tap_ids function and seven unread parameters from sim/ scripts
+- **Issue #679** (closed): signoff: item 3 is graded met from a deck that cannot see the known DRC defects
+- **Issue #681** (closed): Remove inert fit scaffolding and unread locals from sim/discipline models
+- **Issue #672** (closed): Run the PDK's native DRC deck and a current curated deck on rcosc_top and classify the findings
+
 ### 2026-12-24
 
 - **PR #671**: refactor: remove nine unreferenced module-level names from sim/ scripts
