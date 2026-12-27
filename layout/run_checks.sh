@@ -367,8 +367,8 @@ print('rcosc_top ERC: vdd and vss each resolve to exactly one island '
 # stale exactly when the GDS moves. views/lef-abstract.sh check regenerates
 # it, compares it byte for byte with the committed view and runs the
 # PDK-free views/check_lef.py (PIN + OBS against the drawn metal, the
-# descriptor, the report's hash of the GDS, and the facts layout/README.md
-# restates). To rewrite the view deliberately: views/lef-abstract.sh regen.
+# descriptor, the report's hash of the GDS and verdicts, and the facts
+# layout/README.md restates). To rewrite the view deliberately: views/lef-abstract.sh regen.
 echo "== rcosc_top: LEF abstract (views/lef-abstract.sh check) =="
 "$LAYOUT_DIR/views/lef-abstract.sh" check
 
