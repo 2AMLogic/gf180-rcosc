@@ -76,6 +76,8 @@ def main() -> None:
     ap.add_argument("--tag", default="calib", help="file stem for the bench and request")
     a = ap.parse_args()
     codes = DEFAULT_CODES if a.codes is None else sorted({int(c, 0) for c in a.codes.split(",")})
+    if not all(0 <= c <= 255 for c in codes):
+        ap.error("--codes must be 8-bit trim codes, 0x00-0xFF")
     a.out.mkdir(parents=True, exist_ok=False)
     dut = a.out / "rcosc_top_as_drawn.spice"
     dut.write_bytes(a.dut.read_bytes())

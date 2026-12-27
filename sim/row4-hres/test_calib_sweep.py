@@ -110,11 +110,98 @@ def test_summarize_reports_rows_1_to_4_and_the_misses(tmp_path):
     # rows 2 / 3 with the ratified numbers, quoted not relaxed
     assert "| 2 | `tt` f(0x00) | 19.869 MHz | <= 28.8 MHz | pass |" in text
     assert "| 2 | `tt` f(0xFF) | 96.559 MHz | >= 67.2 MHz | pass |" in text
-    assert "+1.726 %/code | <= 0.314 %/code | **FAIL** |" in text
+    assert "+827.401 kHz/code (+1.724 % of 48 MHz) | <= 150.588 kHz/code (38.4 MHz / 255) | **FAIL** |" in text
     assert "`0x80` worst of 7 of 7 processes" in text
+    # every job is listed once, the superseded first 0x00 attempt included
+    assert "## Fleet jobs (30 distinct jobs with a report)" in text
+    first = next(l for l in text.splitlines() if "klt-sim-092df4eee1e5" in l)
+    assert first.endswith("| error | no |")
+    assert "## Incomplete or inconsistent evidence" not in text
 
 
 def test_summarize_rejects_a_code_that_disagrees_with_the_stage_bench(tmp_path):
     run = _copy_run(tmp_path)
     r = _run(Path("sim/row4-hres/summarize.py"), str(run), "--codes", "tt=0xD5")
     assert r.returncode != 0 and "disagrees with the stage bench (0xD4)" in r.stderr
+
+
+def _summary(run: Path) -> str:
+    r = _run(Path("sim/row4-hres/summarize.py"), str(run))
+    assert r.returncode == 0, r.stderr
+    return (run / "summary.md").read_text()
+
+
+def _row(text: str, prefix: str) -> str:
+    return next(l for l in text.splitlines() if l.startswith(prefix))
+
+
+def _retry(run: Path, source: str, stem: str, target: str) -> None:
+    """Copy one request of `source` (request, bench, deck and report) into a re-run directory `target`."""
+    (run / target / "art" / stem).mkdir(parents=True)
+    tb = stem.replace("request_", "tb_") + ".spice"
+    for rel in (f"{stem}.json", tb, f"art/{stem}/report.json", "rcosc_top_p3_probed.spice"):
+        shutil.copyfile(run / source / rel, run / target / rel)
+
+
+def test_a_retry_at_another_code_cannot_turn_row_4_green(tmp_path):
+    run = _copy_run(tmp_path)
+    _retry(run, "stage-ss-E8", "request_ss_v36", "stage-3")
+    text = _summary(run)
+    ss = _row(text, "| ss | 0xE9 |")
+    assert "49.026" in ss and "47.778" not in ss and ss.endswith("| **incomplete** |")
+    assert "a stage bench holds 0xE8, not 0xE9" in text
+
+
+def test_a_report_must_match_the_bench_it_sits_beside(tmp_path):
+    run = _copy_run(tmp_path)
+    shutil.copyfile(run / "stage-ss-E8" / "art" / "request_ss_v36" / "report.json",
+                    run / "stage" / "art" / "request_ss_v36" / "report.json")
+    shutil.rmtree(run / "stage-2" / "art" / "request_ss_v36")
+    text = _summary(run)
+    assert _row(text, "| ss | 0xE9 |").endswith("| **incomplete** |")
+    assert "the executed bench is not `tb_ss_v36.spice`" in text
+
+
+def test_row_4_without_calibration_is_incomplete(tmp_path):
+    text = _summary(_copy_run(tmp_path, tuple(n for n in SET_NAMES if not n.startswith("calib"))))
+    for die in ("tt | 0xD4", "ff | 0xC0", "ss | 0xE9"):
+        assert _row(text, f"| {die} |").endswith("| **incomplete** |")
+
+
+def test_an_extended_sweep_keeps_the_first_bracket(tmp_path):
+    run = _copy_run(tmp_path)
+    first, ext = run / "calib-sweep", run / "calib-sweep-2"
+    shutil.copytree(first, ext)
+    for d, keep in ((first, lambda c: c != 0xEC), (ext, lambda c: c == 0xEC)):
+        path = d / "art" / "request_calib" / "report.json"
+        rep = json.loads(path.read_text())
+        rep["corners"] = [c for c in rep["corners"] if keep(c["params"]["code"])]
+        if d == ext:   # a second job under a generator --tag that has an underscore
+            rep["environment"]["remote"]["job_id"] = "klt-sim-extension"
+        path.write_text(json.dumps(rep))
+    (ext / "art" / "request_calib").rename(ext / "art" / "request_scan_ext")
+    (ext / "request_calib.json").rename(ext / "request_scan_ext.json")
+    text = _summary(run)
+    tt = _row(text, "| tt | 0xA9")
+    assert "0xD4 47.940 (-0.12 %) -> 0xD5 48.764 (+1.59 %)" in tt and "0xEC 62.843" in tt
+    assert "klt-sim-extension" in text
+
+
+def test_sweep_rejects_codes_outside_eight_bits(tmp_path):
+    out = tmp_path / "sweep"
+    r = _run(Path("sim/row4-hres/gen_calib_sweep.py"), "--dut", str(DECK), "--out", str(out), "--codes", "0,255,256")
+    assert r.returncode != 0 and not out.exists()
+
+
+def test_tables_calib_renders_reports_without_requests(tmp_path):
+    run = _copy_run(tmp_path, ("calib",))
+    for p in (run / "calib").glob("request_*.json"):
+        if p.stem != "request_ff_cAC":
+            p.unlink()
+    r = _run(Path("sim/row4-layout-gap/tables.py"), "calib", str(run / "calib"))
+    assert r.returncode == 0, r.stderr
+    for p in (run / "calib").glob("request_*.json"):
+        p.unlink()
+    r = _run(Path("sim/row4-layout-gap/tables.py"), "calib", str(run / "calib"))
+    assert r.returncode == 0, r.stderr
+    assert "**0xAC 48.677 MHz**" in (run / "calib" / "table.md").read_text()

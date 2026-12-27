@@ -8,11 +8,14 @@ batch-set envelopes (`<set>/art/<request stem>/report.json`), launches nothing, 
   stage/   row 4: each die's held code at 27 C over 3.0 / 3.3 / 3.6 V, signed margins to -2.9 % / +2.0 % (48 MHz
            reference) and the 3.6 - 3.0 V span against 4.9 pt of each die's own 3.3 V frequency
   item5/   rows 2 / 3 at 27 C / 3.3 V: tt trim ends (28.8 / 67.2 MHz), the signed adjacent-code step at the tt
-           calibration code (0.314 %/code) and the 0x80 spread over seven processes relative to tt (+/-35 %)
+           calibration code (38.4 MHz / 255 per code, DR-0003) and the 0x80 spread over seven processes relative
+           to tt (+/-35 %)
 
-Every calib* directory of the run is merged, so an extended scan is read beside the first one. Ratified limits
-are quoted from the README target-spec table and never relaxed; a missing or non-finite measurement is reported
-as `-` and fails the row it is needed for.
+Every attempt in every calib*, stage* and item5* directory of the run is read and merged point by point, so an
+extended scan or a re-run is read beside the first attempt. A report counts only if the bench and deck hashes its
+worker recorded match the bench beside it and the as-drawn deck; process, supply and trim code are read from that
+bench (a sweep's codes from its request). Ratified limits are never relaxed. A row whose evidence is missing or
+inconsistent (unbound report, stage code other than the calibrated one, attempts that disagree) is `incomplete`.
 """
 import argparse
 import hashlib
@@ -29,25 +32,17 @@ ALL_PROCS = ("tt", "ff", "ss", "fs", "sf", "rc_f", "rc_s")
 VDDS = (3.0, 3.3, 3.6)
 TARGET_HZ = 48.0e6
 ROW2_LO, ROW2_HI = 28.8e6, 67.2e6
-ROW2_STEP_PCT = 0.314
+ROW2_STEP_HZ = 38.4e6 / 255      # DR-0003: trim span / 255 codes
+AGREE_REL = 1e-4                 # repeated attempts at one point must read alike
 ROW3_PCT = 35.0
 ROW4_LO, ROW4_HI = -2.9, 2.0
 ROW4_SPAN_PT = 4.9
 CALIB_RE = r"request_(tt|ff|ss)_c[0-9A-F]{2}"
-CALIB_SWEEP_RE = r"request_[a-z][a-z0-9-]*"
+ANY_RE = r"request_.+"
 #: prepare_dut.py's output for this extraction, the value sim/row4-hres/README.md records
 EXPECTED_DECK = "454c5002332353cbd3123c1af14fc726512ce3cb43b0145a5f5735e6614a1498"
 STAGE_RE = r"request_(tt|ff|ss)_v\d+"
 ITEM5_RE = r"request_c[0-9a-f]{2}_v\d+"
-
-
-def reports(d: Path, stem_re: str) -> dict:
-    """`{request stem: envelope}` for every `art/<stem>/report.json` under `d` whose stem matches `stem_re`."""
-    out = {}
-    for p in sorted(d.glob("art/*/report.json")):
-        if re.fullmatch(stem_re, p.parent.name):
-            out[p.parent.name] = json.loads(p.read_text())
-    return out
 
 
 def fosc(corner: dict, name: str = "fosc"):
@@ -68,52 +63,122 @@ def signed(x, fmt="{:+.2f}"):
 
 
 def verdict(ok):
-    return "n/a" if ok is None else ("pass" if ok else "**FAIL**")
+    return "**incomplete**" if ok is None else ("pass" if ok else "**FAIL**")
 
 
 def sha256(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def job_table(envs: dict) -> list[str]:
-    lines = ["| request | job | instance | runner / client klt | status |", "|---|---|---|---|---|"]
-    for stem, r in envs.items():
-        rem = (r.get("environment") or {}).get("remote") or {}
-        lines.append(f"| `{stem}` | `{rem.get('job_id', '-')}` | {rem.get('instance_type', '-')} | "
-                     f"{rem.get('runner_klt_version', '-')} / {rem.get('client_klt_version', '-')} | {r.get('status')} |")
-    return lines
+def bind(d: Path, stem: str, r: dict) -> list[dict]:
+    """The points of one report, each `{proc, code, vdd, temp, f}`, tied to what the worker executed. Raises
+    `ValueError` when the report cannot be tied to a bench in `d`, the as-drawn deck and its request."""
+    closure = (r.get("environment") or {}).get("netlist_closure") or []
+    benches = [c for c in closure if Path(c["path"]).name.startswith("tb_")]
+    decks = [c for c in closure if c not in benches]
+    if len(benches) != 1 or len(decks) != 1:
+        raise ValueError("the report does not record one bench and one deck hash")
+    if decks[0]["sha256"] != EXPECTED_DECK:
+        raise ValueError("the executed deck is not the as-drawn deck")
+    tb = d / Path(benches[0]["path"]).name
+    if not tb.is_file() or sha256(tb) != benches[0]["sha256"]:
+        raise ValueError(f"the executed bench is not `{tb.name}` of this directory")
+    req = d / f"{stem}.json"
+    if not req.is_file():
+        raise ValueError("no request beside the report")
+    corners = json.loads(req.read_text()).get("corners") or {}
+    swept = (corners.get("params") or {}).get("code")
+    processes = [x["name"] for x in corners.get("process", [])]
+    text = tb.read_text()
+    m = re.search(r"^VDD vdd 0 DC (\S+)\s*$", text, re.M)
+    if not m:
+        raise ValueError("the bench has no `VDD` source")
+    vdd = float(m.group(1))
+    held = None
+    if not swept:
+        bits = dict(re.findall(r"^VT([0-7]) t\1 0 DC (\S+)\s*$", text, re.M))
+        if len(bits) != 8 or any(float(v) not in (0.0, vdd) for v in bits.values()):
+            raise ValueError("the bench does not hold an 8-bit trim code at its supply")
+        held = sum(1 << int(i) for i, v in bits.items() if float(v) == vdd)
+    named = re.fullmatch(r"request_(?:(tt|ff|ss)_)?(?:c([0-9A-Fa-f]{2}))?_?(?:v(\d+))?", stem)
+    if named and not swept:
+        proc, code, v = named.groups()
+        if (code and int(code, 16) != held) or (v and int(v) / 10 != vdd) or (proc and processes != [proc]):
+            raise ValueError(f"the request name disagrees with its bench (0x{held:02X}, {vdd:g} V) or process")
+    points = []
+    for c in r["corners"]:
+        code = (c.get("params") or {}).get("code") if swept else held
+        if c["process"] not in processes or (swept and code not in swept):
+            raise ValueError("the report has a corner its request does not ask for")
+        points.append({"proc": c["process"], "code": code, "vdd": vdd, "temp": c["temperature_c"], "f": fosc(c)})
+    return points
 
 
-def calib(run: Path) -> tuple[dict, list[str], dict, dict]:
-    """`{(proc, code): fosc}`, the row 1 table lines, `{proc: nearest code}` and the envelopes over every calib*
-    directory. Both bench forms are read: the static per-code requests (`request_<proc>_c<HEX>`, one corner) and the
-    `.param code` sweep of gen_calib_sweep.py (one request, one corner per die and code)."""
-    new, envs, form = {}, {}, {}
-    for d in sorted(run.glob("calib*")):
-        if not d.is_dir():
-            continue
-        envs.update(reports(d, CALIB_RE))
-        envs.update(reports(d, CALIB_SWEEP_RE))
-    for stem, r in envs.items():
-        m = re.fullmatch(CALIB_RE, stem)
-        if m and r["corners"]:
-            new[(m.group(1), int(stem[-2:], 16))] = fosc(r["corners"][0])
-            form[(m.group(1), int(stem[-2:], 16))] = stem
-        else:
-            for c in r["corners"]:
-                if (c.get("params") or {}).get("code") is not None:
-                    key = (c["process"], c["params"]["code"])
-                    new[key] = fosc(c)
-                    form[key] = stem
+def set_dirs(run: Path, name_re: str) -> list[Path]:
+    """The run's directories matching `name_re`, in attempt order (`stage`, `stage-2`, ..., `stage-10`)."""
+    found = [d for d in run.iterdir() if d.is_dir() and re.fullmatch(name_re, d.name)]
+    return sorted(found, key=lambda d: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", d.name)])
+
+
+def attempts(dirs: list[Path]) -> tuple[list[dict], list[dict], list[dict]]:
+    """Every report under `dirs`: `(points, reports, problems)`. A report that does not bind supplies no point."""
+    points, found, problems = [], [], []
+    for d in dirs:
+        for p in sorted(d.glob("art/*/report.json")):
+            stem = p.parent.name
+            if not re.fullmatch(ANY_RE, stem):
+                continue
+            r = json.loads(p.read_text())
+            job = ((r.get("environment") or {}).get("remote") or {}).get("job_id") or f"{d.name}/{stem}"
+            found.append({"set": d.name, "stem": stem, "job": job, "report": r})
+            try:
+                points += [dict(x, job=job) for x in bind(d, stem, r)]
+            except ValueError as e:
+                problems.append({"set": d.name, "stem": stem, "why": str(e)})
+    return points, found, problems
+
+
+def merge(points: list[dict], key) -> tuple[dict, set]:
+    """`{key: (fosc, job)}` from the last attempt that measured each point, and the keys whose attempts disagree."""
+    seen = {}
+    for x in points:
+        seen.setdefault(key(x), []).append(x)
+    out, clash = {}, set()
+    for k, xs in seen.items():
+        got = [x for x in xs if x["f"] is not None]
+        if got and max(x["f"] for x in got) - min(x["f"] for x in got) > AGREE_REL * min(x["f"] for x in got):
+            clash.add(k)
+        out[k] = (got[-1]["f"], got[-1]["job"]) if got else (None, xs[-1]["job"])
+    return out, clash
+
+
+def stem_dies(stem: str) -> tuple[str, ...]:
+    m = re.match(r"request_(tt|ff|ss)_", stem)
+    return (m.group(1),) if m else PROCS
+
+
+def calib(run: Path) -> tuple[list[str], dict, dict, list[dict], set, list[str]]:
+    """The row 1 table, `{proc: nearest code}`, `{proc: calibrated code}` (nearest, only where resolved and
+    consistent), the reports, the jobs that supplied a value and the problems."""
+    points, found, problems = attempts(set_dirs(run, r"calib.*"))
+    notes = [f"`{p['set']}/{p['stem']}`: {p['why']}" for p in problems]
+    bad = {d for p in problems for d in stem_dies(p["stem"])}
+    for x in [x for x in points if (x["vdd"], x["temp"]) != (3.3, 27.0)]:
+        notes.append(f"calibration {x['proc']} 0x{x['code']:02X} was not measured at 27 C / 3.3 V")
+        bad.add(x["proc"])
+    merged, clash = merge([x for x in points if (x["vdd"], x["temp"]) == (3.3, 27.0)], lambda x: (x["proc"], x["code"]))
+    for proc, code in sorted(clash):
+        notes.append(f"calibration attempts disagree at {proc} 0x{code:02X}")
+        bad.add(proc)
     lines = ["| die | code -> f (MHz) (err from 48 MHz), 27 C / 3.3 V | nearest measured to 48 MHz | adjacent brackets of 48 MHz | resolution |",
              "|---|---|---|---|---|"]
-    nearest = {}
+    nearest, calibrated = {}, {}
     for proc in PROCS:
-        codes = sorted(c for p, c in new if p == proc)
+        codes = sorted(c for p, c in merged if p == proc)
         if not codes:
-            lines.append(f"| {proc} | no measurements | - | - | - |")
+            lines.append(f"| {proc} | no measurements | - | - | **incomplete** |")
             continue
-        measured = {c: new[(proc, c)] for c in codes}
+        measured = {c: merged[(proc, c)][0] for c in codes}
         scan = " ".join(f"0x{c:02X} {mhz(measured[c])} ({signed(pct(measured[c]))})" for c in codes)
         got = {c: f for c, f in measured.items() if f is not None}
         brackets = [(a, b) for a, b in zip(codes, codes[1:]) if b == a + 1 and a in got and b in got
@@ -122,6 +187,8 @@ def calib(run: Path) -> tuple[dict, list[str], dict, dict]:
         if got:
             code = min(got, key=lambda c: abs(got[c] - TARGET_HZ))
             nearest[proc] = code
+            if proc not in bad and (exact or any(code in b for b in brackets)):
+                calibrated[proc] = code
             near = f"**0x{code:02X} {mhz(got[code])} MHz** ({signed(pct(got[code]))} %)"
         else:
             near = "-"
@@ -131,24 +198,10 @@ def calib(run: Path) -> tuple[dict, list[str], dict, dict]:
         note = f"{len(brackets)} adjacent bracket(s)" if brackets else ("exact hit" if exact else "**unresolved: extend the scan**")
         if missing:
             note += f"; no result for {', '.join(f'0x{c:02X}' for c in missing)}"
+        if proc in bad:
+            note += "; **incomplete**"
         lines.append(f"| {proc} | {scan} | {near} | {br} | {note} |")
-    return new, lines, nearest, envs
-
-
-def held_codes(run: Path, cli: dict | None) -> dict:
-    """The code each stage bench holds, read from its testbench header (the `--codes` override must agree)."""
-    out = {}
-    for proc in PROCS:
-        tb = run / "stage" / f"tb_{proc}_v33.spice"
-        m = re.search(rf"{proc} code 0x([0-9A-F]{{2}})", tb.read_text().splitlines()[0]) if tb.is_file() else None
-        if m:
-            out[proc] = int(m.group(1), 16)
-    if cli:
-        for proc, code in cli.items():
-            if proc in out and out[proc] != code:
-                sys.exit(f"--codes {proc}=0x{code:02X} disagrees with the stage bench (0x{out[proc]:02X})")
-            out[proc] = code
-    return out
+    return lines, nearest, calibrated, found, {job for f, job in merged.values() if f is not None}, notes
 
 
 def row4_cells(proc: str, code: int, fs: dict) -> tuple[list[str], float | None, float | None, float | None, bool | None]:
@@ -171,97 +224,132 @@ ROW4_HEADER = ["| die | code | 3.0 V: f (MHz), err %, margin to -2.9 / +2.0 | 3.
                "|---|---|---|---|---|---|---|"]
 
 
-def row4_line(proc: str, code: int, fs: dict) -> str:
+def row4_line(proc: str, code: int, fs: dict, sound: bool) -> str:
     cells, span, e_lo, e_hi, ok = row4_cells(proc, code, fs)
+    ok = ok if sound else None
     return (f"| {proc} | 0x{code:02X} | " + " | ".join(cells) + " | "
             f"{signed(span, '{:.2f}')} vs {ROW4_SPAN_PT} ({signed(None if span is None else ROW4_SPAN_PT - span)} pt); "
             f"3.0 V {signed(e_lo)} %, 3.6 V {signed(e_hi)} % | {verdict(ok)} |")
 
 
-def supplementary(run: Path) -> tuple[list[str], dict]:
+def die_row(proc: str, dirs: list[Path], expected: int | None) -> tuple[str | None, list[dict], set, list[str], set]:
+    """One die's row 4 line from the stage attempts in `dirs`, graded only if every attempt for that die holds
+    `expected` (the calibrated code) and binds. Returns the line, the reports, the supplying jobs, the problems
+    and the codes held."""
+    points, found, problems = attempts(dirs)
+    found = [x for x in found if proc in stem_dies(x["stem"])]
+    notes = [f"`{p['set']}/{p['stem']}`: {p['why']}" for p in problems if proc in stem_dies(p["stem"])]
+    points = [x for x in points if x["proc"] == proc]
+    held = {x["code"] for x in points}
+    if not points:
+        return None, found, set(), notes, held
+    if expected is None:
+        notes.append(f"row 4 {proc}: no resolved calibration to check the held code against")
+    for code in sorted(held - {expected}) if expected is not None else []:
+        notes.append(f"row 4 {proc}: a stage bench holds 0x{code:02X}, not 0x{expected:02X}")
+    code = expected if expected in held else min(held)
+    merged, clash = merge([x for x in points if x["code"] == code and x["temp"] == 27.0], lambda x: x["vdd"])
+    notes += [f"row 4 {proc}: stage attempts disagree at {v:g} V" for v in sorted(clash)]
+    fs = {v: merged.get(v, (None, None))[0] for v in VDDS}
+    jobs = {job for f, job in merged.values() if f is not None}
+    return row4_line(proc, code, fs, not notes), found, jobs, notes, held
+
+
+def stage(run: Path, calibrated: dict) -> tuple[list[str], list[dict], set, list[str], dict]:
+    """The row 4 table over every `stage` / `stage-<n>` directory."""
+    lines, found, jobs, notes, held = list(ROW4_HEADER), [], set(), [], {}
+    for proc in PROCS:
+        line, f, j, n, codes = die_row(proc, set_dirs(run, r"stage(-\d+)?"), calibrated.get(proc))
+        lines.append(line or f"| {proc} | - | no 27 C stage measurement | | | | **incomplete** |")
+        found += [x for x in f if x not in found]
+        jobs |= j
+        notes += n
+        held[proc] = codes
+    return lines, found, jobs, notes, held
+
+
+def supplementary(run: Path) -> tuple[list[str], list[dict], set, list[str]]:
     """`stage-<die>-<HEX>` directories: the same die's stage grid at another code (a neighbouring trim code), one
     row each, kept out of the calibration-code table above."""
-    envs, lines = {}, []
-    for d in sorted(run.glob("stage-*-*")):
-        m = re.fullmatch(r"stage-(tt|ff|ss)-([0-9A-F]{2})", d.name)
-        if not (d.is_dir() and m):
-            continue
-        envs.update(reports(d, STAGE_RE))
-        fs = {}
-        for stem, r in reports(d, rf"request_{m.group(1)}_v\d+").items():
-            v = int(stem.rsplit("_v", 1)[1]) / 10
-            for c in r["corners"]:
-                if c["temperature_c"] == 27.0:
-                    fs[v] = fosc(c)
-        fs = {v: fs.get(v) for v in VDDS}
-        if all(x is None for x in fs.values()):
-            lines.append(f"| {m.group(1)} | 0x{int(m.group(2), 16):02X} | no 27 C stage measurement | | | | |")
-            continue
-        lines.append(row4_line(m.group(1), int(m.group(2), 16), fs))
-    return lines, envs
+    lines, found, jobs, notes = [], [], set(), []
+    for d in set_dirs(run, r"stage-(tt|ff|ss)-[0-9A-F]{2}"):
+        _, proc, code = d.name.split("-")
+        line, f, j, n, _ = die_row(proc, [d], int(code, 16))
+        lines.append(line or f"| {proc} | 0x{code} | no 27 C stage measurement | | | | **incomplete** |")
+        found += f
+        jobs |= j
+        notes += n
+    return lines, found, jobs, notes
 
 
-def stage(run: Path, codes: dict) -> tuple[dict, dict, list[str]]:
-    """`{(proc, vdd, T): fosc}`, the envelopes and the row 4 table lines at 27 C, over every stage* directory (a
-    `stage-<n>` directory re-runs the requests whose earlier fleet jobs never launched; its envelopes win)."""
-    f, envs = {}, {}
-    for d in sorted(run.glob("stage*")):
-        if d.is_dir() and re.fullmatch(r"stage(-\d+)?", d.name):
-            envs.update(reports(d, STAGE_RE))
-    for stem, r in envs.items():
-        m = re.fullmatch(STAGE_RE, stem)
-        v = int(stem.rsplit("_v", 1)[1]) / 10
-        for c in r["corners"]:
-            f[(m.group(1), v, c["temperature_c"])] = fosc(c)
-    lines = list(ROW4_HEADER)
-    for proc in PROCS:
-        fs = {v: f.get((proc, v, 27.0)) for v in VDDS}
-        if all(x is None for x in fs.values()):
-            lines.append(f"| {proc} | 0x{codes.get(proc, 0):02X} | no 27 C stage measurement | | | | |" if proc in codes
-                         else f"| {proc} | - | no 27 C stage measurement | | | | |")
-            continue
-        lines.append(row4_line(proc, codes[proc], fs))
-    return f, envs, lines
+def item5(run: Path, cal_code: int | None) -> tuple[list[str], list[dict], set, list[str]]:
+    """Rows 2 / 3 from every item5* directory (`item5-c00-2400n` is a longer transient for the slow 0x00 code,
+    `item5-c80` the members whose first fleet jobs never launched)."""
+    points, found, problems = attempts(set_dirs(run, r"item5(-c.*)?"))
+    notes = [f"`{p['set']}/{p['stem']}`: {p['why']}" for p in problems]
+    merged, clash = merge(points, lambda x: (x["code"], x["vdd"], x["proc"], x["temp"]))
+    unbound = set()
+    for p in problems:
+        m = re.fullmatch(r"request_c([0-9a-f]{2})_v33", p["stem"])
+        if m:
+            unbound.add(int(m.group(1), 16))
+    jobs = set()
 
+    def get(code: int | None, proc: str):
+        """`(fosc, sound)` at 27 C / 3.3 V."""
+        key = (code, 3.3, proc, 27.0)
+        f, job = merged.get(key, (None, None))
+        if f is not None:
+            jobs.add(job)
+        if key in clash:
+            notes.append(f"item 5 attempts disagree at 0x{code:02X} `{proc}`")
+        return f, key not in clash and code not in unbound
 
-def item5(run: Path, cal_code: int) -> tuple[list[str], dict]:
-    """Rows 2 / 3 from every item5* directory; an `item5-c<code>-*` re-run directory (`item5-c00-2400n`, a longer
-    transient for the slow 0x00 code; `item5-c80`, the members whose first fleet jobs never launched) replaces the
-    first envelopes of `item5/` for that code."""
-    envs = reports(run / "item5", ITEM5_RE)
-    for d in sorted(run.glob("item5-c*")):
-        if d.is_dir():
-            envs.update(reports(d, ITEM5_RE))
-    if not envs:
-        return ["| point | f (MHz) | against | verdict |", "|---|---|---|---|", "| no item5 measurements | - | - | - |"], envs
+    def check(ok: bool, *got) -> str:
+        return verdict(ok if all(f is not None and sound for f, sound in got) else None)
 
-    def get(code: int, vdd: float, proc: str, t: float):
-        r = envs.get(f"request_c{code:02x}_v{round(vdd * 10)}")
-        if r is None:
-            return None
-        return next((fosc(c) for c in r["corners"] if c["process"] == proc and c["temperature_c"] == t), None)
-
-    lo, hi = get(0x00, 3.3, "tt", 27.0), get(0xFF, 3.3, "tt", 27.0)
-    fc, fn = get(cal_code, 3.3, "tt", 27.0), get(cal_code + 1, 3.3, "tt", 27.0)
-    step = None if fc is None or fn is None or fc == 0 else (fn - fc) / fc * 100.0
-    ref = get(0x80, 3.3, "tt", 27.0)
-    devs = {p: (get(0x80, 3.3, p, 27.0) - ref) / ref * 100.0 for p in ALL_PROCS
-            if ref and get(0x80, 3.3, p, 27.0) is not None}
-    worst = max(devs, key=lambda p: abs(devs[p])) if devs else None
+    lo, hi = get(0x00, "tt"), get(0xFF, "tt")
+    fc = get(cal_code, "tt")
+    fn = get(None if cal_code is None else cal_code + 1, "tt")
+    step = None if fc[0] is None or fn[0] is None else fn[0] - fc[0]
+    codes = "-" if cal_code is None else f"0x{cal_code:02X} -> 0x{cal_code + 1:02X}"
     lines = ["| row | point (27 C / 3.3 V) | measured | ratified | verdict |", "|---|---|---|---|---|",
-             f"| 2 | `tt` f(0x00) | {mhz(lo)} MHz | <= {ROW2_LO / 1e6:.1f} MHz | "
-             f"{verdict(None if lo is None else lo <= ROW2_LO)} |",
-             f"| 2 | `tt` f(0xFF) | {mhz(hi)} MHz | >= {ROW2_HI / 1e6:.1f} MHz | "
-             f"{verdict(None if hi is None else hi >= ROW2_HI)} |",
-             f"| 2 | `tt` step 0x{cal_code:02X} -> 0x{cal_code + 1:02X} | {mhz(fc)} -> {mhz(fn)} MHz, "
-             f"{signed(step, '{:+.3f}')} %/code | <= {ROW2_STEP_PCT} %/code | "
-             f"{verdict(None if step is None else abs(step) <= ROW2_STEP_PCT)} |"]
+             f"| 2 | `tt` f(0x00) | {mhz(lo[0])} MHz | <= {ROW2_LO / 1e6:.1f} MHz | "
+             f"{check(lo[0] is not None and lo[0] <= ROW2_LO, lo)} |",
+             f"| 2 | `tt` f(0xFF) | {mhz(hi[0])} MHz | >= {ROW2_HI / 1e6:.1f} MHz | "
+             f"{check(hi[0] is not None and hi[0] >= ROW2_HI, hi)} |",
+             f"| 2 | `tt` step {codes} | {mhz(fc[0])} -> {mhz(fn[0])} MHz, "
+             f"{signed(None if step is None else step / 1e3, '{:+.3f}')} kHz/code "
+             f"({signed(None if step is None else step / TARGET_HZ * 100, '{:+.3f}')} % of 48 MHz) | "
+             f"<= {ROW2_STEP_HZ / 1e3:.3f} kHz/code (38.4 MHz / 255) | "
+             f"{check(step is not None and abs(step) <= ROW2_STEP_HZ, fc, fn)} |"]
+    ref = get(0x80, "tt")
+    at80 = {p: get(0x80, p) for p in ALL_PROCS}
+    devs = {p: (f - ref[0]) / ref[0] * 100.0 for p, (f, _) in at80.items() if ref[0] and f is not None}
+    worst = max(devs, key=lambda p: abs(devs[p])) if devs else None
     for p in ALL_PROCS:
-        lines.append(f"| 3 | `0x80` `{p}` vs `tt` ({mhz(ref)} MHz) | {signed(devs.get(p), '{:+.2f}')} % | +/-{ROW3_PCT:g} % | "
-                     f"{verdict(None if p not in devs else abs(devs[p]) <= ROW3_PCT)} |")
+        lines.append(f"| 3 | `0x80` `{p}` vs `tt` ({mhz(ref[0])} MHz) | {signed(devs.get(p), '{:+.2f}')} % | +/-{ROW3_PCT:g} % | "
+                     f"{check(p in devs and abs(devs[p]) <= ROW3_PCT, ref, at80[p])} |")
     lines.append(f"| 3 | `0x80` worst of {len(devs)} of 7 processes | `{worst}` {signed(devs.get(worst), '{:+.2f}')} % | "
-                 f"+/-{ROW3_PCT:g} % | {verdict(None if len(devs) < 7 else abs(devs[worst]) <= ROW3_PCT)} |")
-    return lines, envs
+                 f"+/-{ROW3_PCT:g} % | {check(len(devs) == 7 and abs(devs[worst]) <= ROW3_PCT, ref, *at80.values())} |")
+    return lines, found, jobs, list(dict.fromkeys(notes))
+
+
+def job_table(found: list[dict], used: set) -> list[str]:
+    """One line per fleet job; a report copied into a second directory is the same job."""
+    by_job = {}
+    for x in found:
+        by_job.setdefault(x["job"], []).append(x)
+    lines = ["| set(s) | request | job | instance | runner / client klt | status | supplied a graded value |",
+             "|---|---|---|---|---|---|---|"]
+    for job, xs in by_job.items():
+        r = xs[0]["report"]
+        rem = (r.get("environment") or {}).get("remote") or {}
+        sets = ", ".join(f"`{x['set']}`" for x in xs)
+        lines.append(f"| {sets} | `{xs[0]['stem']}` | `{job}` | {rem.get('instance_type', '-')} | "
+                     f"{rem.get('runner_klt_version', '-')} / {rem.get('client_klt_version', '-')} | {r.get('status')} | "
+                     f"{'yes' if job in used else 'no'} |")
+    return lines
 
 
 def main() -> None:
@@ -282,15 +370,15 @@ def main() -> None:
               ("raw SPICE", spice_hash, rep["netlist_sha256"] == spice_hash),
               ("as-drawn deck (pin order only)", deck_hash, deck_hash == EXPECTED_DECK)]
 
-    _, calib_lines, nearest, calib_envs = calib(run)
-    codes = held_codes(run, cli)
-    f, stage_envs, stage_lines = stage(run, codes)
-    # the item-5 calibration code is the one whose request declares the row-8 Iq limit on iq_run_ua (gen_requests.py)
-    cal_code = codes.get("tt", 0)
-    for req in sorted((run / "item5").glob("request_*.json")):
-        if any(m["name"] == "iq_run_ua" and m.get("limits") for m in json.loads(req.read_text())["measurements"]):
-            cal_code = int(req.stem[len("request_c"):len("request_c") + 2], 16)
-    item5_lines, item5_envs = item5(run, cal_code)
+    calib_lines, nearest, calibrated, calib_found, calib_used, calib_notes = calib(run)
+    stage_lines, stage_found, stage_used, stage_notes, held = stage(run, calibrated)
+    for proc, code in (cli or {}).items():
+        if held.get(proc) and code not in held[proc]:
+            sys.exit(f"--codes {proc}=0x{code:02X} disagrees with the stage bench "
+                     f"({', '.join(f'0x{c:02X}' for c in sorted(held[proc]))})")
+    item5_lines, item5_found, item5_used, item5_notes = item5(run, calibrated.get("tt"))
+    sup_lines, sup_found, sup_used, sup_notes = supplementary(run)
+    notes = calib_notes + stage_notes + sup_notes + item5_notes
 
     out = [f"# Rows 1-4 on the as-drawn high-sheet resistors: `{run.name}`", "",
            "Generated by `sim/row4-hres/summarize.py` (issue #676) from the `klt sim` batch-set envelopes under this "
@@ -303,22 +391,27 @@ def main() -> None:
         out.append(f"| {name} | `{h}` | {'verified' if ok else '**MISMATCH**'} ({against}) |")
     out += ["", "Extraction report: `sim/pvt-postlayout/results/20261226T045955Z-extract/rcosc_top.pex.extract.json`. "
             "Calibration codes nearest 48 MHz: " + ", ".join(f"{p} 0x{c:02X}" for p, c in nearest.items()) + ". "
-            "Held by the stage set: " + ", ".join(f"{p} 0x{c:02X}" for p, c in codes.items()) + ".", "",
+            "Held by the stage set: " + ", ".join(
+                f"{p} " + "/".join(f"0x{c:02X}" for c in sorted(cs)) for p, cs in held.items() if cs) + ".", "",
             "## Row 1: calibration at 27 C / 3.3 V", "", *calib_lines, "",
             f"## Row 4: each die's held code at 27 C over 3.0 / 3.3 / 3.6 V (48 MHz reference; limits {ROW4_LO} % / {ROW4_HI:+.1f} %, span {ROW4_SPAN_PT} pt)", "",
             "Margins are signed: positive is inside the limit. The span is relative to the same die's 3.3 V frequency.", "",
             *stage_lines, "",
             "Full stage grid (3 dies x 3 supplies x -40 / 27 / 85 C): `stage/table.md` (`stage-2/` holds the four members "
             "re-run after their first fleet jobs never launched).", ""]
-    sup_lines, sup_envs = supplementary(run)
     if sup_lines:
         out += ["### Supplementary: a neighbouring code of one die (not the calibration code)", "", *ROW4_HEADER, *sup_lines, ""]
-    out += [f"## Rows 2 / 3 at 27 C / 3.3 V (tt calibration code 0x{cal_code:02X}; one code held across processes)", "",
-            *item5_lines, "",
-            "## Fleet jobs", ""]
-    for name, e in (("calibration", calib_envs), ("stage", stage_envs), ("stage, neighbouring code", sup_envs), ("item 5", item5_envs)):
-        if e:
-            out += [f"### {name} ({len(e)} envelopes)", "", *job_table(e), ""]
+    tt_code = "-" if "tt" not in calibrated else f"0x{calibrated['tt']:02X}"
+    out += [f"## Rows 2 / 3 at 27 C / 3.3 V (tt calibration code {tt_code}; one code held across processes)", "",
+            *item5_lines, ""]
+    if notes:
+        out += ["## Incomplete or inconsistent evidence", "", *[f"- {n}" for n in notes], ""]
+    every = calib_found + stage_found + sup_found + item5_found
+    out += [f"## Fleet jobs ({len({x['job'] for x in every})} distinct jobs with a report)", ""]
+    for name, found, used in (("calibration", calib_found, calib_used), ("stage", stage_found, stage_used),
+                              ("stage, neighbouring code", sup_found, sup_used), ("item 5", item5_found, item5_used)):
+        if found:
+            out += [f"### {name}", "", *job_table(found, used), ""]
     (run / "summary.md").write_text("\n".join(out) + "\n")
     print("\n".join(out))
 

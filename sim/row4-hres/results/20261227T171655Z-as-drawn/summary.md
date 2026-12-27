@@ -44,7 +44,7 @@ Full stage grid (3 dies x 3 supplies x -40 / 27 / 85 C): `stage/table.md` (`stag
 |---|---|---|---|---|
 | 2 | `tt` f(0x00) | 19.869 MHz | <= 28.8 MHz | pass |
 | 2 | `tt` f(0xFF) | 96.559 MHz | >= 67.2 MHz | pass |
-| 2 | `tt` step 0xD4 -> 0xD5 | 47.938 -> 48.766 MHz, +1.726 %/code | <= 0.314 %/code | **FAIL** |
+| 2 | `tt` step 0xD4 -> 0xD5 | 47.938 -> 48.766 MHz, +827.401 kHz/code (+1.724 % of 48 MHz) | <= 150.588 kHz/code (38.4 MHz / 255) | **FAIL** |
 | 3 | `0x80` `tt` vs `tt` (27.387 MHz) | +0.00 % | +/-35 % | pass |
 | 3 | `0x80` `ff` vs `tt` (27.387 MHz) | +29.09 % | +/-35 % | pass |
 | 3 | `0x80` `ss` vs `tt` (27.387 MHz) | -19.76 % | +/-35 % | pass |
@@ -54,54 +54,55 @@ Full stage grid (3 dies x 3 supplies x -40 / 27 / 85 C): `stage/table.md` (`stag
 | 3 | `0x80` `rc_s` vs `tt` (27.387 MHz) | -18.07 % | +/-35 % | pass |
 | 3 | `0x80` worst of 7 of 7 processes | `ff` +29.09 % | +/-35 % | pass |
 
-## Fleet jobs
+## Fleet jobs (30 distinct jobs with a report)
 
-### calibration (2 envelopes)
+### calibration
 
-| request | job | instance | runner / client klt | status |
-|---|---|---|---|---|
-| `request_ff_cAC` | `klt-sim-356d08368f28` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_calib` | `klt-sim-c1d01303be8c` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
+| set(s) | request | job | instance | runner / client klt | status | supplied a graded value |
+|---|---|---|---|---|---|---|
+| `calib` | `request_ff_cAC` | `klt-sim-356d08368f28` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | no |
+| `calib-sweep` | `request_calib` | `klt-sim-c1d01303be8c` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
 
-### stage (9 envelopes)
+### stage
 
-| request | job | instance | runner / client klt | status |
-|---|---|---|---|---|
-| `request_ff_v30` | `klt-sim-2040b8c9982c` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_ff_v33` | `klt-sim-38be8038f162` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_ff_v36` | `klt-sim-0f24d43eea4a` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_ss_v30` | `klt-sim-b833836c830e` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_ss_v33` | `klt-sim-17f208bee48a` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_ss_v36` | `klt-sim-fc617be607e4` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_tt_v30` | `klt-sim-be204fa0189a` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_tt_v33` | `klt-sim-91845eb1a55e` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_tt_v36` | `klt-sim-23618cd35b9f` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
+| set(s) | request | job | instance | runner / client klt | status | supplied a graded value |
+|---|---|---|---|---|---|---|
+| `stage` | `request_tt_v30` | `klt-sim-be204fa0189a` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `stage` | `request_tt_v33` | `klt-sim-91845eb1a55e` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `stage` | `request_tt_v36` | `klt-sim-23618cd35b9f` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `stage`, `stage-2` | `request_ff_v30` | `klt-sim-2040b8c9982c` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `stage`, `stage-2` | `request_ff_v33` | `klt-sim-38be8038f162` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `stage` | `request_ff_v36` | `klt-sim-0f24d43eea4a` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `stage`, `stage-2` | `request_ss_v30` | `klt-sim-b833836c830e` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `stage` | `request_ss_v33` | `klt-sim-17f208bee48a` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `stage`, `stage-2` | `request_ss_v36` | `klt-sim-fc617be607e4` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
 
-### stage, neighbouring code (3 envelopes)
+### stage, neighbouring code
 
-| request | job | instance | runner / client klt | status |
-|---|---|---|---|---|
-| `request_ss_v30` | `klt-sim-255186b542b4` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_ss_v33` | `klt-sim-fadb78c450d2` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_ss_v36` | `klt-sim-537076dafb69` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
+| set(s) | request | job | instance | runner / client klt | status | supplied a graded value |
+|---|---|---|---|---|---|---|
+| `stage-ss-E8` | `request_ss_v30` | `klt-sim-255186b542b4` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `stage-ss-E8` | `request_ss_v33` | `klt-sim-fadb78c450d2` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `stage-ss-E8` | `request_ss_v36` | `klt-sim-537076dafb69` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
 
-### item 5 (15 envelopes)
+### item 5
 
-| request | job | instance | runner / client klt | status |
-|---|---|---|---|---|
-| `request_c00_v33` | `klt-sim-6282b1686cbf` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_cd4_v30` | `klt-sim-20da8557b922` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | fail |
-| `request_cd4_v33` | `klt-sim-9ffd88971ca1` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | fail |
-| `request_cd4_v36` | `klt-sim-770ac78cd895` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | fail |
-| `request_cd5_v30` | `klt-sim-07a0151eb57b` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_cd5_v33` | `klt-sim-f2a52d328dd7` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_cd5_v36` | `klt-sim-4d5afc4c2edf` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_cff_v30` | `klt-sim-334545157aff` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_cff_v33` | `klt-sim-356b25e5101f` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_cff_v36` | `klt-sim-bc76c65f877a` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_c00_v30` | `klt-sim-10c7b06e2598` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_c00_v36` | `klt-sim-947a7b4f58c8` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_c80_v30` | `klt-sim-135a73b5bd08` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_c80_v33` | `klt-sim-630996e66759` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
-| `request_c80_v36` | `klt-sim-19b027675287` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass |
+| set(s) | request | job | instance | runner / client klt | status | supplied a graded value |
+|---|---|---|---|---|---|---|
+| `item5` | `request_c00_v33` | `klt-sim-092df4eee1e5` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | error | no |
+| `item5` | `request_cd4_v30` | `klt-sim-20da8557b922` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | fail | no |
+| `item5` | `request_cd4_v33` | `klt-sim-9ffd88971ca1` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | fail | yes |
+| `item5` | `request_cd4_v36` | `klt-sim-770ac78cd895` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | fail | no |
+| `item5` | `request_cd5_v30` | `klt-sim-07a0151eb57b` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | no |
+| `item5` | `request_cd5_v33` | `klt-sim-f2a52d328dd7` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `item5` | `request_cd5_v36` | `klt-sim-4d5afc4c2edf` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | no |
+| `item5` | `request_cff_v30` | `klt-sim-334545157aff` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | no |
+| `item5` | `request_cff_v33` | `klt-sim-356b25e5101f` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `item5` | `request_cff_v36` | `klt-sim-bc76c65f877a` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | no |
+| `item5-c00-2400n` | `request_c00_v30` | `klt-sim-10c7b06e2598` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | no |
+| `item5-c00-2400n` | `request_c00_v33` | `klt-sim-6282b1686cbf` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `item5-c00-2400n` | `request_c00_v36` | `klt-sim-947a7b4f58c8` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | no |
+| `item5-c80` | `request_c80_v30` | `klt-sim-135a73b5bd08` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | no |
+| `item5-c80` | `request_c80_v33` | `klt-sim-630996e66759` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | yes |
+| `item5-c80` | `request_c80_v36` | `klt-sim-19b027675287` | m6i.4xlarge | 0.10.0 / 0.10.14.dev1239+ga53d10ccab03 | pass | no |
 

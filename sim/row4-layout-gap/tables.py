@@ -45,6 +45,7 @@ def calib(run: Path) -> None:
         new.setdefault(key, hz)
     requested = [(m.group(1), int(p.stem[-2:], 16)) for p in run.glob("request_*.json")
                  if (m := T.re.fullmatch(T.CALIB_RE, p.stem))] + sweep_requested
+    requested = sorted(set(requested) | set(new))   # old report-only runs keep no request files
     if not requested:
         sys.exit(f"No calibration requests in {run}")
     lines = ["| die | code -> f (MHz), 27 C / 3.3 V | nearest 48 MHz |", "|---|---|---|"]

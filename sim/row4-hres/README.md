@@ -19,9 +19,12 @@ boundary condition. The supply-tap map uses the raw deck.
 ## Results on the committed GDS (2026-12-27)
 
 All numbers are from [results/20261227T171655Z-as-drawn/](results/20261227T171655Z-as-drawn/summary.md) on the
-Spot fleet (29 `klt sim` jobs, runner klt 0.10.0, m6i.4xlarge; requests, receipts and envelopes kept per set).
-Every point that overlaps the [#693 sweep](../pvt-postlayout/results/20261226T071133Z-klt-trim/) of the same raw
-SPICE reads the same frequency to four decimals (e.g. `tt` / 0xD4 / 27 C / 3.3 V = 47.9401 MHz in both).
+Spot fleet (30 `klt sim` jobs with a report, runner klt 0.10.0, m6i.4xlarge; requests, receipts and envelopes kept
+per set; the summary's ledger says which supplied each graded value).
+The 15 calibration-sweep points that overlap the [#693 sweep](../pvt-postlayout/results/20261226T071133Z-klt-trim/)
+of the same raw SPICE read the same frequency to four decimals (e.g. `tt` / 0xD4 / 27 C / 3.3 V = 47.9401 MHz in
+both). The other benches differ slightly: `tt` / 0xD4 / 3.0 V reads 47.1272 MHz in the stage set and 47.1240 MHz in
+#693; `tt` / 0xFF / 3.3 V reads 96.5590 MHz in item 5 and 96.5974 MHz in #693.
 
 **Row 1 (48.000 MHz at 27 C / 3.3 V): calibrated on every die, each bracketed by adjacent measured codes.**
 
@@ -41,7 +44,7 @@ edge or ambiguous scan remains: the nearest point of every die has a measured ne
 |---|---|---|---|---|
 | 2 | `tt` f(0x00) | 19.869 MHz | ≤ 28.8 MHz | pass |
 | 2 | `tt` f(0xFF) | 96.559 MHz | ≥ 67.2 MHz | pass |
-| 2 | `tt` step 0xD4 → 0xD5 | 47.938 → 48.766 MHz, **+1.726 %/code** | ≤ 0.314 %/code | **FAIL** |
+| 2 | `tt` step 0xD4 → 0xD5 | 47.938 → 48.766 MHz, **+827.4 kHz/code** (+1.724 % of 48 MHz) | ≤ 150.588 kHz/code (38.4 MHz / 255, DR-0003) | **FAIL** |
 | 3 | `0x80` spread vs `tt` (27.387 MHz) | `ff` +29.09, `rc_f` +26.47, `fs` +1.39, `sf` −1.69, `rc_s` −18.07, `ss` −19.76 % | ±35 % | pass (worst `ff` +29.09 %) |
 
 Row 2's step is the per-code step at the calibration code; the #693 four-code means near 48 MHz (1.2–2.2 %/code)
@@ -61,7 +64,9 @@ neighbouring code does not rescue it: at `ss` 0xE8 ([stage-ss-E8/](results/20261
 3.0 V reads 45.547 MHz (−5.11 %, 2.21 pt outside) with a 4.77 pt span, and 0xEA is already +2.12 % at 3.3 V. At
 0xE9 the span (−2.66 / +2.27 % of f(3.3 V)) is wider than the 4.9 pt window, so no calibration frequency satisfies
 both limits; at 0xE8 the span fits but leaves a 0.13 %-wide band for f(3.3 V), and the codes step 2.5 % between
-0xE8 and 0xE9. **No `ss` trim code holds row 4 on this deck**; the 0xE9 miss is the smaller one. Row 5 figures
+0xE8 and 0xE9. **Neither measured `ss` code, 0xE8 or 0xE9, holds row 4 on this deck**; the 0xE9 miss is the
+smaller one. This does not rule out every code: the trim is nonmonotonic, and 0xE7 reads 46.861 MHz at 3.3 V (inside
+the window) with neither supply endpoint measured in these campaigns. Row 5 figures
 from the same set: `ff` 85 C / 3.0 V +2.37 pt (limit +8.8), `ff` −40 C / 3.0 V −6.49 pt (limit −10.8). Full grid:
 [stage/table.md](results/20261227T171655Z-as-drawn/stage/table.md).
 
@@ -156,7 +161,7 @@ benches. The expected deck SHA-256 is
 `454c5002332353cbd3123c1af14fc726512ce3cb43b0145a5f5735e6614a1498`.
 
 Start the 27 °C, 3.3 V calibration from the codes the [#693 sweep](../pvt-postlayout/results/20261226T071133Z-klt-trim/summary.md)
-reads on the same raw SPICE (it and these benches agree to four decimals). These are scan centers only. Require
+reads on the same raw SPICE (it and the calibration sweep agree to four decimals at their 15 shared points). These are scan centers only. Require
 an exact 48 MHz hit or two adjacent measured codes bracketing 48 MHz for each die. Extend the scan
 in a fresh directory if the nearest point is at an edge, if a bracket
 has missing codes or if a carry leaves another candidate branch unresolved.
@@ -216,7 +221,10 @@ python3 -I sim/row4-hres/summarize.py "$run"
 A member the fleet leaves `pending` past `--wait-for-capacity` ends as `not_launched` and holds its launch
 reservation: cancel it (`klt sim <request> --backend batch --cancel <job id>`), copy the request into a fresh
 `<set>-<n>/` directory and submit that; never resubmit into a directory that was already submitted. `summarize.py`
-reads every `calib*`, `stage` / `stage-<n>` and `item5` / `item5-c*` directory of a run and writes `summary.md`
+reads every `calib*`, `stage` / `stage-<n>` and `item5` / `item5-c*` directory of a run and merges them point by
+point. It binds each report to the bench and deck hashes its worker recorded, and grades a row `incomplete` when
+evidence is missing or inconsistent (for example a re-run at a code other than the calibrated one). It writes
+`summary.md`
 with the GDS, SPICE and deck hashes, the rows 1–4 tables with their signed margins, the misses, and every job id.
 
 Keep the receipts and corner reports with the new run. Report the calibrated
@@ -225,7 +233,7 @@ signed margins to the −2.9 % and +2.0 % limits using 48 MHz as the reference.
 The stage table uses the same die's 3.3 V calibration frequency for its
 4.9-point span screen. At 3.3 V and 27 °C, report the
 `tt` trim endpoints against 28.8 and 67.2 MHz, the signed step to the
-adjacent code against 0.314 %/code, and the `0x80` spread across all seven
+adjacent code against 38.4 MHz / 255 per code (150.588 kHz), and the `0x80` spread across all seven
 process corners relative to `tt` against ±35 %. Record missing frequencies
 and measured misses explicitly.
 
