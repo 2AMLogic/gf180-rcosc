@@ -153,9 +153,43 @@ def test_the_report_must_pin_the_gds_and_pass(tmp_path):
     assert "the report lists pin entries that are not drawn: ['clk']" in errors
 
     failed = tmp_path / "failed.json"
-    failed.write_text(json.dumps({**good, "self_check": {"status": "fail"}}))
-    errors, _ = _run(report=failed)
-    assert "the report's self_check is not pass: {'status': 'fail'}" in errors
+    for defect, named in (
+            ({"self_check": {"status": "fail"}}, "the report's self_check is not pass: {'status': 'fail'}"),
+            ({"self_check": {"findings": []}}, "the report's self_check is not pass: {'findings': []}"),
+            ({"power_pins": {"status": "fail", "findings": ["vdd"]}},
+             "the report's power_pins is not pass: {'status': 'fail', 'findings': ['vdd']}"),
+            ({"unroutable_pins": ["clk"]}, "the report lists unroutable pins: ['clk']"),
+            ({"warnings": ["a stub"]}, "the report carries warnings: ['a stub']"),
+            ({"symmetry": ["X"]}, "the report's symmetry ['X'] differs from the LEF's"),
+    ):
+        failed.write_text(json.dumps({**good, **defect}))
+        errors, _ = _run(report=failed)
+        assert named in errors, defect
+
+
+@pytest.mark.parametrize("key", sorted(check_lef.REPORT_FIELDS))
+def test_every_verdict_field_must_be_present(tmp_path, key):
+    """A missing field is a defect, not a verdict that happens to pass: here,
+    not in views/lef-abstract.sh, is the report's contract read (issue #707)."""
+    good = json.loads((HERE / "rcosc_top.lef-abstract.json").read_text())
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({k: v for k, v in good.items() if k != key}))
+    errors, summary = _run(report=report)
+    assert summary is None
+    assert f"the report has no '{key}' field" in errors
+
+    report.write_text(json.dumps({**good, key: None}))
+    assert f"the report's {key} is None, expected {check_lef.REPORT_FIELDS[key].__name__}" in _run(report=report)[0]
+
+
+def test_the_report_counts_what_it_lists(tmp_path):
+    good = json.loads((HERE / "rcosc_top.lef-abstract.json").read_text())
+    assert (good["pin_count"], good["obs_shape_count"]) == (13, 357)
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({**good, "pin_count": 12}))
+    assert _run(report=report)[0] == ["the report's pin_count is 12, but it lists 13 pin entries"]
+    report.write_text(json.dumps({**good, "obs_shape_count": 356}))
+    assert _run(report=report)[0] == ["the report's obs_shape_count is 356, the LEF draws 357 OBS shapes"]
 
 
 def test_the_readme_must_restate_the_view(tmp_path):

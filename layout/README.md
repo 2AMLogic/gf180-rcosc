@@ -168,10 +168,13 @@ layout/
     rcosc_top.lef-abstract.json
                          that run's report (verdicts; pins the GDS's sha256)
     lef-abstract.sh      regen: rewrite the view; check: regenerate, compare
-                         and verify (under its own klt pin)
-    check_lef.py        the view against the GDS, the descriptor, the report
-                         and this file's restated facts (no PDK, no klt; CI)
+                         and verify (under its own klt pin); reads no report
+                         verdict itself (issue #707)
+    check_lef.py        the view against the GDS, the descriptor, the report's
+                         verdicts and this file's restated facts (no PDK, no
+                         klt; CI)
     test_check_lef.py   offline tests of check_lef.py
+    test_lef_abstract.py offline tests of lef-abstract.sh on a stub generator
 ```
 
 ## Reproducing
@@ -1042,10 +1045,15 @@ layout/views/lef-abstract.sh                 # check: regenerate, compare, verif
 layout/views/lef-abstract.sh regen           # rewrite views/rcosc_top.lef and its report
 uv run --no-project --with klayout python3 -I layout/views/check_lef.py
 python3 -I -m pytest -p no:cacheprovider layout/views/test_check_lef.py
+python3 -I -m pytest -p no:cacheprovider layout/views/test_lef_abstract.py
 ```
 
 `layout/run_checks.sh` runs the check as its last step. The view's `klt` pin
 is `LEF_KLT_VERSION` in `views/lef-abstract.sh`: a build whose `lef-abstract`
 writes `FOREIGN` with the GDS frame shift (klayout-tools#9153), which the
-geometry and ERC pins in `run_checks.sh` predate. The last line needs the
-`klayout` module installed.
+geometry and ERC pins in `run_checks.sh` predate. The last two lines need the
+`klayout` module installed. The report's verdicts -- every entry drawn and
+routable, no warning, `self_check` and `power_pins` passing -- are read by
+`check_lef.py` alone (issue #707): `check` compares the committed report with
+the regeneration first, so the committed report passing is the regeneration
+passing, and `regen` says it wrote the view only once the checker passes.

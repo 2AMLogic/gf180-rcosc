@@ -15,7 +15,10 @@
 # committed GDS through the committed socket descriptor, so every PIN and OBS
 # coordinate is drawn metal. layout/views/check_lef.py then re-reads the
 # result against the GDS, the descriptor and layout/README.md without the
-# PDK or klt, which is the half CI runs.
+# PDK or klt, which is the half CI runs. It is also the one place the
+# report's verdicts are read (issue #707): `check` compares the committed
+# report with the regeneration first, so the committed report passing is the
+# regeneration passing; `regen` runs the checker on the report just written.
 set -euo pipefail
 
 VIEWS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -73,46 +76,11 @@ generate() { # lef_out report_out
   fi
 }
 
-# Every verdict the report must carry for the LEF to be an abstract a router
-# can use: each descriptor entry found on drawn metal (an unroutable entry has
-# no PORT at all), no synthesized placeholder, the file's own structural
-# self-check, and the supply-pin verdict. Prints one line; exits 1 naming
-# anything that does not hold.
-require_verdicts() { # report
-  python3 - "$1" "$LEF_SYMMETRY" <<'EOF'
-import json
-import sys
-
-report = json.load(open(sys.argv[1]))
-problems = []
-if report["symmetry"] != sys.argv[2].split():
-    problems.append(f"symmetry {report['symmetry']}, expected {sys.argv[2]!r}")
-if report["unroutable_pins"]:
-    problems.append(f"unroutable_pins is not empty: {report['unroutable_pins']}")
-undrawn = [pin["name"] for pin in report["pins"] if pin["geometry_source"] != "drawn"]
-if undrawn:
-    problems.append(f"{len(undrawn)} pin entry(ies) not drawn, e.g. {undrawn[:6]}")
-if report["warnings"]:
-    problems.append(f"warnings: {report['warnings'][:3]}")
-if report["self_check"]["status"] != "pass":
-    problems.append(f"self_check: {report['self_check']}")
-if report["power_pins"]["status"] != "pass":
-    problems.append(f"power_pins: {report['power_pins']}")
-print(f"lef-abstract report: {report['pin_count']} pin entries, {report['obs_shape_count']} OBS shapes, "
-      f"unroutable_pins {report['unroutable_pins']}, warnings {len(report['warnings'])}, "
-      f"self_check {report['self_check']['status']}, power_pins {report['power_pins']['status']}")
-for problem in problems:
-    print("ERROR: " + problem)
-sys.exit(1 if problems else 0)
-EOF
-}
-
 case "$MODE" in
   check)
     WORK="$(mktemp -d)"
     trap 'rm -rf "$WORK"' EXIT
     generate "$WORK/rcosc_top.lef" "$WORK/rcosc_top.lef-abstract.json"
-    require_verdicts "$WORK/rcosc_top.lef-abstract.json"
 
     echo "== rcosc_top: LEF abstract (regenerated vs committed) =="
     if cmp -s "$WORK/rcosc_top.lef" "$LEF"; then
@@ -124,6 +92,10 @@ case "$MODE" in
       diff "$WORK/rcosc_top.lef" "$LEF" | head -40 >&2
       exit 1
     fi
+    # A key one report has and the other lacks is drift too: a verdict that is
+    # missing and the same verdict as JSON null must not compare equal. Every
+    # verdict field is compared here, so the checker's verdict on the
+    # committed report below is its verdict on the regeneration.
     if python3 - "$WORK/rcosc_top.lef-abstract.json" "$REPORT" "$HOST_REPORT_FIELDS" <<'EOF'
 import json
 import sys
@@ -132,9 +104,13 @@ fresh = json.load(open(sys.argv[1]))
 committed = json.load(open(sys.argv[2]))
 host = set(json.loads("[" + sys.argv[3] + "]"))
 drift = sorted(k for k in set(fresh) | set(committed)
-               if k not in host and fresh.get(k) != committed.get(k))
+               if k not in host and (k not in fresh or k not in committed
+                                     or fresh[k] != committed[k]))
 for key in drift:
-    print(f"ERROR: {sys.argv[2]}: {key} differs from a fresh regeneration", file=sys.stderr)
+    how = ("is missing from a fresh regeneration" if key not in fresh else
+           "is missing from the committed report" if key not in committed else
+           "differs from a fresh regeneration")
+    print(f"ERROR: {sys.argv[2]}: {key} {how}", file=sys.stderr)
 sys.exit(1 if drift else 0)
 EOF
     then
@@ -142,15 +118,14 @@ EOF
     else
       exit 1
     fi
+    "${LEF_PY[@]}" "$VIEWS_DIR/check_lef.py"
     ;;
   regen)
     generate "$LEF" "$REPORT"
-    require_verdicts "$REPORT"
+    "${LEF_PY[@]}" "$VIEWS_DIR/check_lef.py"
     echo "wrote $LEF and $REPORT"
     ;;
   *)
     usage "$MODE"
     ;;
 esac
-
-"${LEF_PY[@]}" "$VIEWS_DIR/check_lef.py"

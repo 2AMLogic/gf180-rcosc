@@ -24,8 +24,14 @@ committed ``layout/cells/rcosc_top.gds``, written through
   signal pin carrying an entry without a label, or a supply pin without
   exactly one such entry (its strap landing);
 * ``rcosc_top.lef-abstract.json`` not pinning the sha256 of the committed
-  GDS, not carrying the passing verdicts, or reporting ``PORT`` rectangles
-  that differ from the LEF's;
+  GDS; lacking a field its verdicts and counts are read from (a missing or
+  null field is a defect, never a verdict that happens to pass) or carrying
+  one that is not a pass: an unroutable pin, an entry not drawn, a warning,
+  a ``self_check`` or ``power_pins`` that is not ``pass``, a ``symmetry``
+  other than the LEF's, a ``pin_count`` or ``obs_shape_count`` that
+  disagrees with the report's own pins or with the LEF's ``OBS`` shapes; or
+  reporting ``PORT`` rectangles that differ from the LEF's.
+  ``views/lef-abstract.sh`` reads these verdicts nowhere else (issue #707);
 * a fact ``layout/README.md`` restates that differs: the LEF header
   statements, pin labels and metal extents, free tracks per routing layer,
   strap ``PORT`` rectangles, well, COMP and implant insets, or the
@@ -73,6 +79,11 @@ KEEP_AWAY_ROWS = {
 }
 IMPLANT_SPACE_UM = 0.400  # PP.2, NP.2
 HEADER_KEYS = ("CLASS", "ORIGIN", "FOREIGN", "SIZE", "SYMMETRY")
+# The generation report's fields that its verdicts and counts are read from,
+# and the type each must have. views/lef-abstract.sh reads them nowhere else
+# (issue #707).
+REPORT_FIELDS = {"symmetry": list, "pins": list, "pin_count": int, "unroutable_pins": list,
+                 "obs_shape_count": int, "warnings": list, "self_check": dict, "power_pins": dict}
 
 
 class LefError(ValueError):
@@ -459,28 +470,41 @@ def validate(lef_path, gds_path, socket_path, report_path, readme_path):
         errors.append(f"LEF layer(s) with no GDS layer mapped to them: {sorted(unmapped)}")
 
     # --- the generation report ---------------------------------------------- #
+    # The verdicts `klt lef-abstract` passes or withholds, read here and
+    # nowhere else: a field that is missing or null is a defect, never a
+    # verdict that happens to pass. Only well-typed fields are read on.
     digest = hashlib.sha256(Path(gds_path).read_bytes()).hexdigest()
-    pinned = report.get("provenance", {}).get("input", {}).get("content_hash")
+    pinned = ((report.get("provenance") or {}).get("input") or {}).get("content_hash")
     if pinned != "sha256:" + digest:
         errors.append(f"the report pins {pinned}, but {Path(gds_path).name} hashes to sha256:{digest}: "
                       "the GDS changed after the view was generated")
-    if report.get("unroutable_pins"):
+    fields = {key: report[key] for key, kind in REPORT_FIELDS.items() if isinstance(report.get(key), kind)}
+    for key, kind in REPORT_FIELDS.items():
+        if key not in fields:
+            errors.append(f"the report has no {key!r} field" if key not in report
+                          else f"the report's {key} is {report[key]!r}, expected {kind.__name__}")
+    if fields.get("unroutable_pins"):
         errors.append(f"the report lists unroutable pins: {report['unroutable_pins']}")
-    if undrawn := [p["name"] for p in report.get("pins", []) if p.get("geometry_source") != "drawn"]:
+    if undrawn := [p["name"] for p in fields.get("pins", []) if p.get("geometry_source") != "drawn"]:
         errors.append(f"the report lists pin entries that are not drawn: {undrawn}")
-    if report.get("warnings"):
+    if fields.get("warnings"):
         errors.append(f"the report carries warnings: {report['warnings'][:3]}")
-    if report.get("self_check", {}).get("status") != "pass":
+    if fields.get("self_check", {}).get("status") != "pass":
         errors.append(f"the report's self_check is not pass: {report.get('self_check')}")
-    if report.get("power_pins", {}).get("status") != "pass":
+    if fields.get("power_pins", {}).get("status") != "pass":
         errors.append(f"the report's power_pins is not pass: {report.get('power_pins')}")
-    if report.get("symmetry") != macro["symmetry"]:
-        errors.append(f"the report's symmetry {report.get('symmetry')} differs from the LEF's")
+    if "symmetry" in fields and fields["symmetry"] != macro["symmetry"]:
+        errors.append(f"the report's symmetry {report['symmetry']} differs from the LEF's")
+    if "pins" in fields and "pin_count" in fields and fields["pin_count"] != len(fields["pins"]):
+        errors.append(f"the report's pin_count is {fields['pin_count']}, but it lists {len(fields['pins'])} pin entries")
+    obs_shapes = sum(len(shapes) for block in macro["obs"] for shapes in block.values())
+    if "obs_shape_count" in fields and fields["obs_shape_count"] != obs_shapes:
+        errors.append(f"the report's obs_shape_count is {fields['obs_shape_count']}, the LEF draws {obs_shapes} OBS shapes")
     lef_ports = [(p["name"], layer, tuple(value))
                  for p in macro["pins"] for port in p["ports"] for layer, shapes in port.items()
                  for kind, value in shapes if kind == "RECT"]
     report_ports = [(p["name"], p["layer"], tuple(value))
-                    for p in report.get("pins", []) for value in p.get("rects_um", [])]
+                    for p in fields.get("pins", []) for value in p.get("rects_um") or []]
     if sorted(lef_ports) != sorted(report_ports):
         errors.append("the report's PORT rectangles differ from the LEF's")
 
@@ -545,8 +569,9 @@ def validate(lef_path, gds_path, socket_path, report_path, readme_path):
                 f"FOREIGN {header['FOREIGN']}; SYMMETRY {header['SYMMETRY']}; {len(macro['pins'])} pins, exactly the "
                 f"socket's names, every DIRECTION and USE the socket's, every entry on drawn metal and each name "
                 f"on its GDS label; strap PORTs {strap}; PIN + OBS are exactly the drawn "
-                f"{'/'.join(sorted(ROUTING, key=ROUTING.get))}; the report pins the committed GDS and passes; "
-                f"layout/README.md's restated facts agree")
+                f"{'/'.join(sorted(ROUTING, key=ROUTING.get))}; the report pins the committed GDS and passes "
+                f"({fields['pin_count']} pin entries and {fields['obs_shape_count']} OBS shapes, none unroutable "
+                f"or undrawn, no warning, self_check and power_pins pass); layout/README.md's restated facts agree")
 
 
 def main(argv=None) -> int:
