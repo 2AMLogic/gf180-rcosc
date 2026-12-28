@@ -9,6 +9,18 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #712**: chore(loom): resync installed Loom to v0.20.196
+
+### 2026-12-27
+
+- **PR #711**: sim: measure rows 1-4 on the as-drawn high-sheet resistors (issue #676)
+- **PR #709**: chore(loom): resync installed Loom to v0.20.192
+- **PR #708**: Single-source LEF generation report verdicts in check_lef.py
+- **Issue #676** (closed): layout: high-sheet poly resistor marker, SAB and Pplus geometry violates PDK rules
+- **Issue #707** (closed): Single-source LEF generation report verdicts in check_lef.py
+
 ### 2026-12-26
 
 - **PR #705**: chore(loom): resync installed Loom to v0.20.187
@@ -501,14 +513,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 ### 2026-10-29
 
 - **Issue #59** (closed): README: embed the fleet burndown chart (one line)
-
-### 2026-10-28
-
-- **PR #208**: docs: state graded T1 verdict and missed ratified rows in README status
-- **Issue #207** (closed): T1 status: correct README status and maturity-ladder claim — graded 8/11, items 5/6/7 unmet, two ratified rows missed
-
-### 2026-10-27
-
-- **PR #205**: chore: move signoff and ERC klt pins to 0.8.0
-- **Issue #203** (closed): Bump klayout-tools pin 0.4.0, 0.7.0, 2b1e55e51bb8 → 0.8.0
 
