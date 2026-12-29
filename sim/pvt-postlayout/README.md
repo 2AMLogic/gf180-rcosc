@@ -307,6 +307,11 @@ campaign was refused again on 2026-12-26 (`20261226T065843Z-klt-pex`, above)
 and the trim sweep landed all three VDD legs; the PVT rerun remains open
 under #693 until the fleet admits its launches.
 
+The 2026-12-29 campaign
+[`20261229T062515Z-klt-pex`](results/20261229T062515Z-klt-pex/README.md) got
+part of the grid submitted. Its extraction is byte-identical to the one the
+trim sweep ran on. **Resume that directory instead of starting a fresh one.**
+
 ### Retry the item-7 PVT campaign
 
 The refused campaign recorded zero submitted legs. Its `COMMAND.txt`
