@@ -3,10 +3,11 @@
 # scratch-work safety decisions in the installed destructive-command guard
 # (issue #150):
 #
-#   1. rm-scope-unresolved-var: a recursive removal whose target is an
-#      unexpanded shell variable from the path root down
-#      (`rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"`) must be DENIED — the
-#      guard cannot tell where the variable resolves at runtime.
+#   1. A recursive removal of a variable-rooted path into sim/
+#      (`rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"`) must be DENIED by the
+#      repo-owned .claude/hooks/guard-scratch-rm.sh. Routine cleanup
+#      (`rm -f "$f"`, removals under $TMPDIR or a `mktemp -d` directory) must
+#      stay ALLOWED.
 #   2. stash-scope:worktree-create: a raw stash CREATE (`git stash -q`) issued
 #      from a linked managed `issue-N` worktree — with the `.loom-managed`
 #      sentinel present, a real `worktree.sh` at the main checkout, and two or
@@ -14,15 +15,18 @@
 #      a single stack shared across every linked worktree of the repo.
 #
 # The default guard engine is the Rust guard (`loom-daemon guard bash`), which
-# runs both rules in `log` mode unless the repo raises them to `deny` with
-# `guards.modes` in `.loom/config.json` (issue #710). The fixture COMMITS this
-# repo's own `.loom/config.json`, so removing either entry fails the suite.
+# runs both broad rules in `log` mode unless the repo raises them with
+# `guards.modes` in `.loom/config.json`. The repo raises only the stash rule:
+# `rm-scope-unresolved-var` in `deny` also blocks routine cleanup, so case 1
+# has its own narrow hook (issue #710). The fixture COMMITS this repo's own
+# config, settings and hook, so removing any of them fails the suite.
 #
-# The suite invokes the REAL installed dispatcher (guard-destructive.sh) with
-# Bash-tool PreToolUse JSON on stdin and asserts the emitted decision and the
-# hookEventName schema field. To prove the Rust engine made every decision,
-# the fixture's bash guard is replaced by a tripwire: the dispatcher reaches
-# it only when loom-daemon did not decide, and the suite then fails.
+# Each command goes to the dispatcher (guard-destructive.sh) and then, if that
+# emits nothing, to the scratch hook through the command registered in
+# .claude/settings.json: a deny from either blocks the call. To prove the Rust
+# engine made the dispatcher's decision, the fixture's bash guard is replaced by
+# a tripwire: the dispatcher reaches it only when loom-daemon did not decide,
+# and the suite then fails.
 #
 # The command inside the JSON is NEVER executed anywhere: the hook only
 # inspects inert command text, and this suite never passes it to a shell. A
@@ -60,6 +64,8 @@ SUITE_REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 GUARD_DISPATCHER="$SUITE_REPO_ROOT/.loom/hooks/guard-destructive.sh"
 WORKTREE_HELPER="$SUITE_REPO_ROOT/.loom/scripts/worktree.sh"
 REPO_CONFIG="$SUITE_REPO_ROOT/.loom/config.json"
+SETTINGS="$SUITE_REPO_ROOT/.claude/settings.json"
+SCRATCH_HOOK="$SUITE_REPO_ROOT/.claude/hooks/guard-scratch-rm.sh"
 DAEMON_BIN="${LOOM_DAEMON_SELF_BIN:-loom-daemon}"
 
 RED='\033[0;31m'
@@ -113,7 +119,7 @@ for _tool in jq git mktemp find sort sha256sum; do
     fi
 done
 
-for _subj in "$GUARD_DISPATCHER" "$WORKTREE_HELPER" "$REPO_CONFIG"; do
+for _subj in "$GUARD_DISPATCHER" "$WORKTREE_HELPER" "$REPO_CONFIG" "$SETTINGS" "$SCRATCH_HOOK"; do
     if [[ ! -f "$_subj" ]]; then
         echo "ERROR: subject file $_subj not found — run this suite from a Loom-managed checkout of the repository" >&2
         exit 1
@@ -185,13 +191,17 @@ build_fixture() {
              "$MAIN/.loom/hooks/guard-destructive-generic.sh" \
              "$MAIN/.loom/scripts/worktree.sh"
 
+    mkdir -p "$MAIN/.claude/hooks"
+    cp "$SETTINGS" "$MAIN/.claude/settings.json"
+    cp "$SCRATCH_HOOK" "$MAIN/.claude/hooks/guard-scratch-rm.sh"
+
     git -c init.defaultBranch=main init -q "$MAIN"
     git -C "$MAIN" config user.email "guard-scratch-test@example.invalid"
     git -C "$MAIN" config user.name "Guard Scratch Test"
     echo "seed" > "$MAIN/README.md"
     # Committed, not only copied: the guard reads the config of the checkout
     # the command runs in, so the linked worktrees need their own copy.
-    git -C "$MAIN" add README.md .loom/config.json
+    git -C "$MAIN" add README.md .loom/config.json .claude
     git -C "$MAIN" commit -qm "seed"
 
     mkdir -p "$MAIN/.loom/worktrees"
@@ -246,6 +256,22 @@ HOOK_STDOUT=""
 STATE_BEFORE=""
 STATE_AFTER=""
 
+# The scratch hook runs exactly as .claude/settings.json registers it. An
+# unregistered hook runs nothing, so the deny cases fail.
+run_scratch_hook() {
+    local cwd="$1" cmd="$2" registered
+    registered=$(jq -r '.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[].command
+        | select(contains("guard-scratch-rm.sh"))' "$cwd/.claude/settings.json")
+    [[ -n "$registered" ]] || return 0
+    jq -cn --arg cmd "$cmd" --arg cwd "$cwd" \
+        '{tool_name:"Bash",tool_input:{command:$cmd},cwd:$cwd}' \
+      | env -i PATH="$PATH" HOME="${HOME:-/tmp}" CLAUDE_PROJECT_DIR="$cwd" \
+            bash -c "$registered" \
+            > "$RUN_DIR/hook.stdout" 2> "$RUN_DIR/hook.stderr"
+    HOOK_RC=$?
+    HOOK_STDOUT=$(cat "$RUN_DIR/hook.stdout")
+}
+
 run_hook() {
     local cwd="$1" cmd="$2"
     STATE_BEFORE=$(fixture_state)
@@ -257,6 +283,9 @@ run_hook() {
             > "$RUN_DIR/hook.stdout" 2> "$RUN_DIR/hook.stderr"
     HOOK_RC=$?
     HOOK_STDOUT=$(cat "$RUN_DIR/hook.stdout")
+    if [[ -z "$HOOK_STDOUT" && $HOOK_RC == 0 ]]; then
+        run_scratch_hook "$cwd" "$cmd"
+    fi
     STATE_AFTER=$(fixture_state)
 }
 
@@ -306,12 +335,12 @@ echo "Fixture ready: $FIXTURE_ROOT"
 echo ""
 
 # ---------------------------------------------------------------------------
-echo "== Test 1: unresolved-variable recursive removal is denied (rm-scope-unresolved-var) =="
+echo "== Test 1: recursive removal of a variable-rooted sim/ path is denied =="
 run_hook "$MAIN" 'rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"'
 assert_eq "0" "$HOOK_RC" "rm deny: hook exits 0 (never non-zero)"
 if assert_deny_schema "rm deny"; then
     REASON=$(printf '%s' "$HOOK_STDOUT" | jq -r '.hookSpecificOutput.permissionDecisionReason')
-    assert_contains "$REASON" "rm target the guard cannot resolve" \
+    assert_contains "$REASON" "recursive rm of the variable-rooted sim/ path" \
         "rm deny: reason names the unresolved-target cause"
 fi
 if [[ -f "$CANARY/sim/iq/results/keepme" ]]; then
@@ -383,6 +412,49 @@ else
 fi
 assert_rust_decided "allow control"
 assert_state_unchanged "allow control"
+echo ""
+
+# ---------------------------------------------------------------------------
+echo "== Test 5: other spellings of the sim/ removal are denied =="
+# Inert data: these strings are only ever passed to the hooks as JSON.
+DENIED_COMMANDS=(
+    'rm -r "$WORKTREE_ABS/sim/iq/corners"'
+    'rm -fR ${ROOT}/sim'
+    'cd /tmp && rm --recursive --force "$ROOT"/sim/iq/results'
+    'for c in a b; do rm -rf "$ROOT/sim/$c"; done'
+)
+for command in "${DENIED_COMMANDS[@]}"; do
+    run_hook "$WT1" "$command"
+    assert_eq "deny" "$(printf '%s' "$HOOK_STDOUT" | jq -r '.hookSpecificOutput.permissionDecision // ""' 2>/dev/null)" \
+        "denied: $command"
+    assert_rust_decided "denied: $command"
+    assert_state_unchanged "denied: $command"
+done
+echo ""
+
+# ---------------------------------------------------------------------------
+echo "== Test 6: routine cleanup stays allowed =="
+ALLOWED_COMMANDS=(
+    'rm -f "$f"'
+    'rm -rf "$TMPDIR/x"'
+    'rm -rf "$TMPDIR/sim"'
+    'rm -f "${TMPDIR:-/tmp}/x"'
+    'D=$(mktemp -d); rm -rf "$D/x"'
+    'D="$(mktemp -d)"; rm -rf "$D/sim/iq"'
+    'tmp=$(mktemp); rm -f "$tmp"'
+    'for f in /tmp/a*; do rm -f "$f"; done'
+    'rm -rf "$BUILD_DIR"'
+    'rm -f "$ROOT/sim/iq/scratch.log"'
+)
+for command in "${ALLOWED_COMMANDS[@]}"; do
+    for cwd in "$MAIN" "$WT1"; do
+        label="allowed in ${cwd##*/}: $command"
+        run_hook "$cwd" "$command"
+        assert_eq "0:" "$HOOK_RC:$HOOK_STDOUT" "$label"
+        assert_rust_decided "$label"
+        assert_state_unchanged "$label"
+    done
+done
 echo ""
 
 # ---------------------------------------------------------------------------

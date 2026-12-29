@@ -9,7 +9,8 @@ this repository and changes no guard behavior.
 
 | Case | Expected decision | Reason must name |
 |---|---|---|
-| `rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"` (unassigned variable at the path root) | `deny` (`rm-scope-unresolved-var`) | a target the guard cannot resolve |
+| `rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"` and other recursive removals of a variable-rooted `sim/` path | `deny` (`.claude/hooks/guard-scratch-rm.sh`) | the variable-rooted `sim/` path |
+| Routine cleanup: `rm -f "$f"`, removals under `$TMPDIR` or a same-command `mktemp -d` directory | allow | — |
 | `git stash -q` from a linked managed `issue-N` worktree (two `.loom-managed` worktrees active, real `worktree.sh` at the main checkout) | `deny` (`stash-scope:worktree-create`) | the shared `refs/stash` stack and `worktree.sh stash-push <N>` |
 | `git stash -q` with cwd = main checkout (control) | allow (create-side deny is worktree-only by design) | — |
 | `git status --short` with cwd = managed worktree (control) | allow | — |
@@ -23,24 +24,30 @@ executed. Denials must be valid JSON with `hookEventName == "PreToolUse"`.
 ## Guard engine and configuration
 
 The default engine is the Rust guard (`loom-daemon guard bash`). It runs both
-rules in `log` mode unless the repo raises them, which `.loom/config.json`
-does (issue #710):
+broad rules in `log` mode unless the repo raises them. `.loom/config.json`
+raises only the stash rule:
 
 ```json
 "guards": {
   "modes": {
-    "rm-scope-unresolved-var": "deny",
     "stash-scope:worktree-create": "deny"
   }
 }
 ```
 
-The fixture commits the repo's own `.loom/config.json`, so removing either
-entry fails the suite.
+`rm-scope-unresolved-var` stays in `log` mode: it can only be raised as a whole,
+and in `deny` it blocks routine cleanup. The `rm` case is denied by the
+repo-owned `.claude/hooks/guard-scratch-rm.sh`, registered in
+`.claude/settings.json`. It reads command text and catches an accident, not an
+evasion: `find -exec rm`, `xargs rm`, `bash -c` and variable-rooted paths that
+do not name `sim/` are not denied by it.
 
-The guard reads the config of the checkout the command runs in. A worktree on
-a branch that predates this setting is **not** protected until it contains the
-change. `pr-<N>` worktrees are not covered by the stash deny.
+The fixture commits the repo's own config, settings and hook, so removing the
+stash entry, the hook or its registration fails the suite.
+
+Both protections come from the checkout in use: a worktree on a branch that
+predates this change is **not** protected until it contains it. `pr-<N>`
+worktrees are not covered by the stash deny.
 
 **Proof of engine:** the fixture's `guard-destructive-generic.sh` is a
 tripwire. The dispatcher reaches it only when `loom-daemon` did not decide, and
@@ -68,7 +75,8 @@ prerequisite was missing.
 - A `loom-daemon` that provides `guard bash`, on `PATH` or named by
   `LOOM_DAEMON_SELF_BIN`. Without it the suite fails.
 - From THIS checkout: `.loom/config.json`, `.loom/hooks/guard-destructive.sh`,
-  `.loom/scripts/worktree.sh`, `.loom/scripts/lib/`.
+  `.loom/scripts/worktree.sh`, `.loom/scripts/lib/`, `.claude/settings.json`,
+  `.claude/hooks/guard-scratch-rm.sh`.
 - No network, no PDK, no Python, no circuit simulation.
 
 Missing tools or subject files abort the suite with a clear `ERROR:` message
