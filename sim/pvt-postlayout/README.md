@@ -311,6 +311,9 @@ The 2026-12-29 campaign
 [`20261229T062515Z-klt-pex`](results/20261229T062515Z-klt-pex/README.md) got
 part of the grid submitted. Its extraction is byte-identical to the one the
 trim sweep ran on. **Resume that directory instead of starting a fresh one.**
+Its
+[later refused attempts](results/20261229T062515Z-klt-pex/ATTEMPTS-2.md) at the
+missing leg are recorded beside it.
 
 ### Retry the item-7 PVT campaign
 
