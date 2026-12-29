@@ -438,6 +438,8 @@ echo "== Test 5: other spellings of the sim/ removal are denied =="
 printf -v MISSING_PARENT_ASSIGNMENT 'TMPDIR=%q; D=$(mktemp -d)' "$FIXTURE_ROOT/missing"
 DENIED_COMMANDS=(
     'rm -r "$WORKTREE_ABS/sim/iq/corners"'
+    'rm -rf "$ROOT/sim/iq/results" 2>>"$TMPDIR/cleanup.log"'
+    'rm 2>&1 -rf "$ROOT/sim"'
     'rm -fR ${ROOT}/sim'
     'cd /tmp && rm --recursive --force "$ROOT"/sim/iq/results'
     'for c in a b; do rm -rf "$ROOT/sim/$c"; done'
@@ -454,6 +456,9 @@ DENIED_COMMANDS=(
     'D=$(mktemp -d) && D=$ROOT && rm -rf "$D/sim"'
     'D=$(mktemp -d) && export D="$ROOT" && rm -rf "$D/sim"'
     'D=$(mktemp -d) && read -r D && rm -rf "$D/sim"'
+    'D=$(mktemp -d) && printf -v D "%s" "$ROOT" && rm -rf "$D/sim"'
+    'D=$(mktemp -d) && printf -vD "%s" "$ROOT" && rm -rf "$D/sim"'
+    'D=$(mktemp -d) && printf "%n" D && rm -rf "$D/sim"'
     'D=$(mktemp -d) rm -rf "$D/sim"'
     'false && D=$(mktemp -d); rm -rf "$D/sim"'
     'true || D=$(mktemp -d); rm -rf "$D/sim"'
@@ -477,14 +482,23 @@ echo ""
 
 # ---------------------------------------------------------------------------
 echo "== Test 6: routine cleanup stays allowed =="
+REDIRECTED_CLEANUP='rm -rf "$TMPDIR/x" 2>>"$ROOT/sim/iq/cleanup.log"'
+LOGGED_CLEANUP="D=\$(mktemp -d) && printf 'D=%s\\n' \"\$D\" && rm -rf \"\$D/sim\""
 ALLOWED_COMMANDS=(
     'rm -f "$f"'
     'rm -rf "$TMPDIR/x"'
+    "$REDIRECTED_CLEANUP"
+    'rm -rf "$TMPDIR/x" &>> "$ROOT/sim/iq/cleanup.log"'
+    'rm -rf "$TMPDIR/x" <"$ROOT/sim/input"'
+    'rm -rf "$TMPDIR/x" <<< "$ROOT/sim/input"'
     'rm -rf "$TMPDIR/sim"'
     'rm -rf "${TMPDIR:-/tmp}/sim"'
     'rm -f "${TMPDIR:-/tmp}/x"'
     'D=$(mktemp -d); rm -rf "$D/x"'
     'D="$(mktemp -d)" && rm -rf "$D/sim/iq"'
+    "$LOGGED_CLEANUP"
+    'D=$(mktemp -d) && printf -v log "D=%s" "$D" && rm -rf "$D/sim"'
+    'D=$(mktemp -d) && printf "%%n %s" D && rm -rf "$D/sim"'
     'D=$(mktemp -d "/tmp/scratch test.XXXXXX") && rm -rf "$D/sim"'
     "$MISSING_PARENT_ASSIGNMENT && "'rm -rf "$D/sim"'
     'tmp=$(mktemp); rm -f "$tmp"'
@@ -520,7 +534,8 @@ echo ""
 # ---------------------------------------------------------------------------
 echo "== Test 7: the shared dispatcher and native bridges enforce the same scratch policy =="
 for entry in dispatcher codex antigravity; do
-    for command in "$SIM_REMOVAL" 'rm -f "$f"' 'rm -rf "$TMPDIR/x"' 'D=$(mktemp -d); rm -rf "$D/x"'; do
+    for command in "$SIM_REMOVAL" 'rm -f "$f"' 'rm -rf "$TMPDIR/x"' 'D=$(mktemp -d); rm -rf "$D/x"' \
+        "$REDIRECTED_CLEANUP" "$LOGGED_CLEANUP"; do
         run_hook "$WT1" "$command" "$entry"
         label="$entry: $command"
         expected=allow

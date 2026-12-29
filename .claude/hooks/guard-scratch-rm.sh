@@ -71,7 +71,32 @@ simple_command() {
     # Revoke known names when the command assigns them or reads new values.
     case "${words[i]}" in
         eval | source | .) trust_tmpdir=0 chain=" " ;;
-        read | unset | for | select | getopts | mapfile | readarray | printf | export | local | declare | typeset | readonly)
+        printf)
+            # A format such as D=%s is data. Only -v and %n write variables.
+            local format_index=$((i+1))
+            name=""
+            case "${words[format_index]-}" in
+                -v) name=${words[i+2]-}; ((format_index += 2)) ;;
+                -v?*) name=${words[i+1]#-v}; ((format_index++)) ;;
+                --) ((format_index++)) ;;
+            esac
+            if [[ $name =~ ^([A-Za-z_][A-Za-z0-9_]*) ]]; then
+                revoke "${BASH_REMATCH[1]}"
+            elif [[ -n $name ]]; then
+                # An expanded destination can name any of the tracked roots.
+                trust_tmpdir=0 chain=" "
+            fi
+            # %n takes a destination from the arguments. Keep the conservative
+            # name check for those formats, allowing a literal %%n.
+            local format=${words[format_index]-}
+            local count_conversion="%[-0-9.*+ #']*n"
+            if [[ ${format//%%/} =~ $count_conversion ]]; then
+                for w in "${words[@]:format_index+1}"; do
+                    [[ $w =~ ^([A-Za-z_][A-Za-z0-9_]*) ]] && revoke "${BASH_REMATCH[1]}"
+                done
+            fi
+            ;;
+        read | unset | for | select | getopts | mapfile | readarray | export | local | declare | typeset | readonly)
             for w in "${words[@]:i+1}"; do
                 [[ "$w" =~ ^([A-Za-z_][A-Za-z0-9_]*) ]] && revoke "${BASH_REMATCH[1]}"
             done
@@ -108,14 +133,17 @@ simple_command() {
 # command to simple_command. $(...) is scanned too, as the subshell it is.
 scan() {
     local s=$1 len=${#1} i=0 c quote="" word="" have=0 live=0 before='^'
-    local raw_start=0 heredoc_op=""
+    local raw_start=0 redirect="" op
+    local redirect_re='^(<<-|<<<|<<|<&|<>|&>>|&>|>>|>&|>\||<|>)'
     local -a words=() raw_words=() expands=() heredocs=() heredoc_ops=()
 
     end_word() {
         if ((have)); then
-            if [[ -n $heredoc_op ]]; then
-                heredocs+=("$word") heredoc_ops+=("$heredoc_op")
-                heredoc_op=""
+            if [[ -n $redirect ]]; then
+                if [[ $redirect == '<<' || $redirect == '<<-' ]]; then
+                    heredocs+=("$word") heredoc_ops+=("$redirect")
+                fi
+                redirect=""
             else
                 words+=("$word") raw_words+=("${s:raw_start:i-raw_start}") expands+=("$live")
             fi
@@ -168,7 +196,7 @@ scan() {
             done
             [[ -n "$word" ]] || live=1
             word+=${s:start:i-start+1} have=1
-            if [[ -z $heredoc_op ]]; then
+            if [[ $redirect != '<<' && $redirect != '<<-' ]]; then
                 local saved_tmpdir=$trust_tmpdir saved_chain=$chain
                 scan "${s:start+2:i-start-2}"
                 trust_tmpdir=$saved_tmpdir chain=$saved_chain
@@ -184,6 +212,18 @@ scan() {
             ((i++))
             continue
         fi
+        # A redirection consumes one word, even when the operator is attached
+        # to it. An adjacent unquoted descriptor is part of the redirection.
+        if [[ ${s:i:3} =~ $redirect_re ]]; then
+            op=${BASH_REMATCH[0]}
+            if [[ $op != '&>'* && ${s:raw_start:i-raw_start} =~ ^[0-9]+$ ]]; then
+                have=0
+            fi
+            end_word
+            redirect=$op
+            ((i += ${#op}))
+            continue
+        fi
         case "$c" in
             \' | \") quote=$c have=1 ;;
             ' ' | $'\t') end_word ;;
@@ -193,23 +233,6 @@ scan() {
                 else
                     while ((i + 1 < len)) && [[ "${s:i+1:1}" != $'\n' ]]; do ((i++)); done
                 fi
-                ;;
-            '<')
-                end_word
-                if [[ "${s:i:3}" == '<<<' ]]; then
-                    ((i += 2))
-                elif [[ "${s:i:2}" == '<<' ]]; then
-                    heredoc_op='<<'
-                    ((i++))
-                    if [[ ${s:i+1:1} == '-' ]]; then
-                        heredoc_op='<<-'
-                        ((i++))
-                    fi
-                fi
-                ;;
-            '>')
-                end_word
-                [[ "${s:i+1:1}" == '&' || "${s:i+1:1}" == '|' ]] && ((i++))
                 ;;
             $'\n')
                 end_command ';'
@@ -229,8 +252,6 @@ scan() {
                 if [[ "${s:i+1:1}" == "$c" ]]; then
                     end_command "$c$c"
                     ((i++))
-                elif [[ "${s:i:2}" == '&>' ]]; then
-                    end_word
                 else
                     end_command "$c"
                 fi

@@ -51,6 +51,12 @@ evidence. After a semicolon or an ordinary newline, cleanup could run with
 an empty root if creation failed. A later independent chain can establish its
 own temporary directory, including after a completed conditional.
 
+The hook checks the arguments to `rm` separately from redirections. Appending
+diagnostics with `2>>"$ROOT/sim/iq/cleanup.log"` leaves the log out of the
+removal targets. Printing the name with `printf 'D=%s\n' "$D"` preserves the
+temporary directory assignment. Writing to `D` with `printf -v D` or `%n`
+clears it.
+
 The hook matches an ordinary heredoc delimiter against the entire line.
 For `<<-` it removes leading tabs from the line before matching the delimiter.
 
