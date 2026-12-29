@@ -1,31 +1,24 @@
 # sim/row4-p3-drawn - row 4 on the DR-0023 ladder drawn at 0.70x (issue #633)
 
 [DR-0023](../../spec/decision-records/0023-recentre-timing-ladder-for-extracted-parasitics.md) (still `proposed`) shortens the nine
-trim-ladder resistors to 0.70x; every row-4 figure since [DR-0055](../../spec/decision-records/0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md)
-applies that factor to the *extracted* lengths in software. This directory draws it: the landed `w2.5r20` bank ([DR-0056](../../spec/decision-records/0056-row4-w2-5r20-landing-and-p3-model-supply-span.md))
-with `RFIX` and `R0`..`R7` at 0.70x in the netlist, so `layout/build_cells.py` draws them at that length, then the committed
-check recipe and the committed calibration / supply benches on the extraction of that geometry with the ladder left as extracted.
+trim-ladder resistors to 0.70x. The P3 model in [DR-0055](../../spec/decision-records/0055-row4-w2-5r20-clears-the-ss-span-on-its-own-rebuilt-layout-4-43-pt-the-text-to-layout-gap-is-the-calibration-code.md)
+applies that factor to the *extracted* lengths in software. The December 21 study drew the
+`w2.5r20` bank with `RFIX` and `R0`..`R7` at 0.70x in the netlist. The supply benches used the extracted lengths of that drawing.
 Outcome: [DR-0058](../../spec/decision-records/0058-drawn-dr-0023-ladder-fails-phres-end-rules.md).
 Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the ladder is not started here. Append-only. All SPICE is
 `klt sim --batch-set ... --backend batch --wait-for-capacity 600` via `sim/row4-w25r75/run.sh`; no local solver loop.
 
 ## Tools
 
-- `build_p3.py OUT [--control]` - the candidate's OWN layout, checks and extraction in a scratch tree. The generator, the LVS
-  reference machinery, the ERC spec and `design/netlist/rcosc_top.spice` are copied to a scratch dir; the nine ladder `r_length`s are
-  scaled in the copy (4-decimal grid, half-up; the eight `R0`..`R7` land on DR-0023's own table), the two explicit ladder length
-  overrides `layout/build_cells.py` carries (`_R1_LENGTH_NUDGE_UM`, `_RFIX_LENGTH_NUDGE_UM`, the klayout-tools#1551 0.1 nm nudges)
-  are re-pointed at the new schematic lengths with the nudge kept only where a length sits on the half-nanometre grid tie, and the
-  cells are drawn by the copy under the pinned geometry toolchain (`layout/run_checks.sh`'s pair, on PATH). Then the
-  `layout/run_checks.sh` recipe: DRC, extract and LVS on all five cells and the supply ERC on `rcosc_top` (`OUT/reports/`); then
-  `sim/cmph-fix/gen_dut.py`'s `klt extract --parasitics` and the gen_dut recipe at `r_scale` 1.0 - the actual drawn resistor lengths
-  (`OUT/rcosc_top_p3drawn.spice`). `OUT/build.json` and `OUT/lengths.md` carry the schematic / drawn / extracted lengths, the check
-  verdicts and the hashes. DRC and LVS failures are recorded, not asserted away. `--control` (scale 1.0, no override edit) must
-  reproduce the committed `layout/cells/rcosc_top.gds` and the committed raw extraction byte for byte.
-- `drc080_compare.py CONTROL.gds CANDIDATE.gds OUT` - the newer klt gf180mcu deck (through `uvx`) on the committed and the
-  candidate trim bank, every rule counted, as a DIFFERENCE. The pinned deck has no rule on the poly-resistor layers, so by itself it
-  cannot say whether the 0.524 um `R0` breaks a resistor rule; the newer deck does carry them, but also the `*.ongrid.1` class the
-  pinned-toolchain drawing trips everywhere (#204), so it is read as a difference, never as a verdict.
+- `build_p3.py OUT [--control]` builds from the current layout sources in a scratch tree. It scales the nine schematic lengths
+  once (four decimal places, half-up). The generator snaps them to the 5 nm grid. The builder runs the implant, resistor,
+  gate and grid checks, archives DRC and LVS reports for all five cells including findings, and records supply ERC.
+  It matches each extracted length to the body marker (110/5) between the Pplus heads. Layer 62/0 now encloses the heads.
+  The `--control` build uses scale 1.0 and compares the GDS and raw extraction with the current reference files.
+  Use the geometry pins from `layout/run_checks.sh` on PATH. The builder uses the [current extraction pins](../pvt-postlayout/results/20261226T045955Z-extract/README.md)
+  and [the as-drawn DUT recipe](../row4-hres/prepare_dut.py) with the substrate return and original extracted lengths.
+- `drc080_compare.py CONTROL.gds CANDIDATE.gds OUT` compares the two trim banks under the klt 0.8.0 deck. The December 21
+  comparison counted the shared end violations separately from the grid findings (#204).
 - `tables_p3.py BUILD CALIB STAGE OUT` - row 4 with the SIGNED errors: measured frequencies at 27 C over 3.0 / 3.3 / 3.6 V, the span on
   the held-code frequency at 3.3 V (limit 4.9 pt), each endpoint's error from a fixed 48 MHz against -2.9 % / +2.0 % (the ratified row,
   README spec table) with its margin, the row 5 figures, the hashes and the batch receipts. `sim/row4-layout-gap/tables.py`
@@ -35,9 +28,20 @@ Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the lad
   closure, supply and eight trim sources before labelling each measurement.
 - Requests: `sim/row4-layout-gap/gen.py DUT calib|stage ...` (the committed benches), submitted with `sim/row4-w25r75/run.sh`.
 
-## Results (append-only; `lengths.md`, `table.md`, `summary.md`, `row4.md` in each run directory)
+## December 21 results
 
-- `*-build-control`: the committed bank through this builder. `rcosc_top.gds` byte-identical to `layout/cells/rcosc_top.gds` and to
+These append-only runs used the generator at `1c86ef49790f54a2327360a8d34562cf8fe25158` before the grid and PHRES redraws.
+The [current bank](../row4-hres/README.md) uses different resistor heads and substrate connections. Rebuilding with the
+current sources requires fresh measurements for the new DUT. To replay the archived candidate from the repository root,
+set `out` to a new output path.
+
+```sh
+r=sim/row4-p3-drawn/results
+python3 -I sim/row4-p3-drawn/tables_p3.py "$r"/*-build-p3drawn "$r"/*-calib-p3drawn "$r"/*-stage-p3drawn \
+  "$out" --bisect-probes "$r"/*-bisect-run
+```
+
+- `*-build-control`: the control build. `rcosc_top.gds` byte-identical to the December 21 `layout/cells/rcosc_top.gds` and to
   the `w2.5r20` candidate build's; the raw extraction byte-identical to `sim/row4-w25r20/results/20261210T080251Z-extract-w25r20`;
   DRC clean x5, LVS match x5 (7 / 7 tolerated resistor deltas), supply ERC 0 findings (62 disclosed floating-gate).
 - `*-build-p3drawn`: the candidate. Pinned DRC clean on all five cells; LVS match on all five (`rcosc_trim_bank` 9 tolerated resistor
@@ -58,7 +62,7 @@ Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the lad
   | R7 | 67.0426 | 67.0426 | - | 67.043 | 95.775 |
 
   Neither new override length sits on the half-nanometre grid tie (1047.6 nm and 2407.7 nm), so the overrides equal the
-  schematic values: the committed nudges (1.4966 on 1.4965, 3.4397 carried on 3.4396) are not needed at the new lengths, and the
+  schematic values: the original nudges (1.4966 on 1.4965, 3.4397 carried on 3.4396) are not needed at the new lengths, and the
   trim bank passes the pinned deck without one. Switch sizing, resistor widths (2 um) and the timing MiM are the landed bank's.
 - `*-drc080-compare`: under the newer deck the candidate adds no rule (`rules_added_by_candidate` empty) and every non-`ongrid`
   finding is identical per instance; the two resistor-layer rules that deck reports, `sab.separation.contact.1` and
@@ -82,14 +86,13 @@ Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the lad
   | row 5 `ff` 85 C / 3.0 V, `ff` -40 C / 3.0 V (pt) | | +1.70 / -4.46 | | +8.8 / -10.8 |
 
   At 0xBC the `ss` span fits by 0.42 pt and the signed high endpoint misses by 0.15 pt.
-  The candidate scan ends at 0xC3. The earlier P3 model has another crossing near 0xCB/0xCC.
-  Selection by DR-0032 and the per-die row verdict are pending.
+  The [ten supplemental probes and receipts](results/20261221T212005Z-bisect-run/README.md) complete the
+  [DR-0032 replay](results/20261221T212453Z-row4-bisected/row4.md). The search selects the three stage codes above.
+  At `ss`, the 49.559 MHz reading at 0xBF sets the upper bound before the carry to 0xC0.
+  The [prepared requests and refusal](results/20261221T205000Z-bisect-probes/README.md) remain in the original directory.
 
-The [supplementary bisection probes](results/20261221T205000Z-bisect-probes/README.md) list the missing measurements
-and the command to replay their results. The original 39-code scan and the stage reports are retained as measured.
-
-Every unit passed (calibration 39 of 39, stage 9 of 9), one engine build (ngspice 47) across both runs; `exit-code.txt` of the
-calibration run reads 1 because five of its pass-1 jobs were accepted but not launched within the 600 s capacity wait: three were
+All 58 units passed (39 calibration, 10 supplemental, 9 stage) with one ngspice 47 build. The calibration run’s
+`exit-code.txt` reads 1 because five of its pass-1 jobs were accepted but not launched within the 600 s capacity wait: three were
 resubmitted by `run.sh`'s second pass and passed, two finished after the wait, and the two still-queued duplicates
 (`klt-sim-64183405c31d`, `klt-sim-e5391d6d8049`) were cancelled once pass 2 had passed both requests.
 
@@ -98,5 +101,4 @@ Hashes (`*-build-p3drawn/build.json`): `rcosc_top.gds` `797d7b38b6c861a54c29203d
 `ecf393246eb30dc68b982526ae98b7c7233d86341189fb1a530ccb02e052faa6`, simulated `rcosc_top_p3drawn.spice`
 `c92ca9c92c34359f4e031e72c9ebd9dc9e30dbe4bb3eefd1ca305c7687e579e3` (in every stage report's netlist closure).
 
-Not in this directory: landing the ladder in `design/` and `layout/` (the DR-0056 pass), Monte Carlo and the head-resistance share
-of the 0.52 um `R0` on the binary weights, the 1500-die population Iq, the dense row 2 re-analysis, a five-temperature axis.
+The head-resistance contribution to the 0.52 µm `R0` and its effect on binary weights remain unmeasured.

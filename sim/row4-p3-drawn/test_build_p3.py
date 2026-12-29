@@ -1,5 +1,6 @@
 """Offline tests for sim/row4-p3-drawn (issue #633): the builder's pure transforms on the committed netlist text, and read-only
 replays of the committed results. No klt, no klayout, no solver; nothing here writes into sim/ results."""
+import hashlib
 import json
 import re
 import sys
@@ -16,7 +17,6 @@ import drc080_compare as D  # noqa: E402
 import tables_p3 as T  # noqa: E402
 
 NET = (REPO / "design/netlist/rcosc_top.spice").read_text()
-BC = (REPO / "layout/build_cells.py").read_text()
 RESULTS = HERE / "results"
 DR0023_R0_R7 = {"XR0": "0.5237", "XR1": "1.0476", "XR2": "2.0951", "XR3": "4.1901", "XR4": "8.3803",
                 "XR5": "16.7607", "XR6": "33.5213", "XR7": "67.0426"}
@@ -41,13 +41,6 @@ def test_scale_length_rounds_half_up_on_the_schematic_grid():
     assert B.scale_length("17.198", Decimal("0.70")) == "12.0386"
 
 
-def test_half_nm_tie_and_override_follow_the_klt_1551_rule():
-    assert B.half_nm_tie("1.4965") and B.half_nm_tie("12.8985")
-    assert not B.half_nm_tie("3.4396") and not B.half_nm_tie("1.0476") and not B.half_nm_tie("2.4077")
-    assert B.override_value("1.4965") == "1.4966"  # the committed R1 nudge
-    assert B.override_value("1.0476") == "1.0476"  # the candidate's R1 needs none
-
-
 def test_edit_netlist_touches_exactly_the_nine_ladder_cards():
     out, lengths = B.edit_netlist(NET, Decimal("0.70"))
     changed = [(a, b) for a, b in zip(NET.splitlines(), out.splitlines()) if a != b]
@@ -64,28 +57,24 @@ def test_edit_netlist_at_scale_one_is_the_identity():
     assert lengths["XRFIX"] == "3.4396" and lengths["XR1"] == "1.4965"
 
 
-def test_override_constants_read_the_committed_nudges_and_the_candidate_drops_them():
-    assert B.override_constants(BC) == {"XR1": "1.4966", "XRFIX": "3.4397"}
-    _, lengths = B.edit_netlist(NET, Decimal("0.70"))
-    bc, drawn = B.edit_build_cells(BC, lengths)
-    assert drawn == {"XR1": "1.0476", "XRFIX": "2.4077"}
-    assert B.override_constants(bc) == drawn
-    changed = [(a, b) for a, b in zip(BC.splitlines(), bc.splitlines()) if a != b]
-    assert changed == [("_R1_LENGTH_NUDGE_UM = 1.4966", "_R1_LENGTH_NUDGE_UM = 1.0476"),
-                       ("_RFIX_LENGTH_NUDGE_UM = 3.4397", "_RFIX_LENGTH_NUDGE_UM = 2.4077")]
-    assert len(bc.splitlines()) == len(BC.splitlines())
+def test_match_extracted_uses_grid_snapped_bodies():
+    markers = dict(zip(B.LADDER, ["2.41", "0.525", "1.05", "2.095", "4.19", "8.38", "16.76", "33.52", "67.045"]))
+    ext = [(str(i), length) for i, length in enumerate(markers.values(), 91)]
+    matched = B.match_extracted(markers, ext[::-1])
+    assert matched["XRFIX"] == ["91", "2.41"]
+    assert matched["XR0"] == ["92", "0.525"]
+    assert matched["XR7"] == ["99", "67.045"]
+    with pytest.raises(ValueError, match="differ from GDS"):
+        B.match_extracted(markers, ext[:-1] + [("99", "67.05")])
+    with pytest.raises(ValueError, match="nine distinct"):
+        B.match_extracted(markers, ext[:-1])
 
 
-def test_match_extracted_pairs_by_nearest_length_and_refuses_a_far_card():
-    lengths = dict(zip(B.LADDER, ["2.4077", "0.5237", "1.0476", "2.0951", "4.1901", "8.3803", "16.7607", "33.5213", "67.0426"]))
-    ext = [("91", "2.408"), ("92", "0.524"), ("93", "1.048"), ("94", "2.095"), ("95", "4.19"),
-           ("96", "8.38"), ("97", "16.761"), ("98", "33.521"), ("99", "67.043")]
-    m = B.match_extracted(lengths, ext)
-    assert m["XRFIX"] == ["91", "2.408"] and m["XR0"] == ["92", "0.524"] and m["XR7"] == ["99", "67.043"]
-    with pytest.raises(AssertionError):
-        B.match_extracted(lengths, ext[:-1] + [("99", "67.05")])
-    with pytest.raises(AssertionError):
-        B.match_extracted(lengths, ext[:-1])
+def test_current_control_extraction_matches_grid_snapped_lengths():
+    markers = dict(zip(B.LADDER, ["3.44", "0.75", "1.495", "2.995", "5.985", "11.97", "23.945", "47.89", "95.775"]))
+    matched = B.match_extracted(markers, B.ladder_cards(B.COMMITTED_PEX))
+    assert matched["XR0"] == ["92", "0.75"]
+    assert matched["XR1"] == ["93", "1.495"]
 
 
 def test_ladder_cards_skip_the_bias_divider(tmp_path: Path):
@@ -96,7 +85,7 @@ def test_ladder_cards_skip_the_bias_divider(tmp_path: Path):
     assert B.ladder_cards(p) == [("91", "2.408")]
 
 
-def test_control_build_reproduces_the_committed_gds_and_extraction():
+def test_december_control_reproduced_its_source_gds_and_extraction():
     b = json.loads((one("build-control") / "build.json").read_text())
     assert b["mode"] == "control" and b["control"]["gds_identical"] and b["control"]["build_gds_identical"]
     assert b["control"]["pex_identical"]
@@ -105,12 +94,15 @@ def test_control_build_reproduces_the_committed_gds_and_extraction():
     assert b["erc"]["supply_findings"] == 0 and b["erc"]["floating_gate_findings"] == 62
 
 
-def test_candidate_build_lengths_checks_and_hashes():
+def test_december_candidate_build_lengths_checks_and_hashes():
     b = json.loads((one("build-p3drawn") / "build.json").read_text())
     by = {r["name"]: r for r in b["lengths"]}
     assert [by[n]["schematic_um"] for n in B.LADDER] == ["2.4077", "0.5237", "1.0476", "2.0951", "4.1901", "8.3803",
                                                            "16.7607", "33.5213", "67.0426"]
-    assert all(r["drawn_um"] == r["schematic_um"] for r in b["lengths"])  # no nudge needed at the new lengths
+    assert all(r["drawn_um"] == r["schematic_um"] for r in b["lengths"])
+    assert {r["name"]: r["override_um"] for r in b["lengths"] if r["override_um"]} == {
+        "XR1": "1.0476", "XRFIX": "2.4077",
+    }
     assert [by[n]["extracted_um"] for n in B.LADDER] == ["2.408", "0.524", "1.048", "2.095", "4.19", "8.38", "16.761",
                                                           "33.521", "67.043"]
     assert set(b["drc"].values()) == {"clean"} and set(b["lvs"].values()) == {"match"}
@@ -118,7 +110,6 @@ def test_candidate_build_lengths_checks_and_hashes():
     assert b["erc"]["input_content_hash"] == "sha256:" + b["hashes"]["rcosc_top.gds"]
     assert b["checks"]["cells"]["rcosc_trim_bank"]["lvs"]["category_counts"] == {"device.parameter_tolerated": 9}
     dut = one("build-p3drawn") / b["dut"]
-    import hashlib
     assert hashlib.sha256(dut.read_bytes()).hexdigest() == b["hashes"][b["dut"]]
     text = dut.read_text()
     assert "r_length=2.408U" in text and "r_length=0.524U" in text and "r_length=3.44U" not in text
@@ -222,3 +213,37 @@ def test_bisection_visits_measured_bracket_and_requires_every_probe():
     del scan["ss", 159]
     with pytest.raises(SystemExit, match="needs a probe at 0x9F"):
         T.bisect_code(scan, "ss")
+
+
+def test_dr0032_replay_matches_both_archived_tables(tmp_path):
+    result = T.analyse(one("build-p3drawn"), one("calib-p3drawn"), one("stage-p3drawn"), (one("bisect-run"),))
+    assert result["selection"] == "DR-0032 bisection"
+    assert result["bisection_trace"]["ss"] == [0x7F, 0xBF, 0x9F, 0xAF, 0xB7, 0xBB, 0xBD, 0xBC]
+    assert {p: result["dies"][p]["code"] for p in T.PROCS} == {"tt": 0xA3, "ff": 0x4D, "ss": 0xBC}
+    assert result["dies"]["ss"]["endpoint_fits"] == {"3.0": True, "3.6": False}
+    out = tmp_path / "replay"
+    T.write(out, result)
+    for name in ("row4.json", "row4.md"):
+        assert (out / name).read_bytes() == (one("row4-bisected") / name).read_bytes()
+
+
+def test_supplemental_probes_match_prepared_inputs_and_batch_receipts():
+    run = one("bisect-run")
+    prepared = one("bisect-probes")
+    requests = sorted(prepared.glob("request_*.json"))
+    assert len(requests) == 10
+    assert [p.name for p in requests] == sorted(p.name for p in run.glob("request_*.json"))
+    dut = one("build-p3drawn") / "rcosc_top_p3drawn.spice"
+    assert (run / "rcosc_top_variant.spice").read_bytes() == dut.read_bytes()
+    for req in requests:
+        bench = json.loads(req.read_text())["netlist"]
+        for name in (req.name, bench):
+            assert (run / name).read_bytes() == (prepared / name).read_bytes()
+        report = T._report(run, req.stem)
+        env = json.loads(report.read_text())["environment"]
+        receipt = json.loads(report.with_name("batch-receipt.json").read_text())
+        assert receipt["state"] == env["remote"]["state"] == "done"
+        assert receipt["job_id"] == env["remote"]["job_id"]
+        assert receipt["unit_count"] == 1
+        assert receipt["netlist_sha256"] == env["netlist_sha256"] == B.sha256(run / bench)
+        assert {entry["sha256"] for entry in receipt["netlist_closure"]} == {B.sha256(dut)}

@@ -75,10 +75,9 @@ name: Offline suites
 #     MiM capacitor's Metal5 jumper, which the curated deck has no rule for
 #     either, is drawn at least as wide as the top metal's PDK minimum.
 #   - row4-p3-drawn-offline: the DR-0023 ladder drawn at 0.70x (issue #633) --
-#     the scratch-tree netlist and override edits on the committed text, the
-#     control build's byte-identity with the committed GDS / extraction, the
-#     candidate's lengths and check verdicts, and the row 4 signed-error table
-#     replayed read-only from the committed reports (no klt, klayout or solver).
+#     the scratch-tree netlist edits, grid-snapped lengths and archived build
+#     checks, plus the DR-0032 trace and row 4 signed errors replayed from
+#     the committed reports (no klt, klayout or solver).
 # PDK-free, simulator-free,
 # cloud-free: python3 + pytest only (plus the `klayout` wheel in that one
 # job). Fixtures are synthetic (built in memory /
