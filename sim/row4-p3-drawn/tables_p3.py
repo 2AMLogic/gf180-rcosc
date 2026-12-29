@@ -25,7 +25,7 @@ VDDS = (3.0, 3.3, 3.6)
 TEMPS = (-40.0, 27.0, 85.0)
 TARGET_HZ = 48.0e6
 SPAN_LIMIT_PT = 4.9
-ERR_LIMITS_PCT = {3.0: -2.9, 3.6: 2.0}  # signed error from 48 MHz at 27 C: low-supply / high-supply
+ERR_LO_PCT, ERR_HI_PCT = -2.9, 2.0  # signed error from 48 MHz at 27 C: the whole window binds at every supply
 ROW5_LIMITS_PCT = {"ff_hot_30": 8.8, "ff_cold_30": -10.8}
 CALIB_RE = r"request_(tt|ff|ss)_c[0-9A-F]{2}"
 STAGE_RE = r"request_(tt|ff|ss)_v(\d+)"
@@ -71,6 +71,26 @@ def verify_bench(req: Path, report: dict, code: int, supply: float, dut_hash: st
         raise SystemExit(f"{req.stem}: expected trim 0x{code:02X} at {supply:g} V in the executed bench")
 
 
+def verify_receipt(report_path: Path, report: dict, dut_hash: str) -> dict:
+    """The receipt beside the selected report must be that report's own completed job."""
+    path = report_path.with_name("batch-receipt.json")
+    if not path.is_file():
+        raise SystemExit(f"{report_path}: no batch receipt beside the report")
+    r = json.loads(path.read_text())
+    env = report["environment"]
+    remote = env["remote"]
+    closure = {entry["sha256"] for entry in r.get("netlist_closure") or []}
+    checks = {"job_id": bool(r.get("job_id")) and r["job_id"] == remote.get("job_id"),
+              "state": r.get("state") == remote.get("state") == "done",
+              "unit_count": r.get("unit_count") == len(report["corners"]),
+              "netlist_sha256": r.get("netlist_sha256") == env["netlist_sha256"],
+              "netlist_closure": dut_hash in closure and closure <= {e["sha256"] for e in env["netlist_closure"]}}
+    bad = [name for name, ok in checks.items() if not ok]
+    if bad:
+        raise SystemExit(f"{path}: receipt does not match its report ({', '.join(bad)})")
+    return r
+
+
 def calib(run: Path, dut_hash: str) -> tuple[dict, list]:
     """`{(process, code): Hz}` at 27 C / 3.3 V and the engine builds behind them."""
     out, engines = {}, set()
@@ -78,9 +98,11 @@ def calib(run: Path, dut_hash: str) -> tuple[dict, list]:
         m = re.fullmatch(CALIB_RE, req.stem)
         if not m:
             continue
-        d = _load(_report(run, req.stem))
+        path = _report(run, req.stem)
+        d = _load(path)
         code = int(req.stem[-2:], 16)
         verify_bench(req, d, code, 3.3, dut_hash)
+        verify_receipt(path, d, dut_hash)
         c, = d["corners"]
         if c["process"] != m.group(1) or c["temperature_c"] != 27.0 or c["status"] != "pass":
             raise SystemExit(f"{req.stem}: corner {c['process']}/{c['temperature_c']}/{c['status']}")
@@ -116,7 +138,8 @@ def stage(run: Path, selected: dict, dut_hash: str) -> tuple[dict, list, dict]:
         m = re.fullmatch(STAGE_RE, req.stem)
         if not m:
             continue
-        d = _load(_report(run, req.stem))
+        path = _report(run, req.stem)
+        d = _load(path)
         proc, v = m.group(1), int(m.group(2)) / 10
         verify_bench(req, d, selected[proc], v, dut_hash)
         for c in d["corners"]:
@@ -127,8 +150,7 @@ def stage(run: Path, selected: dict, dut_hash: str) -> tuple[dict, list, dict]:
                 raise SystemExit(f"{req.stem} {c['temperature_c']} C: no passing fosc")
             out[(proc, v, c["temperature_c"])] = f
         engines.add(d["environment"].get("engine_version"))
-        rc = next((p for p in (run / req.stem / "batch-receipt.json", run / "art" / req.stem / "batch-receipt.json") if p.is_file()), None)
-        receipts[(proc, v)] = json.loads(rc.read_text()) if rc else None
+        receipts[(proc, v)] = verify_receipt(path, d, dut_hash)
     return out, sorted(engines), receipts
 
 
@@ -163,19 +185,21 @@ def analyse(build: Path, calib_dir: Path, stage_dir: Path, bisect_dirs: tuple[Pa
         err_cal = {v: 100 * (f[(proc, v, 27.0)] / ref - 1) for v in VDDS}
         err_48 = {v: 100 * (f[(proc, v, 27.0)] / TARGET_HZ - 1) for v in VDDS}
         span = err_cal[3.6] - err_cal[3.0]
-        # margin = limit minus reading on the side that binds: positive is inside the window
-        margins = {"span_pt": SPAN_LIMIT_PT - span,
-                   "3.0": err_48[3.0] - ERR_LIMITS_PCT[3.0],   # must stay at or above the lower limit
-                   "3.6": ERR_LIMITS_PCT[3.6] - err_48[3.6]}   # must stay at or below the upper limit
+        # The span verdict is on the width of the measured range: the signed endpoint difference goes negative on a
+        # reversed supply dependence and misses an excursion at 3.3 V.
+        width = max(err_cal.values()) - min(err_cal.values())
+        # margin = distance to the nearer window limit: positive is inside the window
+        margins = {"span_pt": SPAN_LIMIT_PT - width,
+                   **{f"{v:.1f}": min(err_48[v] - ERR_LO_PCT, ERR_HI_PCT - err_48[v]) for v in VDDS}}
         dies[proc] = {"code": code, "code_hex": f"0x{code:02X}", "scan": {f"0x{c:02X}": scan[(proc, c)] for c in codes},
                       "calibration_mhz": ref / 1e6, "calibration_error_pct": err_48[3.3],
                       "cells_hz": cells, "error_vs_calibration_pct": {f"{v:g}": err_cal[v] for v in VDDS},
                       "error_vs_48mhz_pct": {f"{v:g}": err_48[v] for v in VDDS}, "span_pt": span,
-                      "span_fits": span <= SPAN_LIMIT_PT,
-                      "endpoint_fits": {"3.0": err_48[3.0] >= ERR_LIMITS_PCT[3.0], "3.6": err_48[3.6] <= ERR_LIMITS_PCT[3.6]},
+                      "width_pt": width, "span_fits": width <= SPAN_LIMIT_PT,
+                      "window_fits": {f"{v:.1f}": ERR_LO_PCT <= err_48[v] <= ERR_HI_PCT for v in VDDS},
                       "margin_pt": margins,
                       "row5_pct": {"ff_85C_3.0V": 100 * (f[(proc, 3.0, 85.0)] / ref - 1), "ff_-40C_3.0V": 100 * (f[(proc, 3.0, -40.0)] / ref - 1)}}
-    return {"kind": "row4-p3-drawn-row4", "target_hz": TARGET_HZ, "span_limit_pt": SPAN_LIMIT_PT, "error_limits_pct": ERR_LIMITS_PCT,
+    return {"kind": "row4-p3-drawn-row4", "target_hz": TARGET_HZ, "span_limit_pt": SPAN_LIMIT_PT, "error_limits_pct": [ERR_LO_PCT, ERR_HI_PCT],
             "selection": "DR-0032 bisection" if traces else "nearest in supplied scan", "bisection_trace": traces,
             "dies": dies, "engine_versions": sorted(set(eng_c) | set(eng_s)), "one_engine": len(set(eng_c) | set(eng_s)) == 1,
             "dut": {"path": str(dut), "sha256": dut_hash, "in_every_stage_closure": True},
@@ -189,20 +213,22 @@ def analyse(build: Path, calib_dir: Path, stage_dir: Path, bisect_dirs: tuple[Pa
 def write(out: Path, r: dict) -> None:
     out.mkdir(parents=True, exist_ok=False)
     (out / "row4.json").write_text(json.dumps(r, indent=2) + "\n")
+    lo, hi = r["error_limits_pct"]
     L = ["# Row 4 on the drawn DR-0023 ladder (27 C, codes held across supply)", "",
-         "Span = 100 x (f(3.6 V) - f(3.0 V)) / f(3.3 V, 27 C) on each die's calibration frequency, limit "
-         f"{r['span_limit_pt']} pt. Signed error = 100 x (f / 48 MHz - 1) on a fixed 48 MHz, limits "
-         f"{r['error_limits_pct'][3.0]:+.1f} % / {r['error_limits_pct'][3.6]:+.1f} %.", "",
-         "| die | code | f(3.3 V) MHz | 3.0 V: MHz, err-48, margin | 3.6 V: MHz, err-48, margin | span pt (limit 4.9) | span | endpoints |",
-         "|---|---|---|---|---|---|---|---|"]
+         "Signed difference = 100 x (f(3.6 V) - f(3.0 V)) / f(3.3 V, 27 C) on each die's calibration frequency. Width = the "
+         f"same ratio over the largest minus the smallest of the three supplies; the {r['span_limit_pt']} pt limit applies to "
+         f"the width. Signed error = 100 x (f / 48 MHz - 1) on a fixed 48 MHz; every supply must lie within {lo:+.1f} % / "
+         f"{hi:+.1f} %.", "",
+         "| die | code | 3.0 V: MHz, err-48, margin | 3.3 V: MHz, err-48, margin | 3.6 V: MHz, err-48, margin | "
+         f"signed 3.6-3.0 (pt) | width pt (limit {r['span_limit_pt']}) | span | window at 3.0 / 3.3 / 3.6 V |",
+         "|---|---|---|---|---|---|---|---|---|"]
     for p in PROCS:
         d = r["dies"][p]
         e, m = d["error_vs_48mhz_pct"], d["margin_pt"]
-        L.append(f"| {p} | {d['code_hex']} | {d['calibration_mhz']:.3f} ({d['calibration_error_pct']:+.2f} %) | "
-                 f"{d['cells_hz']['3 V']['27 C'] / 1e6:.4f}, {e['3']:+.2f} %, {m['3.0']:+.2f} pt | "
-                 f"{d['cells_hz']['3.6 V']['27 C'] / 1e6:.4f}, {e['3.6']:+.2f} %, {m['3.6']:+.2f} pt | "
-                 f"{d['span_pt']:.2f} | {'fits' if d['span_fits'] else 'MISS'} | "
-                 f"3.0 V {'ok' if d['endpoint_fits']['3.0'] else 'MISS'}, 3.6 V {'ok' if d['endpoint_fits']['3.6'] else 'MISS'} |")
+        cells = [f"{d['cells_hz'][f'{v:g} V']['27 C'] / 1e6:.4f}, {e[f'{v:g}']:+.2f} %, {m[f'{v:.1f}']:+.2f} pt" for v in VDDS]
+        window = ", ".join(f"{v:.1f} V {'ok' if d['window_fits'][f'{v:.1f}'] else 'MISS'}" for v in VDDS)
+        L.append(f"| {p} | {d['code_hex']} | " + " | ".join(cells) + f" | {d['span_pt']:+.2f} | {d['width_pt']:.2f} | "
+                 f"{'fits' if d['span_fits'] else 'MISS'} | {window} |")
     L += ["", f"Positive margin is inside the limit. Each die holds its code across supply and temperature. Code selection at "
           f"27 C / 3.3 V: {r['selection']}.", "", "## Full grid, MHz and error from each die's calibration frequency", ""]
     for p in PROCS:

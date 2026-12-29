@@ -3,6 +3,7 @@ replays of the committed results. No klt, no klayout, no solver; nothing here wr
 import hashlib
 import json
 import re
+import shutil
 import sys
 from decimal import Decimal
 from pathlib import Path
@@ -26,6 +27,11 @@ def one(tag: str) -> Path:
     found = sorted(RESULTS.glob(f"*-{tag}"))
     assert len(found) == 1, found
     return found[0]
+
+
+def latest(tag: str) -> Path:
+    """The newest of an append-only table's revisions."""
+    return sorted(RESULTS.glob(f"*-{tag}"))[-1]
 
 
 def test_scale_length_is_dr0023_table_on_the_landed_lengths():
@@ -126,24 +132,25 @@ def test_drc080_compare_summary_shape():
 
 def test_row4_replay_from_the_committed_reports():
     r = T.analyse(one("build-p3drawn"), one("calib-p3drawn"), one("stage-p3drawn"))
-    committed = json.loads((one("row4-p3drawn") / "row4.json").read_text())
+    committed = json.loads((latest("row4-p3drawn") / "row4.json").read_text())
     assert r["dies"] == committed["dies"] and r["engine_versions"] == ["47"] and r["one_engine"]
     d = r["dies"]
     assert {p: d[p]["code_hex"] for p in T.PROCS} == {"tt": "0xA3", "ff": "0x4D", "ss": "0xBC"}
     assert d["ss"]["span_pt"] == pytest.approx(4.48, abs=0.005) and d["ss"]["span_fits"]
-    assert d["ss"]["endpoint_fits"] == {"3.0": True, "3.6": False}
+    assert d["ss"]["window_fits"] == {"3.0": True, "3.3": True, "3.6": False}
     assert d["ss"]["error_vs_48mhz_pct"]["3.6"] == pytest.approx(2.15, abs=0.005)
-    assert d["tt"]["endpoint_fits"] == {"3.0": True, "3.6": True} and d["ff"]["endpoint_fits"] == {"3.0": True, "3.6": True}
+    assert all(d["tt"]["window_fits"].values()) and all(d["ff"]["window_fits"].values())
     assert r["dut"]["in_every_stage_closure"] and len(r["stage_receipts"]) == 9
     assert all(v["state"] == "done" and v["unit_count"] == 3 for v in r["stage_receipts"].values())
 
 
 def test_margin_sign_convention():
-    r = json.loads((one("row4-p3drawn") / "row4.json").read_text())
+    r = json.loads((latest("row4-p3drawn") / "row4.json").read_text())
     for p in T.PROCS:
         m, e = r["dies"][p]["margin_pt"], r["dies"][p]["error_vs_48mhz_pct"]
-        assert m["3.0"] == pytest.approx(e["3"] - (-2.9)) and m["3.6"] == pytest.approx(2.0 - e["3.6"])
-        assert r["dies"][p]["endpoint_fits"]["3.6"] == (m["3.6"] >= 0)
+        for v, key in (("3.0", "3"), ("3.3", "3.3"), ("3.6", "3.6")):
+            assert m[v] == pytest.approx(min(e[key] + 2.9, 2.0 - e[key]))
+            assert r["dies"][p]["window_fits"][v] == (m[v] >= 0)
 
 
 def test_drc080_summarize_on_a_synthetic_report():
@@ -220,11 +227,11 @@ def test_dr0032_replay_matches_both_archived_tables(tmp_path):
     assert result["selection"] == "DR-0032 bisection"
     assert result["bisection_trace"]["ss"] == [0x7F, 0xBF, 0x9F, 0xAF, 0xB7, 0xBB, 0xBD, 0xBC]
     assert {p: result["dies"][p]["code"] for p in T.PROCS} == {"tt": 0xA3, "ff": 0x4D, "ss": 0xBC}
-    assert result["dies"]["ss"]["endpoint_fits"] == {"3.0": True, "3.6": False}
+    assert result["dies"]["ss"]["window_fits"] == {"3.0": True, "3.3": True, "3.6": False}
     out = tmp_path / "replay"
     T.write(out, result)
     for name in ("row4.json", "row4.md"):
-        assert (out / name).read_bytes() == (one("row4-bisected") / name).read_bytes()
+        assert (out / name).read_bytes() == (latest("row4-bisected") / name).read_bytes()
 
 
 def test_supplemental_probes_match_prepared_inputs_and_batch_receipts():
@@ -247,3 +254,68 @@ def test_supplemental_probes_match_prepared_inputs_and_batch_receipts():
         assert receipt["unit_count"] == 1
         assert receipt["netlist_sha256"] == env["netlist_sha256"] == B.sha256(run / bench)
         assert {entry["sha256"] for entry in receipt["netlist_closure"]} == {B.sha256(dut)}
+
+
+def stage_with(monkeypatch, hz: dict) -> dict:
+    """Replay the committed campaign with chosen 27 C `ss` stage frequencies."""
+    real = T.stage
+
+    def patched(*args):
+        out, engines, receipts = real(*args)
+        out.update({("ss", v, 27.0): f for v, f in hz.items()})
+        return out, engines, receipts
+
+    monkeypatch.setattr(T, "stage", patched)
+    return T.analyse(one("build-p3drawn"), one("calib-p3drawn"), one("stage-p3drawn"))
+
+
+def test_reversed_supply_dependence_misses_window_and_span(monkeypatch, tmp_path):
+    r = stage_with(monkeypatch, {3.0: 50e6, 3.3: 48e6, 3.6: 46e6})
+    d = r["dies"]["ss"]
+    assert d["window_fits"] == {"3.0": False, "3.3": True, "3.6": False}
+    assert d["span_pt"] == pytest.approx(-8.333, abs=0.001) and d["width_pt"] == pytest.approx(8.333, abs=0.001)
+    assert not d["span_fits"] and d["margin_pt"]["span_pt"] < 0
+    T.write(tmp_path / "out", r)
+    assert "3.0 V MISS, 3.3 V ok, 3.6 V MISS" in (tmp_path / "out" / "row4.md").read_text()
+
+
+def test_excursion_at_nominal_supply_is_graded(monkeypatch):
+    d = stage_with(monkeypatch, {3.0: 48e6, 3.3: 51e6, 3.6: 48e6})["dies"]["ss"]
+    assert d["window_fits"] == {"3.0": True, "3.3": False, "3.6": True}
+    assert d["span_pt"] == 0 and not d["span_fits"]
+
+
+def copy_run(run: Path, tmp_path: Path) -> Path:
+    out = tmp_path / run.name
+    shutil.copytree(run, out)
+    return out
+
+
+@pytest.mark.parametrize("field,value", [(None, None), ("job_id", "klt-sim-other"), ("state", "running"),
+                                         ("unit_count", 1), ("netlist_sha256", "0" * 64),
+                                         ("netlist_closure", [{"sha256": "0" * 64}])])
+def test_stage_receipt_must_match_its_report(tmp_path, field, value):
+    run = copy_run(one("stage-p3drawn"), tmp_path)
+    path = T._report(run, "request_ss_v36").with_name("batch-receipt.json")
+    if field is None:  # another job's genuine receipt
+        path.write_bytes(T._report(run, "request_tt_v30").with_name("batch-receipt.json").read_bytes())
+    else:
+        path.write_text(json.dumps({**json.loads(path.read_text()), field: value}))
+    with pytest.raises(SystemExit, match="receipt does not match"):
+        T.analyse(one("build-p3drawn"), one("calib-p3drawn"), run)
+
+
+def test_calibration_receipt_is_required(tmp_path):
+    run = copy_run(one("calib-p3drawn"), tmp_path)
+    T._report(run, "request_ss_cBC").with_name("batch-receipt.json").unlink()
+    with pytest.raises(SystemExit, match="no batch receipt"):
+        T.analyse(one("build-p3drawn"), run, one("stage-p3drawn"))
+
+
+def test_drc080_breakdown_shows_candidate_only_findings():
+    base = {"non_ongrid_by_instance": {}}
+    added = {"non_ongrid_by_instance": {"metal1.width.1": {"rcosc_trim_bank": 1}}}
+    text = "\n".join(D.instance_lines(base, added))
+    assert "identical" not in text and "candidate: 1 finding(s)" in text and "rcosc_trim_bank 1" in text
+    assert "control: 0 finding(s)" in text
+    assert "identical" in "\n".join(D.instance_lines(added, added))

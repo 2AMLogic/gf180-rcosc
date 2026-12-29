@@ -25,7 +25,8 @@ changed the resistor heads and the layout. The [current builder](../../sim/row4-
 
    | resistor (um) | RFIX | R0 | R1 | R2 | R3 | R4 | R5 | R6 | R7 |
    |---|---|---|---|---|---|---|---|---|---|
-   | schematic = drawn | 2.4077 | 0.5237 | 1.0476 | 2.0951 | 4.1901 | 8.3803 | 16.7607 | 33.5213 | 67.0426 |
+   | requested (`r_length`) | 2.4077 | 0.5237 | 1.0476 | 2.0951 | 4.1901 | 8.3803 | 16.7607 | 33.5213 | 67.0426 |
+   | drawn (Resistor 62/0 marker, 1 nm grid) | 2.408 | 0.524 | 1.048 | 2.095 | 4.19 | 8.38 | 16.761 | 33.521 | 67.043 |
    | extracted | 2.408 | 0.524 | 1.048 | 2.095 | 4.19 | 8.38 | 16.761 | 33.521 | 67.043 |
    | landed bank, extracted | 3.44 | 0.748 | 1.497 | 2.993 | 5.986 | 11.972 | 23.944 | 47.888 | 95.775 |
 
@@ -43,7 +44,7 @@ changed the resistor heads and the layout. The [current builder](../../sim/row4-
 4. **Held-code measurements.** The 39 calibration requests measured 13 codes per process at 27 C and 3.3 V.
    The nine stage requests held the closest **sampled** code for each process across all three supplies.
    The [ten supplemental probes and batch receipts](../../sim/row4-p3-drawn/results/20261221T212005Z-bisect-run/README.md)
-   complete the [DR-0032 replay](../../sim/row4-p3-drawn/results/20261221T212453Z-row4-bisected/row4.md).
+   complete the [DR-0032 replay](../../sim/row4-p3-drawn/results/20261229T065133Z-row4-bisected/row4.md).
    It selected the same three codes. The stage benches held these codes at every supply, so their measurements apply directly.
 
    | 27 C | `tt` 0xA3 | `ff` 0x4D | `ss` 0xBC | limit | P3 model (0056) |

@@ -20,12 +20,14 @@ Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the lad
 - `drc080_compare.py CONTROL.gds CANDIDATE.gds OUT` compares the two trim banks under the klt 0.8.0 deck. The December 21
   comparison counted the shared end violations separately from the grid findings (#204).
 - `tables_p3.py BUILD CALIB STAGE OUT` - row 4 with the SIGNED errors: measured frequencies at 27 C over 3.0 / 3.3 / 3.6 V, the span on
-  the held-code frequency at 3.3 V (limit 4.9 pt), each endpoint's error from a fixed 48 MHz against -2.9 % / +2.0 % (the ratified row,
+  the held-code frequency at 3.3 V (signed 3.6 V - 3.0 V difference, and the width of the three-supply range, which the 4.9 pt
+  limit grades), the error from a fixed 48 MHz at every supply against the whole -2.9 % / +2.0 % window (the ratified row,
   README spec table) with its margin, the row 5 figures, the hashes and the batch receipts. `sim/row4-layout-gap/tables.py`
   reports the same cells against the calibration frequency only. The default selects the closest sampled code. With
   `--bisect-probes EXTRA_CALIB_DIR`, it follows DR-0032 from virtual bounds -1 and 256, requires each visited code's
   measured frequency and selects the nearer final bracket (lower on a tie). It checks the executed bench hash, DUT
-  closure, supply and eight trim sources before labelling each measurement.
+  closure, supply and eight trim sources before labelling each measurement, and requires the batch receipt beside each
+  report to match its job ID, completion state, unit count and bench / DUT hashes.
 - Requests: `sim/row4-layout-gap/gen.py DUT calib|stage ...` (the committed benches), submitted with `sim/row4-w25r75/run.sh`.
 
 ## December 21 results
@@ -87,7 +89,9 @@ python3 -I sim/row4-p3-drawn/tables_p3.py "$r"/*-build-p3drawn "$r"/*-calib-p3dr
 
   At 0xBC the `ss` span fits by 0.42 pt and the signed high endpoint misses by 0.15 pt.
   The [ten supplemental probes and receipts](results/20261221T212005Z-bisect-run/README.md) complete the
-  [DR-0032 replay](results/20261221T212453Z-row4-bisected/row4.md). The search selects the three stage codes above.
+  [DR-0032 replay](results/20261229T065133Z-row4-bisected/row4.md), re-rendered offline from the same reports on
+  2026-12-29 with the full-window verdicts (the [December 21 table](results/20261221T212453Z-row4-bisected/row4.md)
+  graded one limit per endpoint; no measurement or verdict changed). The search selects the three stage codes above.
   At `ss`, the 49.559 MHz reading at 0xBF sets the upper bound before the carry to 0xC0.
   The [prepared requests and refusal](results/20261221T205000Z-bisect-probes/README.md) remain in the original directory.
 

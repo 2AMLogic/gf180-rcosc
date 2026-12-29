@@ -50,6 +50,23 @@ def summarize(d: dict) -> dict:
                                                            and instance(v).split("/")[0].startswith(LADDER_PREFIXES)).items()))}
 
 
+def instance_lines(c: dict, p: dict) -> list[str]:
+    """Per-instance breakdown of the non-`ongrid` findings; both columns whenever they differ."""
+    cb, pb = c["non_ongrid_by_instance"], p["non_ongrid_by_instance"]
+    same = cb == pb
+    L = ["Non-`ongrid` findings per instance " + ("(control; the candidate column is identical):" if same
+                                                  else "(control and candidate DIFFER):"), ""]
+    for rule in sorted(set(cb) | set(pb)):
+        columns = [("", cb)] if same else [("control: ", cb), ("candidate: ", pb)]
+        for label, by_rule in columns:
+            by = by_rule.get(rule, {})
+            L.append(f"- `{rule}`: {label}{sum(by.values())} finding(s) over {len(by)} instance(s)")
+            # a difference is listed wherever it lands; identical columns list ladder-only rules
+            if by and (not same or all(k.split("/")[0].startswith(LADDER_PREFIXES) for k in by)):
+                L.append("  - " + ", ".join(f"{k if not same else k.split('/')[0]} {v}" for k, v in by.items()))
+    return L
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("control", type=Path)
@@ -80,12 +97,8 @@ def main() -> None:
          f"| rules the candidate drops | - | {rec['verdict']['rules_removed_by_candidate'] or 'none'} |",
          f"| non-`ongrid` findings, per instance, identical | {'yes' if rec['verdict']['non_ongrid_identical'] else 'NO'} | |",
          f"| resistor-layer rules checked | {len(c['resistor_layer_rules_checked'])} | same |",
-         f"| resistor length / width rules in the deck | {c['resistor_rules_with_length_or_width'] or 'none'} | |", "",
-         "Non-`ongrid` findings per instance (control; the candidate column is identical):", ""]
-    for rule, by in c["non_ongrid_by_instance"].items():
-        L.append(f"- `{rule}`: {sum(by.values())} finding(s) over {len(by)} instance(s)")
-        if all(k.split("/")[0].startswith(LADDER_PREFIXES) for k in by):
-            L.append("  - " + ", ".join(f"{k.split('/')[0]} {v}" for k, v in by.items()))
+         f"| resistor length / width rules in the deck | {c['resistor_rules_with_length_or_width'] or 'none'} | |", ""]
+    L += instance_lines(c, p)
     L += ["", f"`*.ongrid.1` findings on the nine ladder resistor instances: control {sum(c['ladder_instances_ongrid'].values())}, "
           f"candidate {sum(p['ladder_instances_ongrid'].values())} (they scale with the row's shape count; present on the committed "
           "bank too).", ""]
