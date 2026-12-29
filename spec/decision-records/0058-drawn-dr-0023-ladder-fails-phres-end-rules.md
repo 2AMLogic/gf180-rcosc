@@ -35,16 +35,19 @@ changed the resistor heads and the layout. The [current builder](../../sim/row4-
    62 disclosed floating-gate findings (unchanged). The original `layout/build_cells.py` used two overrides
    (`_R1_LENGTH_NUDGE_UM`, `_RFIX_LENGTH_NUDGE_UM`) for the klayout-tools#1551 half-nanometre
    grid tie. The new lengths are 1047.6 nm and 2407.7 nm, so the overrides equal the requested lengths.
-3. **Foundry geometry.** At both ends of `r0_4` in the candidate and control, contact-to-SAB clearance is 0.100 µm
-   (HRES.8 requires 0.220 µm). Widthwise SAB overlap beyond Poly2 is zero on both sides (HRES.9 requires 0.280 µm).
-   The candidate has one central Pplus rectangle from x = 0.420 to 0.944 µm. Its 0.524 µm marker and extracted length
-   do not establish the Pplus-to-Pplus space that defines a PHRES body. The newer deck flags the same two end
-   conditions on all nine resistors in both banks. Sharing these violations with the control leaves the candidate
-   unsuitable for adoption. [Measured layers, input hashes and replay](../../sim/row4-p3-drawn/results/20261221T205200Z-r0-hres/measurement.md)
+3. **Foundry geometry.** Direct measurements of all nine ladder resistors in each December 21 GDS give 0.100 µm
+   contact-to-SAB clearance at both ends against HRES.8's 0.220 µm minimum. SAB extends 0 µm beyond Poly2 at both width
+   edges against HRES.9's 0.280 µm minimum. In the candidate `r0_4`, a single central Pplus rectangle runs from x = 0.420
+   to 0.944 µm. Establishing the PHRES body length requires measuring the space between two contacted Pplus heads.
+   The 0.524 µm marker and the Pplus rectangle cover the same x range. [R0 layer coordinates, input hashes and replay](../../sim/row4-p3-drawn/results/20261221T205200Z-r0-hres/measurement.md)
+
+   The curated klt 0.8.0 deck reports SB.4 (`sab.separation.contact.1`, 0.150 µm SAB-to-contact clearance) and SB.10
+   (`poly2.enclosing.sab.1`, 0.220 µm Poly2 extension beyond SAB) on all nine resistors in each bank. The direct GDS
+   measurements establish the HRES.8 and HRES.9 failures that make the candidate unsuitable for adoption. [Curated deck comparison](../../sim/row4-p3-drawn/results/20261221T202804Z-drc080-compare/summary.md)
 4. **Held-code measurements.** The 39 calibration requests measured 13 codes per process at 27 C and 3.3 V.
    The nine stage requests held the closest **sampled** code for each process across all three supplies.
    The [ten supplemental probes and batch receipts](../../sim/row4-p3-drawn/results/20261221T212005Z-bisect-run/README.md)
-   complete the [DR-0032 replay](../../sim/row4-p3-drawn/results/20261229T065133Z-row4-bisected/row4.md).
+   complete the [DR-0032 replay](../../sim/row4-p3-drawn/results/20261229T074035Z-row4-bisected/row4.md).
    It selected the same three codes. The stage benches held these codes at every supply, so their measurements apply directly.
 
    | 27 C | `tt` 0xA3 | `ff` 0x4D | `ss` 0xBC | limit | P3 model (0056) |

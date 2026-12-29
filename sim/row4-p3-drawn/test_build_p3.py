@@ -291,6 +291,45 @@ def copy_run(run: Path, tmp_path: Path) -> Path:
     return out
 
 
+@pytest.mark.parametrize(
+    "frequencies, window, span_fits, zero_margins",
+    [
+        ((46_608_000, 48_000_000, 48_960_000), (True, True, True), True, ("3.0", "3.6", "span_pt")),
+        ((46_607_999, 48_000_000, 48_959_999), (False, True, True), True, ("span_pt",)),
+        ((46_608_001, 48_000_000, 48_960_001), (True, True, False), True, ("span_pt",)),
+        ((46_608_000, 47_000_000, 48_911_001), (True, True, True), False, ("3.0",)),
+        ((46_608_000, 47_999_999, 48_959_999.951), (True, True, True), True, ("3.0", "span_pt")),
+    ],
+)
+def test_row4_inclusive_limits(tmp_path, frequencies, window, span_fits, zero_margins):
+    run = copy_run(one("stage-p3drawn"), tmp_path)
+    for supply, frequency in zip((30, 33, 36), frequencies):
+        path = T._report(run, f"request_ss_v{supply}")
+        report = json.loads(path.read_text())
+        nominal = next(c for c in report["corners"] if c["temperature_c"] == 27.0)
+        next(m for m in nominal["measurements"] if m["name"] == "fosc")["value"] = frequency
+        path.write_text(json.dumps(report))
+
+    result = T.analyse(one("build-p3drawn"), one("calib-p3drawn"), run, (one("bisect-run"),))
+    ss = result["dies"]["ss"]
+    assert ss["window_fits"] == dict(zip(("3.0", "3.3", "3.6"), window))
+    assert ss["span_fits"] is span_fits
+    assert {key for key, margin in ss["margin_pt"].items() if margin == 0} == set(zero_margins)
+
+
+@pytest.mark.parametrize("digest", ["0" * 64, None])
+def test_same_engine_version_does_not_establish_one_build(tmp_path, digest):
+    run = copy_run(one("bisect-run"), tmp_path)
+    path = T._report(run, "request_tt_c7F")
+    report = json.loads(path.read_text())
+    report["environment"]["engine_build"]["binary_sha256"] = digest
+    path.write_text(json.dumps(report))
+
+    result = T.analyse(one("build-p3drawn"), one("calib-p3drawn"), one("stage-p3drawn"), (run,))
+    assert result["engine_versions"] == ["47"]
+    assert not result["one_engine"]
+
+
 @pytest.mark.parametrize("field,value", [(None, None), ("job_id", "klt-sim-other"), ("state", "running"),
                                          ("unit_count", 1), ("netlist_sha256", "0" * 64),
                                          ("netlist_closure", [{"sha256": "0" * 64}])])

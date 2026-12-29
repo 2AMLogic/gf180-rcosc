@@ -27,7 +27,8 @@ Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the lad
   `--bisect-probes EXTRA_CALIB_DIR`, it follows DR-0032 from virtual bounds -1 and 256, requires each visited code's
   measured frequency and selects the nearer final bracket (lower on a tie). It checks the executed bench hash, DUT
   closure, supply and eight trim sources before labelling each measurement, and requires the batch receipt beside each
-  report to match its job ID, completion state, unit count and bench / DUT hashes.
+  report to match its job ID, completion state, unit count and bench / DUT hashes. It grades the window and span in Hz,
+  including equality, and checks engine build identity by the reported binary SHA-256.
 - Requests: `sim/row4-layout-gap/gen.py DUT calib|stage ...` (the committed benches), submitted with `sim/row4-w25r75/run.sh`.
 
 ## December 21 results
@@ -66,10 +67,9 @@ python3 -I sim/row4-p3-drawn/tables_p3.py "$r"/*-build-p3drawn "$r"/*-calib-p3dr
   Neither new override length sits on the half-nanometre grid tie (1047.6 nm and 2407.7 nm), so the overrides equal the
   schematic values: the original nudges (1.4966 on 1.4965, 3.4397 carried on 3.4396) are not needed at the new lengths, and the
   trim bank passes the pinned deck without one. Switch sizing, resistor widths (2 um) and the timing MiM are the landed bank's.
-- `*-drc080-compare`: under the newer deck the candidate adds no rule (`rules_added_by_candidate` empty) and every non-`ongrid`
-  finding is identical per instance; the two resistor-layer rules that deck reports, `sab.separation.contact.1` and
-  `poly2.enclosing.sab.1`, carry 2 findings on every one of the nine ladder resistors in BOTH builds - the pinned-toolchain
-  generator's resistor-end construction is common to the two banks.
+- `*-drc080-compare`: the klt 0.8.0 deck reports the same non-`ongrid` findings per instance for both builds. Each of the
+  nine ladder resistors in each bank has two findings under SB.4 (`sab.separation.contact.1`, 0.150 µm SAB-to-contact
+  clearance) and two under SB.10 (`poly2.enclosing.sab.1`, 0.220 µm Poly2 extension beyond SAB).
 - [R0 layer measurements](results/20261221T205200Z-r0-hres/measurement.md): each end on both GDS files has 0.100 µm
   of contact-to-SAB space against HRES.8's 0.220 µm minimum and zero widthwise SAB overlap against HRES.9's 0.280 µm
   minimum. Pplus is a single central rectangle. The extracted 0.524 µm marker length does not establish PHRES body
@@ -89,9 +89,9 @@ python3 -I sim/row4-p3-drawn/tables_p3.py "$r"/*-build-p3drawn "$r"/*-calib-p3dr
 
   At 0xBC the `ss` span fits by 0.42 pt and the signed high endpoint misses by 0.15 pt.
   The [ten supplemental probes and receipts](results/20261221T212005Z-bisect-run/README.md) complete the
-  [DR-0032 replay](results/20261229T065133Z-row4-bisected/row4.md), re-rendered offline from the same reports on
-  2026-12-29 with the full-window verdicts (the [December 21 table](results/20261221T212453Z-row4-bisected/row4.md)
-  graded one limit per endpoint; no measurement or verdict changed). The search selects the three stage codes above.
+  [DR-0032 replay](results/20261229T074035Z-row4-bisected/row4.md). The current replay uses the same reports as the
+  [December 21 table](results/20261221T212453Z-row4-bisected/row4.md) and evaluates the inclusive full window.
+  The search selects the three stage codes above.
   At `ss`, the 49.559 MHz reading at 0xBF sets the upper bound before the carry to 0xC0.
   The [prepared requests and refusal](results/20261221T205000Z-bisect-probes/README.md) remain in the original directory.
 
