@@ -1,0 +1,474 @@
+{
+  "schema_version": 1,
+  "engine": "klayout",
+  "layout": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-633/sim/row4-p3-drawn/results/20261221T195505Z-build-control/reports/rcosc_top.extracted.spice",
+  "reference": "/tmp/p3drawn-control-src/src/layout/lvs_ref/rcosc_top.spice",
+  "top": "RCOSC_TOP",
+  "reference_top": "RCOSC_TOP",
+  "parameter_tolerance": 0.001,
+  "options": {
+    "combine_devices": [
+      "nfet",
+      "pfet"
+    ],
+    "flatten_layout": false,
+    "flatten_reference": true,
+    "netgen_setup": null,
+    "parameter_tolerance": 0.001
+  },
+  "status": "match",
+  "mismatch_count": 8,
+  "error_count": 0,
+  "category_counts": {
+    "device.parameter_tolerated": 7,
+    "topology.flattened": 1
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 46,
+      "reference": 46,
+      "matched": 46
+    },
+    "devices": {
+      "layout": 76,
+      "reference": 76,
+      "matched": 76
+    },
+    "pins": {
+      "layout": 11,
+      "reference": 11,
+      "matched": 11
+    }
+  },
+  "device_classes": null,
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.12",
+    "layout_sha256": "5add68bc4315cce80647e5270b8796e8d2634ea8cbbc94febfc56e3013a4f09d",
+    "reference_sha256": "298b175a368c4ec73fe8e68b327919899dcedbf6d488145e3b58ad3e18e42f4d",
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.4.0",
+    "klayout_version": "0.30.12",
+    "pdk": null,
+    "deck": null,
+    "input": null
+  },
+  "mismatches": [
+    {
+      "category": "device.parameter_tolerated",
+      "severity": "warning",
+      "description": "matched device parameter 'r' differs by 0.01163%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": "\\$91",
+        "reference": "XTRIM.$RFIX",
+        "class": "PPOLYF_U_1K"
+      },
+      "property": {
+        "name": "r",
+        "layout": 1720.0,
+        "reference": 1719.8000000000002
+      },
+      "details": {
+        "relative_delta": 0.0001162790697673361,
+        "tolerance": 0.001
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.parameter_tolerated",
+      "severity": "warning",
+      "description": "matched device parameter 'r' differs by 0.02673%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": "\\$92",
+        "reference": "XTRIM.$R0",
+        "class": "PPOLYF_U_1K"
+      },
+      "property": {
+        "name": "r",
+        "layout": 374.0,
+        "reference": 374.1
+      },
+      "details": {
+        "relative_delta": 0.0002673082063619961,
+        "tolerance": 0.001
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.parameter_tolerated",
+      "severity": "warning",
+      "description": "matched device parameter 'r' differs by 0.0334%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": "\\$93",
+        "reference": "XTRIM.$R1",
+        "class": "PPOLYF_U_1K"
+      },
+      "property": {
+        "name": "r",
+        "layout": 748.5,
+        "reference": 748.25
+      },
+      "details": {
+        "relative_delta": 0.00033400133600534405,
+        "tolerance": 0.001
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.parameter_tolerated",
+      "severity": "warning",
+      "description": "matched device parameter 'r' differs by 0.001671%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": "\\$95",
+        "reference": "XTRIM.$R3",
+        "class": "PPOLYF_U_1K"
+      },
+      "property": {
+        "name": "r",
+        "layout": 2993.0,
+        "reference": 2992.9500000000003
+      },
+      "details": {
+        "relative_delta": 1.670564650842872e-05,
+        "tolerance": 0.001
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.parameter_tolerated",
+      "severity": "warning",
+      "description": "matched device parameter 'r' differs by 0.0008353%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": "\\$96",
+        "reference": "XTRIM.$R4",
+        "class": "PPOLYF_U_1K"
+      },
+      "property": {
+        "name": "r",
+        "layout": 5986.0,
+        "reference": 5985.95
+      },
+      "details": {
+        "relative_delta": 8.352823254290328e-06,
+        "tolerance": 0.001
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.parameter_tolerated",
+      "severity": "warning",
+      "description": "matched device parameter 'r' differs by 0.0008353%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": "\\$97",
+        "reference": "XTRIM.$R5",
+        "class": "PPOLYF_U_1K"
+      },
+      "property": {
+        "name": "r",
+        "layout": 11972.0,
+        "reference": 11971.900000000001
+      },
+      "details": {
+        "relative_delta": 8.35282325413839e-06,
+        "tolerance": 0.001
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.parameter_tolerated",
+      "severity": "warning",
+      "description": "matched device parameter 'r' differs by 0.0008353%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": "\\$98",
+        "reference": "XTRIM.$R6",
+        "class": "PPOLYF_U_1K"
+      },
+      "property": {
+        "name": "r",
+        "layout": 23944.0,
+        "reference": 23943.800000000003
+      },
+      "details": {
+        "relative_delta": 8.35282325413839e-06,
+        "tolerance": 0.001
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology.flattened",
+      "severity": "warning",
+      "description": "options.flatten_reference flattened the reference netlist before comparing: 5 circuit(s) were collapsed into 1 top-level circuit(s), substituting every subcircuit-call instance in place -- this compare verified topology only after removing the original hierarchy boundaries on this side (see docs/cli/lvs.md, \"topology.flattened\")",
+      "side": "reference",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "CLK",
+      "reference": "CLK",
+      "pin": true
+    },
+    {
+      "layout": "\\$31",
+      "reference": "CMPH_OUT",
+      "pin": false
+    },
+    {
+      "layout": "\\$34",
+      "reference": "CMPL_OUT",
+      "pin": false
+    },
+    {
+      "layout": "\\$38",
+      "reference": "IBIAS",
+      "pin": false
+    },
+    {
+      "layout": "\\$36",
+      "reference": "MID1",
+      "pin": false
+    },
+    {
+      "layout": "\\$37",
+      "reference": "MID2",
+      "pin": false
+    },
+    {
+      "layout": "\\$9",
+      "reference": "PB",
+      "pin": false
+    },
+    {
+      "layout": "\\$35",
+      "reference": "QBAR",
+      "pin": false
+    },
+    {
+      "layout": "T0",
+      "reference": "T0",
+      "pin": true
+    },
+    {
+      "layout": "T1",
+      "reference": "T1",
+      "pin": true
+    },
+    {
+      "layout": "T2",
+      "reference": "T2",
+      "pin": true
+    },
+    {
+      "layout": "T3",
+      "reference": "T3",
+      "pin": true
+    },
+    {
+      "layout": "T4",
+      "reference": "T4",
+      "pin": true
+    },
+    {
+      "layout": "T5",
+      "reference": "T5",
+      "pin": true
+    },
+    {
+      "layout": "T6",
+      "reference": "T6",
+      "pin": true
+    },
+    {
+      "layout": "T7",
+      "reference": "T7",
+      "pin": true
+    },
+    {
+      "layout": "\\$26",
+      "reference": "VC",
+      "pin": false
+    },
+    {
+      "layout": "VDD",
+      "reference": "VDD",
+      "pin": true
+    },
+    {
+      "layout": "\\$7",
+      "reference": "VH",
+      "pin": false
+    },
+    {
+      "layout": "\\$8",
+      "reference": "VL",
+      "pin": false
+    },
+    {
+      "layout": "VSS",
+      "reference": "VSS",
+      "pin": true
+    },
+    {
+      "layout": "VSUBS",
+      "reference": "VSUBS",
+      "pin": false
+    },
+    {
+      "layout": "\\$1",
+      "reference": "XBIAS.N2S",
+      "pin": false
+    },
+    {
+      "layout": "\\$43",
+      "reference": "XCMPH.DN",
+      "pin": false
+    },
+    {
+      "layout": "\\$30",
+      "reference": "XCMPH.DP",
+      "pin": false
+    },
+    {
+      "layout": "\\$29",
+      "reference": "XCMPH.TAIL",
+      "pin": false
+    },
+    {
+      "layout": "\\$44",
+      "reference": "XCMPL.DN",
+      "pin": false
+    },
+    {
+      "layout": "\\$32",
+      "reference": "XCMPL.DP",
+      "pin": false
+    },
+    {
+      "layout": "\\$33",
+      "reference": "XCMPL.OUTB",
+      "pin": false
+    },
+    {
+      "layout": "\\$6",
+      "reference": "XCMPL.TAILP",
+      "pin": false
+    },
+    {
+      "layout": "\\$10",
+      "reference": "XTRIM.C1",
+      "pin": false
+    },
+    {
+      "layout": "\\$11",
+      "reference": "XTRIM.C2",
+      "pin": false
+    },
+    {
+      "layout": "\\$14",
+      "reference": "XTRIM.C3",
+      "pin": false
+    },
+    {
+      "layout": "\\$16",
+      "reference": "XTRIM.C4",
+      "pin": false
+    },
+    {
+      "layout": "\\$18",
+      "reference": "XTRIM.C5",
+      "pin": false
+    },
+    {
+      "layout": "\\$20",
+      "reference": "XTRIM.C6",
+      "pin": false
+    },
+    {
+      "layout": "\\$22",
+      "reference": "XTRIM.C7",
+      "pin": false
+    },
+    {
+      "layout": "\\$24",
+      "reference": "XTRIM.C8",
+      "pin": false
+    },
+    {
+      "layout": "\\$13",
+      "reference": "XTRIM.TB0",
+      "pin": false
+    },
+    {
+      "layout": "\\$15",
+      "reference": "XTRIM.TB1",
+      "pin": false
+    },
+    {
+      "layout": "\\$17",
+      "reference": "XTRIM.TB2",
+      "pin": false
+    },
+    {
+      "layout": "\\$19",
+      "reference": "XTRIM.TB3",
+      "pin": false
+    },
+    {
+      "layout": "\\$21",
+      "reference": "XTRIM.TB4",
+      "pin": false
+    },
+    {
+      "layout": "\\$23",
+      "reference": "XTRIM.TB5",
+      "pin": false
+    },
+    {
+      "layout": "\\$25",
+      "reference": "XTRIM.TB6",
+      "pin": false
+    },
+    {
+      "layout": "\\$27",
+      "reference": "XTRIM.TB7",
+      "pin": false
+    }
+  ]
+}

@@ -1,0 +1,457 @@
+{
+  "kind": "row4-p3-drawn-build",
+  "mode": "p3-drawn",
+  "scale": "0.70",
+  "built_at": "2026-12-21T19:55:26+00:00",
+  "git_head": "1c86ef49790f54a2327360a8d34562cf8fe25158",
+  "toolchain": {
+    "klt": "0.4.0",
+    "klayout": "0.30.12",
+    "erc": "klayout-tools==0.8.0 (layout/run_checks.sh ERC_KLT)"
+  },
+  "method": "layout/build_cells.py on an edited copy of design/netlist/rcosc_top.spice (nine ladder r_length x scale); the layout/run_checks.sh DRC / extract / LVS loop and supply ERC; klt extract --parasitics (sim/cmph-fix/gen_dut.py) with the gen_dut.py recipe at r_scale 1.0",
+  "inputs_sha256": {
+    "design/netlist/rcosc_top.spice": "75290521f6f1496f02b54b92ab0c944e53f7ddb87f05d8a40bb971a47cf62823",
+    "layout/build_cells.py": "e05411344aed82b292a223cf5c7ff4b091eee106ec3c6a5c9ec3edb2cbf8113a",
+    "layout/gen_lib.py": "62c256db60c8a92a23234f98b4ba20373b7cca956d629abe1fbe7edfa2760df1",
+    "layout/netlist_parse.py": "cff429398a2753cbfa79670526db7b315470064a05049c40ebfa895d5b7398b9",
+    "layout/cells/rcosc_top.gds": "2452839b6f43156ce0eb8aa51869243dbdee07578a85af9047ff71260d44ba26",
+    "layout/cells/rcosc_trim_bank.gds": "fdc0722dcd08c48586a1128b2dd350efbc67b4b3d5f501ad1dc821a1cacfccf1",
+    "layout/erc-supply-spec.json": "d63b591c031b3340914e089a2c51bee3a490ba5eb113050cf58bb2a0751bcbf8"
+  },
+  "lengths": [
+    {
+      "name": "XRFIX",
+      "schematic_um": "2.4077",
+      "drawn_um": "2.4077",
+      "override_um": "2.4077",
+      "marker_um": "2.408",
+      "extracted_um": "2.408",
+      "pex_instance": "$91"
+    },
+    {
+      "name": "XR0",
+      "schematic_um": "0.5237",
+      "drawn_um": "0.5237",
+      "override_um": null,
+      "marker_um": "0.524",
+      "extracted_um": "0.524",
+      "pex_instance": "$92"
+    },
+    {
+      "name": "XR1",
+      "schematic_um": "1.0476",
+      "drawn_um": "1.0476",
+      "override_um": "1.0476",
+      "marker_um": "1.048",
+      "extracted_um": "1.048",
+      "pex_instance": "$93"
+    },
+    {
+      "name": "XR2",
+      "schematic_um": "2.0951",
+      "drawn_um": "2.0951",
+      "override_um": null,
+      "marker_um": "2.095",
+      "extracted_um": "2.095",
+      "pex_instance": "$94"
+    },
+    {
+      "name": "XR3",
+      "schematic_um": "4.1901",
+      "drawn_um": "4.1901",
+      "override_um": null,
+      "marker_um": "4.19",
+      "extracted_um": "4.19",
+      "pex_instance": "$95"
+    },
+    {
+      "name": "XR4",
+      "schematic_um": "8.3803",
+      "drawn_um": "8.3803",
+      "override_um": null,
+      "marker_um": "8.38",
+      "extracted_um": "8.38",
+      "pex_instance": "$96"
+    },
+    {
+      "name": "XR5",
+      "schematic_um": "16.7607",
+      "drawn_um": "16.7607",
+      "override_um": null,
+      "marker_um": "16.761",
+      "extracted_um": "16.761",
+      "pex_instance": "$97"
+    },
+    {
+      "name": "XR6",
+      "schematic_um": "33.5213",
+      "drawn_um": "33.5213",
+      "override_um": null,
+      "marker_um": "33.521",
+      "extracted_um": "33.521",
+      "pex_instance": "$98"
+    },
+    {
+      "name": "XR7",
+      "schematic_um": "67.0426",
+      "drawn_um": "67.0426",
+      "override_um": null,
+      "marker_um": "67.043",
+      "extracted_um": "67.043",
+      "pex_instance": "$99"
+    }
+  ],
+  "drc": {
+    "rcosc_bias": "clean",
+    "rcosc_trim_bank": "clean",
+    "rcosc_comparator": "clean",
+    "rcosc_comparator_p": "clean",
+    "rcosc_top": "clean"
+  },
+  "lvs": {
+    "rcosc_bias": "match",
+    "rcosc_trim_bank": "match",
+    "rcosc_comparator": "match",
+    "rcosc_comparator_p": "match",
+    "rcosc_top": "match"
+  },
+  "erc": {
+    "status": "violations",
+    "exit_code": 3,
+    "supply_findings": 0,
+    "floating_gate_findings": 62,
+    "finding_rules": [
+      "erc.floating_gate"
+    ],
+    "provenance_klt_version": "0.8.0",
+    "input_content_hash": "sha256:797d7b38b6c861a54c29203d30a408dd0cf21fe32e4cb59e568612352f87ab94",
+    "spec_content_hash": "sha256:d63b591c031b3340914e089a2c51bee3a490ba5eb113050cf58bb2a0751bcbf8"
+  },
+  "checks": {
+    "cells": {
+      "rcosc_bias": {
+        "drc": {
+          "status": "clean",
+          "violation_count": 0,
+          "rule_counts": {},
+          "violations": []
+        },
+        "lvs": {
+          "status": "match",
+          "mismatch_count": 0,
+          "error_count": 0,
+          "category_counts": {},
+          "counts": {
+            "nets": {
+              "layout": 8,
+              "reference": 8,
+              "matched": 8
+            },
+            "devices": {
+              "layout": 9,
+              "reference": 9,
+              "matched": 9
+            },
+            "pins": {
+              "layout": 6,
+              "reference": 6,
+              "matched": 6
+            }
+          },
+          "mismatches": []
+        }
+      },
+      "rcosc_trim_bank": {
+        "drc": {
+          "status": "clean",
+          "violation_count": 0,
+          "rule_counts": {},
+          "violations": []
+        },
+        "lvs": {
+          "status": "match",
+          "mismatch_count": 9,
+          "error_count": 0,
+          "category_counts": {
+            "device.parameter_tolerated": 9
+          },
+          "counts": {
+            "nets": {
+              "layout": 29,
+              "reference": 29,
+              "matched": 29
+            },
+            "devices": {
+              "layout": 41,
+              "reference": 41,
+              "matched": 41
+            },
+            "pins": {
+              "layout": 12,
+              "reference": 12,
+              "matched": 12
+            }
+          },
+          "mismatches": [
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.01246%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.05725%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.03817%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.004773%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.002387%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.00358%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.00179%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.0005966%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.0005966%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            }
+          ]
+        }
+      },
+      "rcosc_comparator": {
+        "drc": {
+          "status": "clean",
+          "violation_count": 0,
+          "rule_counts": {},
+          "violations": []
+        },
+        "lvs": {
+          "status": "match",
+          "mismatch_count": 0,
+          "error_count": 0,
+          "category_counts": {},
+          "counts": {
+            "nets": {
+              "layout": 10,
+              "reference": 10,
+              "matched": 10
+            },
+            "devices": {
+              "layout": 7,
+              "reference": 7,
+              "matched": 7
+            },
+            "pins": {
+              "layout": 6,
+              "reference": 6,
+              "matched": 6
+            }
+          },
+          "mismatches": []
+        }
+      },
+      "rcosc_comparator_p": {
+        "drc": {
+          "status": "clean",
+          "violation_count": 0,
+          "rule_counts": {},
+          "violations": []
+        },
+        "lvs": {
+          "status": "match",
+          "mismatch_count": 0,
+          "error_count": 0,
+          "category_counts": {},
+          "counts": {
+            "nets": {
+              "layout": 11,
+              "reference": 11,
+              "matched": 11
+            },
+            "devices": {
+              "layout": 9,
+              "reference": 9,
+              "matched": 9
+            },
+            "pins": {
+              "layout": 6,
+              "reference": 6,
+              "matched": 6
+            }
+          },
+          "mismatches": []
+        }
+      },
+      "rcosc_top": {
+        "drc": {
+          "status": "clean",
+          "violation_count": 0,
+          "rule_counts": {},
+          "violations": []
+        },
+        "lvs": {
+          "status": "match",
+          "mismatch_count": 10,
+          "error_count": 0,
+          "category_counts": {
+            "device.parameter_tolerated": 9,
+            "topology.flattened": 1
+          },
+          "counts": {
+            "nets": {
+              "layout": 46,
+              "reference": 46,
+              "matched": 46
+            },
+            "devices": {
+              "layout": 76,
+              "reference": 76,
+              "matched": 76
+            },
+            "pins": {
+              "layout": 11,
+              "reference": 11,
+              "matched": 11
+            }
+          },
+          "mismatches": [
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.01246%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.05725%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.03817%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.004773%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.002387%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.00358%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.00179%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.0005966%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "device.parameter_tolerated",
+              "severity": "warning",
+              "description": "matched device parameter 'r' differs by 0.0005966%, within the requested options.parameter_tolerance -- the reference value was snapped to the layout value for the comparison, so this dimension of the compare was verified only to that tolerance, not exactly (see docs/cli/lvs.md, 'device.parameter_tolerated')",
+              "layout": null,
+              "reference": null
+            },
+            {
+              "category": "topology.flattened",
+              "severity": "warning",
+              "description": "options.flatten_reference flattened the reference netlist before comparing: 5 circuit(s) were collapsed into 1 top-level circuit(s), substituting every subcircuit-call instance in place -- this compare verified topology only after removing the original hierarchy boundaries on this side (see docs/cli/lvs.md, \"topology.flattened\")",
+              "layout": null,
+              "reference": null
+            }
+          ]
+        }
+      }
+    },
+    "erc": {
+      "status": "violations",
+      "exit_code": 3,
+      "supply_findings": 0,
+      "floating_gate_findings": 62,
+      "finding_rules": [
+        "erc.floating_gate"
+      ],
+      "provenance_klt_version": "0.8.0",
+      "input_content_hash": "sha256:797d7b38b6c861a54c29203d30a408dd0cf21fe32e4cb59e568612352f87ab94",
+      "spec_content_hash": "sha256:d63b591c031b3340914e089a2c51bee3a490ba5eb113050cf58bb2a0751bcbf8"
+    }
+  },
+  "control": null,
+  "hashes": {
+    "rcosc_top.gds": "797d7b38b6c861a54c29203d30a408dd0cf21fe32e4cb59e568612352f87ab94",
+    "rcosc_trim_bank.gds": "3bab028969955d3b7a8f5c934fe2a9427dddda4dffdbf6146c04ac9933156c9c",
+    "pex/rcosc_top.pex.spice": "ecf393246eb30dc68b982526ae98b7c7233d86341189fb1a530ccb02e052faa6",
+    "rcosc_top_p3drawn.spice": "c92ca9c92c34359f4e031e72c9ebd9dc9e30dbe4bb3eefd1ca305c7687e579e3",
+    "design/rcosc_top.spice": "0c6c87c9bb6642be1e9de8e2560bb3c9978861e2c0b93e2a51637a82b1c8e6c3",
+    "layout/build_cells.py (edited copy)": "7330abb91d4fcdd6910ede395255c4fc4cefb24522c077598998223da1f5452a"
+  },
+  "dut": "rcosc_top_p3drawn.spice"
+}

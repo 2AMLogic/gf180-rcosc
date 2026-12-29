@@ -1,0 +1,7 @@
+klt: batch job klt-sim-40634d7f6e92 submitting to s3://<bucket>/jobs/klt-sim-40634d7f6e92
+klt sim: batch job klt-sim-40634d7f6e92 (request_ff_c5F.json): submitted
+klt sim: batch job klt-sim-40634d7f6e92 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-40634d7f6e92`
+klt sim: batch job klt-sim-40634d7f6e92 state=no status.json yet elapsed=2s
+klt sim: batch job klt-sim-40634d7f6e92 (request_ff_c5F.json): done
+klt: warning: 2 installs provide PDK variant 'gf180mcuC'; read ~/.ciel (search root: ~/.ciel), skipped ~/.volare (search root: ~/.volare). Resolution is first-match-wins, so a pinned open_pdks build may not be the one this client read -- set $PDK_ROOT to choose which install this client resolves (the only client-side pin backend 'batch' accepts); the runner reads its own install, selected by models.pdk.
+klt sim: warning: the fleet runner's klt version could not be read from the published batch image pointer, so it cannot be checked against this client (klt 0.10.11.dev33+gcaa7195755de) before launch; the runner-side gate requires the runner's klt major.minor to equal the client's (0.10) and otherwise refuses the job with exit 87 after the instance launches -- submit from a client of the runner's major.minor, or update the runner image (see docs/cli/sim.md)
