@@ -7,8 +7,8 @@
 #
 # Everything else is allowed, including rm -f "$f", removals under $TMPDIR and
 # removals under a directory the variable is known to hold from mktemp. "Known"
-# means `NAME=$(mktemp ...)` ran unconditionally earlier in the same command (or
-# earlier in the same && chain) and nothing has set NAME since.
+# means cleanup depends on a successful directory assignment in the same &&
+# chain, and nothing has set NAME since.
 # The Rust guard's broader rm-scope-unresolved-var rule stays in `log` mode.
 #
 # This catches an accident, it is not a security boundary: it reads the command
@@ -22,14 +22,13 @@ command -v jq >/dev/null 2>&1 || exit 0
 cmd=$(jq -r '.tool_input.command // empty' 2>/dev/null) || exit 0
 [[ "$cmd" == *rm* && "$cmd" == *sim* ]] || exit 0
 
-# Space-delimited variable names. safe: holds a temporary directory from here
-# on. chain: holds one only until the current && chain ends. TMPDIR starts safe.
-safe=" TMPDIR "
+# TMPDIR is trusted until reassigned. Other names can only be trusted within
+# a success chain. A semicolon or newline lets cleanup run after mktemp fails.
+trust_tmpdir=1
 chain=" "
-blocks=0 # set once any compound command starts: later assignments may not run
 
 revoke() {
-    safe=${safe// $1 / }
+    [[ $1 == TMPDIR ]] && trust_tmpdir=0
     chain=${chain// $1 / }
 }
 
@@ -45,31 +44,33 @@ simple_command() {
     local before=$1 after=$2 i=0 n=${#words[@]} w name recursive=0 target=""
     ((n)) || return 0
 
+    # Only the exit status of a standalone assignment can establish this fact.
+    # Use the original spelling so literal quoted text cannot certify a value.
+    local value=${raw_words[0]#*=}
+    if [[ $value == \"*\" ]]; then value=${value:1:${#value}-2}; fi
+    local invocation='^\$\(mktemp[[:blank:]]+(-d|--directory)'
+    local template='([[:blank:]]+(/[-[:alnum:]_./]+|"/[-[:alnum:]_./ ]+"))?'
+    local create_re="$invocation$template"'[[:blank:]]*\)$'
+    if ((n == 1)) && [[ $after == '&&' && ($before == [\;^] || $before == '&&') &&
+        $value =~ $create_re && ${raw_words[0]} =~ ^([a-zA-Z_][a-zA-Z0-9_]*)= ]]; then
+        name=${BASH_REMATCH[1]}
+        revoke "$name"
+        chain+="$name "
+        return 0
+    fi
+
     while ((i < n)); do
-        case "${words[i]}" in
-            if | while | until | for | case | select | function | '{') blocks=1 ;;
-            do | then | else | elif | '!' | time | sudo | command) ;;
+        case "${raw_words[i]}" in
+            if | while | until | do | then | else | elif | '{' | '!' | time | sudo | command) ;;
             *) break ;;
         esac
         ((i++))
     done
     ((i < n)) || return 0
 
-    # The only form that makes a variable safe: the assignment is the whole command.
-    w=${words[i]}
-    if ((n == 1 && !blocks)) && [[ "$w" =~ ^([A-Za-z_][A-Za-z0-9_]*)=\$\(mktemp([[:space:]\)]|$) ]]; then
-        name=${BASH_REMATCH[1]}
-        revoke "$name"
-        case "$before:$after" in
-            [\;^]:[\;^] | [\;^]:'&&') safe+="$name " ;;
-            '&&':[\;^] | '&&':'&&') chain+="$name " ;;
-        esac
-        return 0
-    fi
-
-    # Anything else that can set a variable takes its safety away.
+    # Revoke known names when the command assigns them or reads new values.
     case "${words[i]}" in
-        eval | source | .) safe=" " chain=" " ;;
+        eval | source | .) trust_tmpdir=0 chain=" " ;;
         read | unset | for | select | getopts | mapfile | readarray | printf | export | local | declare | typeset | readonly)
             for w in "${words[@]:i+1}"; do
                 [[ "$w" =~ ^([A-Za-z_][A-Za-z0-9_]*) ]] && revoke "${BASH_REMATCH[1]}"
@@ -90,9 +91,10 @@ simple_command() {
             -*[rR]*) recursive=1 ;;
             *)
                 [[ "${expands[i]}" == 1 && "$w/" == */sim/* ]] || continue
-                if [[ "$w" =~ ^\$\{?([A-Za-z_][A-Za-z0-9_]*) ]]; then
+                [[ $trust_tmpdir == 1 && $w == '${TMPDIR:-/tmp}/'* ]] && continue
+                if [[ "$w" =~ ^\$([a-zA-Z_][a-zA-Z0-9_]*)/ || "$w" =~ ^\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}/ ]]; then
                     name=${BASH_REMATCH[1]}
-                    [[ "$safe$chain" == *" $name "* ]] && continue
+                    [[ $name == TMPDIR && $trust_tmpdir == 1 || $chain == *" $name "* ]] && continue
                 fi
                 target=$w
                 ;;
@@ -106,34 +108,50 @@ simple_command() {
 # command to simple_command. $(...) is scanned too, as the subshell it is.
 scan() {
     local s=$1 len=${#1} i=0 c quote="" word="" have=0 live=0 before='^'
-    local -a words=() expands=() heredocs=()
+    local raw_start=0 heredoc_op=""
+    local -a words=() raw_words=() expands=() heredocs=() heredoc_ops=()
 
     end_word() {
-        ((have)) && words+=("$word") expands+=("$live")
+        if ((have)); then
+            if [[ -n $heredoc_op ]]; then
+                heredocs+=("$word") heredoc_ops+=("$heredoc_op")
+                heredoc_op=""
+            else
+                words+=("$word") raw_words+=("${s:raw_start:i-raw_start}") expands+=("$live")
+            fi
+        fi
         word="" have=0 live=0
     }
     end_command() {
         end_word
+        # Blank lines and comments after && continue the same chain.
+        if ((${#words[@]} == 0)) && [[ $1 == ';' ]]; then return; fi
         simple_command "$before" "$1"
-        [[ "$1" == [\;^] ]] && chain=" "
-        # A newline right after && or | continues that operator.
-        if ((${#words[@]})) || [[ "$1" != ';' ]]; then before=$1; fi
-        words=() expands=()
+        [[ $1 == '&&' ]] || chain=" "
+        before=$1
+        words=() raw_words=() expands=()
     }
 
     while ((i < len)); do
         c=${s:i:1}
+        ((have)) || raw_start=$i
         if [[ "$quote" == "'" ]]; then
             if [[ "$c" == "'" ]]; then quote=""; else word+=$c; fi
             ((i++))
             continue
         fi
-        if [[ "$c" == '\' ]]; then
+        if [[ "$c" == \\ ]]; then
+            if [[ $quote == '"' ]]; then
+                case ${s:i+1:1} in
+                    '$' | '`' | '"' | \\ | $'\n') ;;
+                    *) word+=\\; ((i++)); continue ;;
+                esac
+            fi
             [[ "${s:i+1:1}" == $'\n' ]] || { word+=${s:i+1:1} && have=1; }
             ((i += 2))
             continue
         fi
-        if [[ "${s:i:2}" == '$(' ]]; then
+        if [[ "${s:i:2}" == \$\( ]]; then
             local start=$i depth=0 q="" d
             for ((i++; i < len; i++)); do
                 d=${s:i:1}
@@ -150,10 +168,11 @@ scan() {
             done
             [[ -n "$word" ]] || live=1
             word+=${s:start:i-start+1} have=1
-            local saved_safe=$safe saved_chain=$chain saved_blocks=$blocks
-            blocks=1
-            scan "${s:start+2:i-start-2}"
-            safe=$saved_safe chain=$saved_chain blocks=$saved_blocks
+            if [[ -z $heredoc_op ]]; then
+                local saved_tmpdir=$trust_tmpdir saved_chain=$chain
+                scan "${s:start+2:i-start-2}"
+                trust_tmpdir=$saved_tmpdir chain=$saved_chain
+            fi
             ((i++))
             continue
         fi
@@ -179,9 +198,13 @@ scan() {
                 end_word
                 if [[ "${s:i:3}" == '<<<' ]]; then
                     ((i += 2))
-                elif [[ "${s:i:120}" =~ ^\<\<-?[[:space:]]*[\'\"\\]?([A-Za-z_][A-Za-z0-9_]*)[\'\"]? ]]; then
-                    heredocs+=("${BASH_REMATCH[1]}")
-                    ((i += ${#BASH_REMATCH[0]} - 1))
+                elif [[ "${s:i:2}" == '<<' ]]; then
+                    heredoc_op='<<'
+                    ((i++))
+                    if [[ ${s:i+1:1} == '-' ]]; then
+                        heredoc_op='<<-'
+                        ((i++))
+                    fi
                 fi
                 ;;
             '>')
@@ -191,16 +214,15 @@ scan() {
             $'\n')
                 end_command ';'
                 # Skip the bodies of the heredocs opened on the line just ended.
-                local delim line rest
-                for delim in ${heredocs[@]+"${heredocs[@]}"}; do
-                    while ((i + 1 < len)); do
-                        rest=${s:i+1}
-                        line=${rest%%$'\n'*}
+                local h line
+                for h in "${!heredocs[@]}"; do
+                    while IFS= read -r line; do
                         ((i += ${#line} + 1))
-                        [[ "${line##+([[:blank:]])}" == "$delim" ]] && break
-                    done
+                        [[ ${heredoc_ops[h]} == '<<-' ]] && line=${line##+($'\t')}
+                        [[ $line == "${heredocs[h]}" ]] && break
+                    done <<< "${s:i+1}"
                 done
-                heredocs=()
+                heredocs=() heredoc_ops=()
                 ;;
             ';') end_command ';' ;;
             '&' | '|')
@@ -214,7 +236,6 @@ scan() {
                 fi
                 ;;
             '(' | ')')
-                blocks=1
                 end_command "$c"
                 ;;
             *) word+=$c have=1 ;;

@@ -9,17 +9,18 @@ this repository and changes no guard behavior.
 
 | Case | Expected decision | Reason must name |
 |---|---|---|
-| `rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"` and other recursive removals of a variable-rooted `sim/` path | `deny` (`.claude/hooks/guard-scratch-rm.sh`) | the variable-rooted `sim/` path |
-| Routine cleanup: `rm -f "$f"`, removals under `$TMPDIR` or a directory the variable holds from `mktemp` when the removal runs; quoted text, comments and heredoc bodies that only mention a removal | allow | — |
+| `rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"` | `deny` through Claude, the shared dispatcher, Codex and Antigravity | the protected `sim/` path |
+| Other recursive removals of a variable-rooted `sim/` path through the Claude hook | `deny` | the variable-rooted `sim/` path |
+| Routine cleanup with `rm -f "$f"`, under `$TMPDIR`, or after successful temporary directory creation | allow | — |
+| Quoted examples, comments and heredoc bodies that mention a removal | allow | — |
 | `git stash -q` from a linked managed `issue-N` worktree (two `.loom-managed` worktrees active, real `worktree.sh` at the main checkout) | `deny` (`stash-scope:worktree-create`) | the shared `refs/stash` stack and `worktree.sh stash-push <N>` |
 | `git stash -q` with cwd = main checkout (control) | allow (create-side deny is worktree-only by design) | — |
 | `git status --short` with cwd = managed worktree (control) | allow | — |
 
-For every invocation the suite also asserts: exit status 0 (the hook must
-never exit non-zero), the Rust engine made the decision, and — via a
-before/after digest plus a canary file — that fixture files, worktree state,
-sentinels, and `refs/stash` are unchanged and the JSON command was never
-executed. Denials must be valid JSON with `hookEventName == "PreToolUse"`.
+The suite checks the hook exit status, the Rust fallback tripwire and the
+before/after digest of fixture files, worktrees, sentinels and `refs/stash`.
+The canary under the removal target must survive every invocation. Claude and
+Codex denials use PreToolUse JSON. Antigravity returns a JSON `decision`.
 
 ## Guard engine and configuration
 
@@ -42,16 +43,24 @@ repo-owned `.claude/hooks/guard-scratch-rm.sh`, registered in
 evasion: `find -exec rm`, `xargs rm`, `bash -c`, backticks, heredoc bodies and
 variable-rooted paths that do not name `sim/` are not denied by it.
 
-The `mktemp` exemption needs `NAME=$(mktemp ...)` as a whole command that runs
-unconditionally (or earlier in the same `&&` chain) before the `rm`, with no
-later assignment to `NAME`. In any doubt (inside a loop, `if`, group or
-subshell) the removal is denied.
+The Claude hook allows `D=$(mktemp -d) && rm -rf "$D/sim"` because the
+cleanup depends on successful directory creation. It recognizes a standalone
+`mktemp -d` or `mktemp --directory` assignment, optionally with a simple
+absolute template. A reassignment or the end of the `&&` chain clears that
+evidence. After a semicolon or an ordinary newline, cleanup could run with
+an empty root if creation failed. A later independent chain can establish its
+own temporary directory, including after a completed conditional.
 
-**The `rm` denial covers Claude Code only.** Codex and Antigravity reach the
-guard through their bridges, which call the Loom-managed dispatcher. That
-dispatcher has no seam for a narrow repo-owned rule, only the whole-rule
-`guards.modes` and `guards.engine` settings, and both also block routine
-cleanup. The stash denial does not depend on this hook.
+The hook matches an ordinary heredoc delimiter against the entire line.
+For `<<-` it removes leading tabs from the line before matching the delimiter.
+
+**Open integration finding on #717.** The Claude hook denies the deletion.
+The shared dispatcher and the Codex and Antigravity bridges currently allow
+it. The suite calls each installed entry point with its native event and
+reports three failed assertions until the shared guard enforces the rule.
+The same entry points also receive the routine cleanup controls. Loom exposes
+whole-rule modes in the dispatcher. Raising `rm-scope-unresolved-var` to
+`deny` blocks those controls as well.
 
 The fixture commits the repo's own config, settings and hook, so removing the
 stash entry, the hook or its registration fails the suite.
@@ -85,9 +94,9 @@ prerequisite was missing.
   `PATH`.
 - A `loom-daemon` that provides `guard bash`, on `PATH` or named by
   `LOOM_DAEMON_SELF_BIN`. Without it the suite fails.
-- From THIS checkout: `.loom/config.json`, `.loom/hooks/guard-destructive.sh`,
-  `.loom/scripts/worktree.sh`, `.loom/scripts/lib/`, `.claude/settings.json`,
-  `.claude/hooks/guard-scratch-rm.sh`.
+- From this checkout, the Loom config, destructive dispatcher, workflow guard,
+  Codex and Antigravity bridges, `.loom/scripts/worktree.sh`, `.loom/scripts/lib/`,
+  `.claude/settings.json` and `.claude/hooks/guard-scratch-rm.sh`.
 - No network, no PDK, no Python, no circuit simulation.
 
 Missing tools or subject files abort the suite with a clear `ERROR:` message

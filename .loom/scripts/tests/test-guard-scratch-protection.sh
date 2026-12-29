@@ -21,10 +21,10 @@
 # has its own narrow hook (issue #710). The fixture COMMITS this repo's own
 # config, settings and hook, so removing any of them fails the suite.
 #
-# Each command goes to the dispatcher (guard-destructive.sh) and then, if that
-# emits nothing, to the scratch hook through the command registered in
-# .claude/settings.json: a deny from either blocks the call. To prove the Rust
-# engine made the dispatcher's decision, the fixture's bash guard is replaced by
+# The Claude cases cover the dispatcher plus the registered scratch hook.
+# The shared-path cases call the dispatcher and each runtime bridge directly,
+# using their native events. To prove the Rust engine made the dispatcher's
+# decision, the fixture's bash guard is replaced by
 # a tripwire: the dispatcher reaches it only when loom-daemon did not decide,
 # and the suite then fails.
 #
@@ -180,6 +180,10 @@ build_fixture() {
     mkdir -p "$MAIN/.loom/hooks" "$MAIN/.loom/scripts" "$RUN_DIR" "$CANARY/sim/iq/results"
 
     cp "$GUARD_DISPATCHER" "$MAIN/.loom/hooks/guard-destructive.sh"
+    local hook
+    for hook in guard-codex-bridge.sh guard-agy-bridge.sh guard-loom-workflow.sh; do
+        cp "$SUITE_REPO_ROOT/.loom/hooks/$hook" "$MAIN/.loom/hooks/" || exit 1
+    done
     # Tripwire in place of the bash guard: it records that the Rust engine did
     # not decide, and emits no decision.
     printf '#!/usr/bin/env bash\n: > %q\n' "$FALLBACK_MARKER" \
@@ -259,32 +263,45 @@ STATE_AFTER=""
 # The scratch hook runs exactly as .claude/settings.json registers it. An
 # unregistered hook runs nothing, so the deny cases fail.
 run_scratch_hook() {
-    local cwd="$1" cmd="$2" registered
+    local cwd="$1" payload="$2" registered
     registered=$(jq -r '.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[].command
         | select(contains("guard-scratch-rm.sh"))' "$cwd/.claude/settings.json")
     [[ -n "$registered" ]] || return 0
-    jq -cn --arg cmd "$cmd" --arg cwd "$cwd" \
-        '{tool_name:"Bash",tool_input:{command:$cmd},cwd:$cwd}' \
-      | env -i PATH="$PATH" HOME="${HOME:-/tmp}" CLAUDE_PROJECT_DIR="$cwd" \
-            bash -c "$registered" \
-            > "$RUN_DIR/hook.stdout" 2> "$RUN_DIR/hook.stderr"
+    env -i PATH="$PATH" HOME="${HOME:-/tmp}" CLAUDE_PROJECT_DIR="$cwd" \
+        bash -c "$registered" <<<"$payload" > "$RUN_DIR/hook.stdout" 2> "$RUN_DIR/hook.stderr"
     HOOK_RC=$?
     HOOK_STDOUT=$(cat "$RUN_DIR/hook.stdout")
 }
 
 run_hook() {
-    local cwd="$1" cmd="$2"
+    local cwd="$1" cmd="$2" entry=${3:-claude} schema payload
+    local -a runner
+    case $entry in
+        claude|dispatcher)
+            runner=("$MAIN/.loom/hooks/guard-destructive.sh")
+            schema='{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$cmd},cwd:$cwd}'
+            ;;
+        codex)
+            runner=("$MAIN/.loom/hooks/guard-codex-bridge.sh" --project-root "$MAIN")
+            schema='{hook_event_name:"PreToolUse",tool_name:"exec_command",tool_input:{cmd:$cmd},
+                cwd:$cwd,session_id:"11111111-2222-3333-4444-555555555555",turn_id:"turn-1",
+                tool_use_id:"call-1",transcript_path:null,model:"gpt-5-codex",
+                permission_mode:"default",agent_id:"agent-1",agent_type:"primary"}'
+            ;;
+        antigravity)
+            runner=("$MAIN/.loom/hooks/guard-agy-bridge.sh" --project-root "$MAIN")
+            schema='{hookEventName:"PreToolUse",cwd:$cwd,conversationId:"conv-1",continuationActive:false,
+                toolCall:{id:"tc-1",name:"run_command",args:{CommandLine:$cmd}}}'
+            ;;
+    esac
+    payload=$(jq -cn --arg cmd "$cmd" --arg cwd "$cwd" "$schema") || exit 1
     STATE_BEFORE=$(fixture_state)
-    jq -cn --arg cmd "$cmd" --arg cwd "$cwd" \
-        '{tool_name:"Bash",tool_input:{command:$cmd},cwd:$cwd}' \
-      | env -i PATH="$PATH" HOME="${HOME:-/tmp}" \
-            LOOM_DAEMON_SELF_BIN="$DAEMON_BIN" \
-            bash "$MAIN/.loom/hooks/guard-destructive.sh" \
-            > "$RUN_DIR/hook.stdout" 2> "$RUN_DIR/hook.stderr"
+    (cd "$cwd" && env -i PATH="$PATH" HOME="${HOME:-/tmp}" LOOM_DAEMON_SELF_BIN="$DAEMON_BIN" \
+        bash "${runner[@]}" <<<"$payload") > "$RUN_DIR/hook.stdout" 2> "$RUN_DIR/hook.stderr"
     HOOK_RC=$?
     HOOK_STDOUT=$(cat "$RUN_DIR/hook.stdout")
-    if [[ -z "$HOOK_STDOUT" && $HOOK_RC == 0 ]]; then
-        run_scratch_hook "$cwd" "$cmd"
+    if [[ $entry == claude && -z "$HOOK_STDOUT" && $HOOK_RC == 0 ]]; then
+        run_scratch_hook "$cwd" "$payload"
     fi
     STATE_AFTER=$(fixture_state)
 }
@@ -336,7 +353,8 @@ echo ""
 
 # ---------------------------------------------------------------------------
 echo "== Test 1: recursive removal of a variable-rooted sim/ path is denied =="
-run_hook "$MAIN" 'rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"'
+SIM_REMOVAL='rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"'
+run_hook "$MAIN" "$SIM_REMOVAL"
 assert_eq "0" "$HOOK_RC" "rm deny: hook exits 0 (never non-zero)"
 if assert_deny_schema "rm deny"; then
     REASON=$(printf '%s' "$HOOK_STDOUT" | jq -r '.hookSpecificOutput.permissionDecisionReason')
@@ -417,6 +435,7 @@ echo ""
 # ---------------------------------------------------------------------------
 echo "== Test 5: other spellings of the sim/ removal are denied =="
 # Inert data: these strings are only ever passed to the hooks as JSON.
+printf -v MISSING_PARENT_ASSIGNMENT 'TMPDIR=%q; D=$(mktemp -d)' "$FIXTURE_ROOT/missing"
 DENIED_COMMANDS=(
     'rm -r "$WORKTREE_ABS/sim/iq/corners"'
     'rm -fR ${ROOT}/sim'
@@ -425,11 +444,16 @@ DENIED_COMMANDS=(
     'x=$(rm -rf "$ROOT/sim")'
     $'echo ok # note\nrm -rf "$ROOT/sim"'
     $'cat <<EOF\nnotes\nEOF\nrm -rf "$ROOT/sim"'
-    # mktemp only exempts the value the variable holds when rm runs.
+    # A following cleanup can run on an empty root when mktemp fails.
+    'D="$(mktemp -d)"; rm -rf "$D/sim/iq"'
+    $'D=$(mktemp -d)\ncp -r x "$D"\nrm -rf "$D/sim"'
+    "$MISSING_PARENT_ASSIGNMENT;"' rm -rf "$D/sim"'
+    'D=$(mktemp -d) || rm -rf "$D/sim"'
+    # Reassigning a variable also invalidates a successful directory creation.
     'rm -rf "$D/sim"; D=$(mktemp -d)'
-    'D=$(mktemp -d); D=$ROOT; rm -rf "$D/sim"'
-    'D=$(mktemp -d); export D="$ROOT"; rm -rf "$D/sim"'
-    'D=$(mktemp -d); read -r D; rm -rf "$D/sim"'
+    'D=$(mktemp -d) && D=$ROOT && rm -rf "$D/sim"'
+    'D=$(mktemp -d) && export D="$ROOT" && rm -rf "$D/sim"'
+    'D=$(mktemp -d) && read -r D && rm -rf "$D/sim"'
     'D=$(mktemp -d) rm -rf "$D/sim"'
     'false && D=$(mktemp -d); rm -rf "$D/sim"'
     'true || D=$(mktemp -d); rm -rf "$D/sim"'
@@ -438,10 +462,13 @@ DENIED_COMMANDS=(
     $'# D=$(mktemp -d)\nrm -rf "$D/sim"'
     'echo "D=$(mktemp -d)"; rm -rf "$D/sim"'
     'TMPDIR=$ROOT; rm -rf "$TMPDIR/sim"'
+    $'cat <<-\'END EXAMPLE\'\n\tEND EXAMPLE\nrm -rf "$ROOT/sim"'
 )
 for command in "${DENIED_COMMANDS[@]}"; do
     run_hook "$WT1" "$command"
-    assert_eq "deny" "$(printf '%s' "$HOOK_STDOUT" | jq -r '.hookSpecificOutput.permissionDecision // ""' 2>/dev/null)" \
+    decision=$(jq -er '.hookSpecificOutput | select(.hookEventName == "PreToolUse") | .permissionDecision' \
+        <<<"$HOOK_STDOUT") || decision=invalid
+    assert_eq "0:deny" "$HOOK_RC:$decision" \
         "denied: $command"
     assert_rust_decided "denied: $command"
     assert_state_unchanged "denied: $command"
@@ -454,20 +481,28 @@ ALLOWED_COMMANDS=(
     'rm -f "$f"'
     'rm -rf "$TMPDIR/x"'
     'rm -rf "$TMPDIR/sim"'
+    'rm -rf "${TMPDIR:-/tmp}/sim"'
     'rm -f "${TMPDIR:-/tmp}/x"'
     'D=$(mktemp -d); rm -rf "$D/x"'
-    'D="$(mktemp -d)"; rm -rf "$D/sim/iq"'
+    'D="$(mktemp -d)" && rm -rf "$D/sim/iq"'
+    'D=$(mktemp -d "/tmp/scratch test.XXXXXX") && rm -rf "$D/sim"'
+    "$MISSING_PARENT_ASSIGNMENT && "'rm -rf "$D/sim"'
     'tmp=$(mktemp); rm -f "$tmp"'
     'for f in /tmp/a*; do rm -f "$f"; done'
     'rm -rf "$BUILD_DIR"'
     'rm -f "$ROOT/sim/iq/scratch.log"'
     'mkdir -p out && D=$(mktemp -d) && rm -rf "$D/sim"'
-    $'D=$(mktemp -d)\ncp -r x "$D"\nrm -rf "$D/sim"'
+    $'D=$(mktemp -d) &&\ncp -r x "$D" &&\nrm -rf "$D/sim"'
+    'if test -d .; then :; fi; D=$(mktemp -d) && rm -rf "$D/sim"'
     # Quoted and literal text is data, not a command.
     "printf '%s\\n' 'cleanup example; rm -rf \"\$ROOT/sim\"'"
     'echo "cleanup example; rm -rf $ROOT/sim"'
     'git commit -m "drop the rm -rf \"$ROOT/sim\" step"'
     $'cat <<\'EOF\'\nrm -rf "$ROOT/sim"\nEOF'
+    $'cat <<\'EOF\'\n EOF\n\tEOF\nrm -rf "$ROOT/sim"\nEOF'
+    $'cat <<-\'EOF\'\n EOF\nrm -rf "$ROOT/sim"\n\tEOF'
+    $'cat <<-A <<\'B-C\'\n\tA\n\tB-C\nrm -rf "$ROOT/sim"\nB-C'
+    $'cat <<"END\\DOC"\nENDDOC\nrm -rf "$ROOT/sim"\nEND\\DOC'
     'ls # rm -rf "$ROOT/sim"'
     "rm -rf '\$ROOT/sim'"
 )
@@ -476,6 +511,33 @@ for command in "${ALLOWED_COMMANDS[@]}"; do
         label="allowed in ${cwd##*/}: $command"
         run_hook "$cwd" "$command"
         assert_eq "0:" "$HOOK_RC:$HOOK_STDOUT" "$label"
+        assert_rust_decided "$label"
+        assert_state_unchanged "$label"
+    done
+done
+echo ""
+
+# ---------------------------------------------------------------------------
+echo "== Test 7: the shared dispatcher and native bridges enforce the same scratch policy =="
+for entry in dispatcher codex antigravity; do
+    for command in "$SIM_REMOVAL" 'rm -f "$f"' 'rm -rf "$TMPDIR/x"' 'D=$(mktemp -d); rm -rf "$D/x"'; do
+        run_hook "$WT1" "$command" "$entry"
+        label="$entry: $command"
+        expected=allow
+        [[ $command == "$SIM_REMOVAL" ]] && expected=deny
+        if [[ $entry == antigravity ]]; then
+            decision=$(jq -er '.decision' <<<"$HOOK_STDOUT") || decision=invalid
+        elif [[ -z $HOOK_STDOUT ]]; then
+            decision=allow
+        else
+            decision=$(jq -er '.hookSpecificOutput | select(.hookEventName == "PreToolUse") | .permissionDecision' \
+                <<<"$HOOK_STDOUT") || decision=invalid
+        fi
+        assert_eq "0:$expected" "$HOOK_RC:$decision" "$label"
+        if [[ $expected == deny && $decision == deny ]]; then
+            reason=$(jq -r '.reason // .hookSpecificOutput.permissionDecisionReason' <<<"$HOOK_STDOUT")
+            assert_contains "$reason" 'sim/' "$label: reason identifies protected evidence"
+        fi
         assert_rust_decided "$label"
         assert_state_unchanged "$label"
     done
