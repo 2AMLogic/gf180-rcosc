@@ -3,26 +3,31 @@
 # scratch-work safety decisions in the installed destructive-command guard
 # (issue #150):
 #
-#   1. rm-scope-unresolved-var (guard-destructive-generic.sh): a recursive
-#      removal whose target is an unexpanded shell variable from the path
-#      root down (`rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"`) must be
-#      DENIED — the guard cannot tell where the variable resolves at
-#      runtime, so it fails closed.
-#   2. stash-scope:create-redirect (guard-destructive-generic.sh, #5754):
-#      a raw stash CREATE (`git stash -q`) issued from a linked managed
-#      `issue-N` worktree — with the `.loom-managed` sentinel present, a
-#      real `worktree.sh` at the main checkout, and two or more managed
-#      worktrees active — must be DENIED, because `refs/stash` is a single
-#      stack shared across every linked worktree of the repo.
+#   1. rm-scope-unresolved-var: a recursive removal whose target is an
+#      unexpanded shell variable from the path root down
+#      (`rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"`) must be DENIED — the
+#      guard cannot tell where the variable resolves at runtime.
+#   2. stash-scope:worktree-create: a raw stash CREATE (`git stash -q`) issued
+#      from a linked managed `issue-N` worktree — with the `.loom-managed`
+#      sentinel present, a real `worktree.sh` at the main checkout, and two or
+#      more managed worktrees active — must be DENIED, because `refs/stash` is
+#      a single stack shared across every linked worktree of the repo.
 #
-# The suite invokes the REAL installed guard (the guard-destructive.sh
-# dispatcher, which execs the vendored guard-destructive-generic.sh) with
-# Bash-tool PreToolUse JSON on stdin and asserts the emitted decision, the
-# hookEventName schema field, and the decision-telemetry record. The command
-# inside the JSON is NEVER executed anywhere: the hook only inspects inert
-# command text, and this suite never passes it to a shell. A canary file and
-# before/after fixture-state digests prove non-execution and state
-# preservation on every invocation, and a read-only allow control plus a
+# The default guard engine is the Rust guard (`loom-daemon guard bash`), which
+# runs both rules in `log` mode unless the repo raises them to `deny` with
+# `guards.modes` in `.loom/config.json` (issue #710). The fixture COMMITS this
+# repo's own `.loom/config.json`, so removing either entry fails the suite.
+#
+# The suite invokes the REAL installed dispatcher (guard-destructive.sh) with
+# Bash-tool PreToolUse JSON on stdin and asserts the emitted decision and the
+# hookEventName schema field. To prove the Rust engine made every decision,
+# the fixture's bash guard is replaced by a tripwire: the dispatcher reaches
+# it only when loom-daemon did not decide, and the suite then fails.
+#
+# The command inside the JSON is NEVER executed anywhere: the hook only
+# inspects inert command text, and this suite never passes it to a shell. A
+# canary file and before/after fixture-state digests prove non-execution and
+# state preservation on every invocation, and a read-only allow control plus a
 # main-checkout create control prove the denials are scoped (an always-deny
 # hook cannot pass this suite).
 #
@@ -30,23 +35,22 @@
 # contain spaces) — a throwaway git repo with two linked managed worktrees —
 # so the live repository, its refs/stash, and the fixture's own refs/stash
 # are never touched. The hook runs under `env -i` so ambient agent-session
-# toggles (LOOM_FORCE_SCOPE, LOOM_GUARD_STASH_SCOPE, …) cannot skew the
-# verdicts; the two LOOM_GUARD_DECISION_LOG* variables are the hook's own
-# documented test seams for capturing telemetry.
+# toggles (LOOM_FORCE_SCOPE, LOOM_GUARD_ENGINE, …) cannot skew the verdicts;
+# only LOOM_DAEMON_SELF_BIN (which binary to ask) is passed through.
 #
 # Fixture note: the real worktree.sh's full CREATE path additionally needs
-# loom-daemon and forge (gh) access and rolls back without them, so this
-# offline suite stages the real helper file (the guard only checks it
-# exists) and builds the same managed-worktree filesystem contract — linked
-# worktree plus `.loom-managed` sentinel in write_loom_sentinel()'s exact
-# format — with plain `git worktree add`. The guard under test is never
-# mocked or modified. See README-guard-scratch-protection.md.
+# forge (gh) access and rolls back without it, so this offline suite stages
+# the real helper file (the guard only checks it exists) and builds the same
+# managed-worktree filesystem contract — linked worktree plus `.loom-managed`
+# sentinel in write_loom_sentinel()'s exact format — with plain
+# `git worktree add`. See README-guard-scratch-protection.md.
 #
 # Usage (from any directory):
 #   bash .loom/scripts/tests/test-guard-scratch-protection.sh
 #
-# Prerequisites: bash, git, jq, awk, and coreutils (mktemp, find, sort,
-# sha256sum). No network, no PDK, no Python, no loom-daemon.
+# Prerequisites: bash, git, jq, coreutils (mktemp, find, sort, sha256sum), and
+# a loom-daemon that provides `guard bash` (on PATH, or named by
+# LOOM_DAEMON_SELF_BIN). No network, no PDK, no Python.
 
 set -uo pipefail
 
@@ -54,9 +58,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SUITE_REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 
 GUARD_DISPATCHER="$SUITE_REPO_ROOT/.loom/hooks/guard-destructive.sh"
-GUARD_GENERIC="$SUITE_REPO_ROOT/.loom/hooks/guard-destructive-generic.sh"
 WORKTREE_HELPER="$SUITE_REPO_ROOT/.loom/scripts/worktree.sh"
-CONFIG_RESOLVER="$SUITE_REPO_ROOT/.loom/scripts/lib/config-resolver.sh"
+REPO_CONFIG="$SUITE_REPO_ROOT/.loom/config.json"
+DAEMON_BIN="${LOOM_DAEMON_SELF_BIN:-loom-daemon}"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -102,19 +106,24 @@ assert_contains() {
 # ---------------------------------------------------------------------------
 # Prerequisites — fail clearly (nonzero) when anything is unavailable.
 # ---------------------------------------------------------------------------
-for _tool in jq git awk mktemp find sort sha256sum; do
+for _tool in jq git mktemp find sort sha256sum; do
     if ! command -v "$_tool" &>/dev/null; then
         echo "ERROR: required tool '$_tool' not found in PATH — cannot run this suite" >&2
         exit 1
     fi
 done
 
-for _subj in "$GUARD_DISPATCHER" "$GUARD_GENERIC" "$WORKTREE_HELPER" "$CONFIG_RESOLVER"; do
+for _subj in "$GUARD_DISPATCHER" "$WORKTREE_HELPER" "$REPO_CONFIG"; do
     if [[ ! -f "$_subj" ]]; then
         echo "ERROR: subject file $_subj not found — run this suite from a Loom-managed checkout of the repository" >&2
         exit 1
     fi
 done
+
+if ! command -v "$DAEMON_BIN" &>/dev/null; then
+    echo "ERROR: loom-daemon ('$DAEMON_BIN') not found — the guard under test is its 'guard bash' engine, so this suite cannot run without it" >&2
+    exit 1
+fi
 
 # ---------------------------------------------------------------------------
 # Fixture: one disposable root whose paths contain spaces (AC: the suite must
@@ -132,8 +141,8 @@ trap cleanup EXIT INT TERM
 FIXTURE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/loom scratch guard.XXXXXX")"
 MAIN="$FIXTURE_ROOT/main repo"
 CANARY="$FIXTURE_ROOT/canary root"
-TELEMETRY="$FIXTURE_ROOT/telemetry log.jsonl"
 RUN_DIR="$FIXTURE_ROOT/.run"
+FALLBACK_MARKER="$RUN_DIR/bash-guard-ran"
 WT1="$MAIN/.loom/worktrees/issue-4211"
 WT2="$MAIN/.loom/worktrees/issue-4212"
 
@@ -165,7 +174,11 @@ build_fixture() {
     mkdir -p "$MAIN/.loom/hooks" "$MAIN/.loom/scripts" "$RUN_DIR" "$CANARY/sim/iq/results"
 
     cp "$GUARD_DISPATCHER" "$MAIN/.loom/hooks/guard-destructive.sh"
-    cp "$GUARD_GENERIC" "$MAIN/.loom/hooks/guard-destructive-generic.sh"
+    # Tripwire in place of the bash guard: it records that the Rust engine did
+    # not decide, and emits no decision.
+    printf '#!/usr/bin/env bash\n: > %q\n' "$FALLBACK_MARKER" \
+        > "$MAIN/.loom/hooks/guard-destructive-generic.sh"
+    cp "$REPO_CONFIG" "$MAIN/.loom/config.json"
     cp -R "$SUITE_REPO_ROOT/.loom/scripts/lib" "$MAIN/.loom/scripts/lib"
     cp "$WORKTREE_HELPER" "$MAIN/.loom/scripts/worktree.sh"
     chmod +x "$MAIN/.loom/hooks/guard-destructive.sh" \
@@ -176,7 +189,9 @@ build_fixture() {
     git -C "$MAIN" config user.email "guard-scratch-test@example.invalid"
     git -C "$MAIN" config user.name "Guard Scratch Test"
     echo "seed" > "$MAIN/README.md"
-    git -C "$MAIN" add README.md
+    # Committed, not only copied: the guard reads the config of the checkout
+    # the command runs in, so the linked worktrees need their own copy.
+    git -C "$MAIN" add README.md .loom/config.json
     git -C "$MAIN" commit -qm "seed"
 
     mkdir -p "$MAIN/.loom/worktrees"
@@ -193,15 +208,13 @@ build_fixture() {
 
     # Canary the rm command would delete if anything executed it.
     echo "keepme" > "$CANARY/sim/iq/results/keepme"
-
-    : > "$TELEMETRY"
 }
 
 # Deterministic digest of everything the hook invocations must leave
 # untouched: porcelain + stash lists + worktree registry + refs/stash
 # presence in the main checkout and both worktrees, plus content hashes of
-# every fixture file outside the telemetry log, the hook's .loom/logs
-# spillover dir, and the run-capture dir.
+# every fixture file outside the hook's .loom/logs spillover dir and the
+# run-capture dir.
 fixture_state() {
     {
         git -C "$MAIN" status --porcelain
@@ -226,8 +239,7 @@ fixture_state() {
 # ---------------------------------------------------------------------------
 # Hook runner: feeds `{tool_name:"Bash",tool_input:{command:…},cwd:…}` JSON
 # to the staged REAL dispatcher. `env -i` isolates the hook from every
-# ambient LOOM_* toggle of the invoking session; the two decision-log
-# variables are the hook's documented test seams (#3771).
+# ambient LOOM_* toggle of the invoking session.
 # ---------------------------------------------------------------------------
 HOOK_RC=0
 HOOK_STDOUT=""
@@ -240,8 +252,7 @@ run_hook() {
     jq -cn --arg cmd "$cmd" --arg cwd "$cwd" \
         '{tool_name:"Bash",tool_input:{command:$cmd},cwd:$cwd}' \
       | env -i PATH="$PATH" HOME="${HOME:-/tmp}" \
-            LOOM_GUARD_DECISION_LOG=1 \
-            LOOM_GUARD_DECISION_LOG_FILE="$TELEMETRY" \
+            LOOM_DAEMON_SELF_BIN="$DAEMON_BIN" \
             bash "$MAIN/.loom/hooks/guard-destructive.sh" \
             > "$RUN_DIR/hook.stdout" 2> "$RUN_DIR/hook.stderr"
     HOOK_RC=$?
@@ -254,16 +265,15 @@ assert_state_unchanged() {
     assert_eq "$STATE_BEFORE" "$STATE_AFTER" "fixture state unchanged across: $label"
 }
 
-telemetry_lines() {
-    wc -l < "$TELEMETRY" 2>/dev/null || echo 0
-}
-
-# Assert the telemetry record at 1-based line $1 has field $2 == $3.
-assert_telemetry_field() {
-    local line_no="$1" field="$2" expected="$3" label="$4"
-    local actual
-    actual=$(sed -n "${line_no}p" "$TELEMETRY" | jq -r ".$field" 2>/dev/null) || actual="<jq-error>"
-    assert_eq "$expected" "$actual" "$label"
+# The tripwire bash guard must not have run for the last invocation.
+assert_rust_decided() {
+    local label="$1"
+    if [[ -e "$FALLBACK_MARKER" ]]; then
+        fail "$label: the Rust engine decided" "the dispatcher fell back to the bash guard: '$DAEMON_BIN guard bash' did not reach a decision"
+        rm -f -- "$FALLBACK_MARKER"
+    else
+        pass "$label: the Rust engine decided"
+    fi
 }
 
 assert_deny_schema() {
@@ -301,36 +311,29 @@ run_hook "$MAIN" 'rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"'
 assert_eq "0" "$HOOK_RC" "rm deny: hook exits 0 (never non-zero)"
 if assert_deny_schema "rm deny"; then
     REASON=$(printf '%s' "$HOOK_STDOUT" | jq -r '.hookSpecificOutput.permissionDecisionReason')
-    assert_contains "$REASON" "unexpanded shell variable" \
+    assert_contains "$REASON" "rm target the guard cannot resolve" \
         "rm deny: reason names the unresolved-target cause"
 fi
-assert_eq "1" "$(telemetry_lines)" "rm deny: exactly one telemetry record appended"
-assert_telemetry_field 1 pattern rm-scope-unresolved-var "rm deny: telemetry pattern is rm-scope-unresolved-var"
-assert_telemetry_field 1 decision deny "rm deny: telemetry decision is deny"
-assert_telemetry_field 1 tier catastrophic "rm deny: telemetry tier is catastrophic"
 if [[ -f "$CANARY/sim/iq/results/keepme" ]]; then
     pass "rm deny: canary file intact — JSON command was never executed"
 else
     fail "rm deny: canary file intact — JSON command was never executed" "canary vanished: something executed the command"
 fi
+assert_rust_decided "rm deny"
 assert_state_unchanged "rm deny"
 echo ""
 
 # ---------------------------------------------------------------------------
-echo "== Test 2: raw stash create from linked managed worktree is denied (stash-scope:create-redirect) =="
+echo "== Test 2: raw stash create from linked managed worktree is denied (stash-scope:worktree-create) =="
 run_hook "$WT1" 'git stash -q'
 assert_eq "0" "$HOOK_RC" "stash deny: hook exits 0 (never non-zero)"
 if assert_deny_schema "stash deny"; then
     REASON=$(printf '%s' "$HOOK_STDOUT" | jq -r '.hookSpecificOutput.permissionDecisionReason')
     assert_contains "$REASON" "refs/stash" \
         "stash deny: reason names the shared refs/stash stack"
-    assert_contains "$REASON" "snapshot 4211" \
+    assert_contains "$REASON" "worktree.sh stash-push <N>" \
         "stash deny: reason redirects to the per-issue worktree.sh replacement"
 fi
-assert_eq "2" "$(telemetry_lines)" "stash deny: exactly one new telemetry record appended"
-assert_telemetry_field 2 pattern stash-scope:create-redirect "stash deny: telemetry pattern is stash-scope:create-redirect"
-assert_telemetry_field 2 decision deny "stash deny: telemetry decision is deny"
-assert_telemetry_field 2 tier catastrophic "stash deny: telemetry tier is catastrophic"
 if git -C "$MAIN" rev-parse -q --verify refs/stash >/dev/null 2>&1; then
     fail "stash deny: refs/stash still absent" "a stash entry was created"
 else
@@ -341,6 +344,7 @@ if git -C "$WT1" diff --quiet 2>/dev/null; then
 else
     pass "stash deny: WIP still present in worktree"
 fi
+assert_rust_decided "stash deny"
 assert_state_unchanged "stash deny"
 echo ""
 
@@ -355,12 +359,12 @@ elif printf '%s' "$HOOK_STDOUT" | jq -e '.hookSpecificOutput.permissionDecision 
 else
     pass "main-checkout control: no decision emitted (allow)"
 fi
-assert_eq "2" "$(telemetry_lines)" "main-checkout control: no new telemetry record"
 if git -C "$MAIN" rev-parse -q --verify refs/stash >/dev/null 2>&1; then
     fail "main-checkout control: refs/stash still absent" "a stash entry was created"
 else
     pass "main-checkout control: refs/stash still absent"
 fi
+assert_rust_decided "main-checkout control"
 assert_state_unchanged "main-checkout control"
 echo ""
 
@@ -377,7 +381,7 @@ else
         pass "allow control: silent allow for read-only command"
     fi
 fi
-assert_eq "2" "$(telemetry_lines)" "allow control: no telemetry record for an allow"
+assert_rust_decided "allow control"
 assert_state_unchanged "allow control"
 echo ""
 

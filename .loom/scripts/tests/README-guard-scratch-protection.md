@@ -7,20 +7,49 @@ this repository and changes no guard behavior.
 
 ## What it covers
 
-| Case | Expected decision | Telemetry pattern |
+| Case | Expected decision | Reason must name |
 |---|---|---|
-| `rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"` (unassigned variable at the path root) | `deny`, reason names the unexpanded-variable cause | `rm-scope-unresolved-var` |
-| `git stash -q` from a linked managed `issue-N` worktree (two `.loom-managed` worktrees active, real `worktree.sh` at the main checkout) | `deny`, reason names the shared `refs/stash` stack and the per-issue `worktree.sh snapshot <N>` replacement | `stash-scope:create-redirect` |
-| `git stash -q` with cwd = main checkout (control) | allow (create-side deny is worktree-only by design) | none |
-| `git status --short` with cwd = managed worktree (control) | allow | none |
+| `rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"` (unassigned variable at the path root) | `deny` (`rm-scope-unresolved-var`) | a target the guard cannot resolve |
+| `git stash -q` from a linked managed `issue-N` worktree (two `.loom-managed` worktrees active, real `worktree.sh` at the main checkout) | `deny` (`stash-scope:worktree-create`) | the shared `refs/stash` stack and `worktree.sh stash-push <N>` |
+| `git stash -q` with cwd = main checkout (control) | allow (create-side deny is worktree-only by design) | — |
+| `git status --short` with cwd = managed worktree (control) | allow | — |
 
 For every invocation the suite also asserts: exit status 0 (the hook must
-never exit non-zero), stdout is valid PreToolUse JSON with
-`hookEventName == "PreToolUse"` on denials, the expected
-`guard-decisions.log` JSONL record (decision/tier/pattern), and — via a
+never exit non-zero), the Rust engine made the decision, and — via a
 before/after digest plus a canary file — that fixture files, worktree state,
 sentinels, and `refs/stash` are unchanged and the JSON command was never
-executed.
+executed. Denials must be valid JSON with `hookEventName == "PreToolUse"`.
+
+## Guard engine and configuration
+
+The default engine is the Rust guard (`loom-daemon guard bash`). It runs both
+rules in `log` mode unless the repo raises them, which `.loom/config.json`
+does (issue #710):
+
+```json
+"guards": {
+  "modes": {
+    "rm-scope-unresolved-var": "deny",
+    "stash-scope:worktree-create": "deny"
+  }
+}
+```
+
+The fixture commits the repo's own `.loom/config.json`, so removing either
+entry fails the suite.
+
+The guard reads the config of the checkout the command runs in. A worktree on
+a branch that predates this setting is **not** protected until it contains the
+change. `pr-<N>` worktrees are not covered by the stash deny.
+
+**Proof of engine:** the fixture's `guard-destructive-generic.sh` is a
+tripwire. The dispatcher reaches it only when `loom-daemon` did not decide, and
+the suite then fails.
+
+**Telemetry:** the earlier `LOOM_GUARD_DECISION_LOG_FILE` assertions (the
+deny records and the "no new record" checks on the allow controls) were
+dropped, because the Rust engine does not write that file. The deny reason
+assertions and the tripwire replace them; the suite checks no telemetry.
 
 ## Run
 
@@ -34,12 +63,13 @@ prerequisite was missing.
 
 ## Prerequisites
 
-- `bash`, `git`, `jq`, `awk`, and coreutils `mktemp`, `find`, `sort`,
-  `sha256sum` on `PATH`.
-- The installed Loom surfaces of THIS checkout: `.loom/hooks/guard-destructive.sh`,
-  `.loom/hooks/guard-destructive-generic.sh`, `.loom/scripts/worktree.sh`,
-  `.loom/scripts/lib/config-resolver.sh`.
-- No network, no PDK, no Python, no circuit simulation, no loom-daemon.
+- `bash`, `git`, `jq`, and coreutils `mktemp`, `find`, `sort`, `sha256sum` on
+  `PATH`.
+- A `loom-daemon` that provides `guard bash`, on `PATH` or named by
+  `LOOM_DAEMON_SELF_BIN`. Without it the suite fails.
+- From THIS checkout: `.loom/config.json`, `.loom/hooks/guard-destructive.sh`,
+  `.loom/scripts/worktree.sh`, `.loom/scripts/lib/`.
+- No network, no PDK, no Python, no circuit simulation.
 
 Missing tools or subject files abort the suite with a clear `ERROR:` message
 and exit status 1.
@@ -51,16 +81,14 @@ and exit status 1.
   `EXIT`/`INT`/`TERM` trap on both success and failure. Nothing touches the
   live repository, its worktrees, or its `refs/stash`.
 - The fixture is a throwaway git repo staging copies of the real installed
-  `guard-destructive.sh` dispatcher (which execs the vendored
-  `guard-destructive-generic.sh` — the implementation under test),
-  `.loom/scripts/lib/`, and `worktree.sh`, plus two linked
+  `guard-destructive.sh` dispatcher, `.loom/config.json`, `.loom/scripts/lib/`,
+  and `worktree.sh` (plus the tripwire above), with two linked
   `.loom/worktrees/issue-<N>` worktrees carrying `.loom-managed` sentinels
   and a tracked-but-uncommitted WIP file (so an actually-executed stash would
   be observable).
 - The hook is invoked under `env -i`, so ambient agent-session toggles
-  (`LOOM_FORCE_SCOPE`, `LOOM_GUARD_STASH_SCOPE`, …) cannot skew verdicts.
-  Telemetry is captured through the hook's own documented test seams
-  (`LOOM_GUARD_DECISION_LOG=1`, `LOOM_GUARD_DECISION_LOG_FILE`).
+  (`LOOM_FORCE_SCOPE`, `LOOM_GUARD_ENGINE`, …) cannot skew verdicts. Only
+  `LOOM_DAEMON_SELF_BIN` is passed through.
 - The command strings inside the JSON are never passed to a shell by this
   suite; the hook only inspects inert text.
 
@@ -69,11 +97,11 @@ and exit status 1.
 The guard's create-side deny only checks that a real
 `.loom/scripts/worktree.sh` exists at the main checkout — it never executes
 it. Running that helper's full CREATE path, however, additionally requires
-`loom-daemon` and forge (`gh`) access: without both it rolls the worktree
+forge (`gh`) access: without it the helper rolls the worktree
 back after `git worktree add` (verified while building this suite; with
 `LOOM_DEFAULT_BRANCH=main` preset it still fails at the claim/lease step).
 Because this suite must run offline, it stages the real helper file and
 builds the identical managed-worktree filesystem contract — linked worktree
 plus `.loom-managed` sentinel in `write_loom_sentinel()`'s exact format —
-with plain `git worktree add`. The guard under test is never mocked or
+with plain `git worktree add`. The Rust guard under test is never mocked or
 modified.
