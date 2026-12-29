@@ -1,0 +1,8 @@
+From the repository root on the combined #676/#677/#678 layout:
+
+out=sim/row4-hres/results/20261226T021200Z-extract-as-drawn
+uv run --no-project --with klayout-tools==0.10.0 --with klayout==0.30.13 -- \
+  klt extract layout/cells/rcosc_top.gds --deck gf180mcu --top rcosc_top --pdk gf180mcuC \
+  --deck-option poly_res=1k --deck-option mim_cap=cap_mim_1f0_m4m5_noshield \
+  --pins clk,t0,t1,t2,t3,t4,t5,t6,t7,vdd,vss --parasitics \
+  -o "$out/rcosc_top.pex.spice" --format json > "$out/rcosc_top.pex.extract.json"

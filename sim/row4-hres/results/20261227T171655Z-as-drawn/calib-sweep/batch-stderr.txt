@@ -1,0 +1,9 @@
+klt: batch job klt-sim-c1d01303be8c submitting to s3://<bucket>/jobs/klt-sim-c1d01303be8c
+klt sim: batch job klt-sim-c1d01303be8c (request_calib.json): submitted
+klt sim: waiting for capacity: job klt-sim-c1d01303be8c: launch refused [batch_no_capacity] -- batch-fleet-provision.sh launch failed (exit 75): error: 320 vCPU already running + 192 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 192 vCPU held by 6 other launch(es) with unconfirmed admission, counted here (2am#10327) + 32 vCPU held by 1 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=640, and only 0 type(s) fit the -64 vCPU left (floor 2) — the spot quota is shared with ci-spot (batch-fleet.md §vCPU budget) (image profile sim: shared vCPU budget exceeded); attempt 1, 527s of 600s capacity wait left
+klt sim: batch job klt-sim-c1d01303be8c launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-c1d01303be8c`
+klt sim: batch job klt-sim-c1d01303be8c state=no status.json yet elapsed=5s
+klt sim: batch job klt-sim-c1d01303be8c (request_calib.json): running
+klt sim: batch job klt-sim-c1d01303be8c state=running elapsed=36s
+klt sim: batch job klt-sim-c1d01303be8c (request_calib.json): done
+klt: warning: 2 installs provide PDK variant 'gf180mcuC'; read ~/.ciel (search root: ~/.ciel), skipped ~/.volare (search root: ~/.volare). Resolution is first-match-wins, so a pinned open_pdks build may not be the one this client read -- set $PDK_ROOT to choose which install this client resolves (the only client-side pin backend 'batch' accepts); the runner reads its own install, selected by models.pdk.

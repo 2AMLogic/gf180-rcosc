@@ -8,6 +8,11 @@ the chosen code held and re-measured.  sim/mc-groundwork/gen_bench.py (issue
 #77) and sim/mc/gen_campaign.py (issue #202) both build their body `.control`
 from these functions.  Pure text: no simulator, no PDK, nothing written; the
 generated benches are pinned byte for byte by the two test_gen_*.py files.
+
+sim/row4-calibrated-iq/gen.py (issue #652) builds the same search around its
+own probe, which also reads the supply-charge integrator: the code a die's
+running current is graded at is found by the search the campaign runs.  Its
+benches are pinned by sim/row4-calibrated-iq/test_gen.py.
 """
 TARGET_HZ = 48.0e6  # the ratified 48.000 MHz
 TSTEP = "200p"  # transient step; 1200 ns covers the 20 edges (5..25) the probe times
@@ -44,18 +49,22 @@ def probe(var: str, dest: str, temp: float | None, vdd: float, tstep: str = TSTE
 
 
 def calibration_search(temp: float | None, vdd: float, tstep: str = TSTEP,
-                       plot_comment: str | None = None) -> list[str]:
+                       head_line: str | None = None, trial: list[str] | None = None) -> list[str]:
     """open the body `.control` and bisect the 8-bit code for the frequency nearest TARGET_HZ.
 
     Leaves `csel` (the chosen code; the virtual -1 / 256 when the search ran off a
     rail) and `fsel` (its search frequency) in the search plot for the caller's
     held-code re-run and harvested variables; the caller closes the block.
-    `plot_comment`, if given, is a netlist comment inside the block, before the
-    search plot is created.
+    `head_line`, if given, is one more line inside the block, before the search
+    plot is created: a netlist comment, or a further `set`.
+    `trial`, if given, is the caller's own probe of the trial code, run in place
+    of `probe`: control lines that solve at the code in `mid` and leave its
+    frequency in `fm` in the search plot.  `temp`, `vdd` and `tstep` describe
+    the default probe only and are not read when `trial` is given.
     """
     head = [".control", "set noaskquit", "set measureprec=8"]
-    if plot_comment is not None:
-        head.append(plot_comment)
+    if head_line is not None:
+        head.append(head_line)
     return head + [
         "setplot new",
         "set sp = $curplot",
@@ -66,7 +75,7 @@ def calibration_search(temp: float | None, vdd: float, tstep: str = TSTEP,
         "let fhi = 1e12",
         "while hi - lo > 1",
         "  let mid = floor((lo + hi) / 2)",
-    ] + probe("mid", "fm", temp, vdd, tstep) + [
+    ] + (probe("mid", "fm", temp, vdd, tstep) if trial is None else trial) + [
         "  if fm < tgt",
         "    let lo = mid",
         "    let flo = fm",

@@ -25,7 +25,6 @@ import json
 from pathlib import Path
 
 TARGET_HZ = 48.0e6
-RAILS = (0x00, 0xFF)
 
 
 def read_corners(path: Path) -> list[dict]:
@@ -58,7 +57,6 @@ def main() -> int:
         return 1
 
     if args.mode == "calib":
-        scan: dict[tuple[str, str], float] = {}   # (sizing, proc) -> {code: f}
         curves: dict[tuple[str, str], dict[int, float]] = {}
         for p in files:
             parts = p.stem.split("_")   # report_<sizing...>_<calib...>_<proc>_cXX

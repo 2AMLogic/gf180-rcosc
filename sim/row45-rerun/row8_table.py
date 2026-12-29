@@ -48,7 +48,6 @@ HELD = {
 }
 LABEL = {"control": "control", "t85": "tail x0.85", "t70": "tail x0.70", "t55": "tail x0.55",
          "t40": "tail x0.40", "l06": "load L 0.6", "t70l06": "tail x0.70 + load L 0.6"}
-F_REF = 48.0e6
 PROCS = ("tt", "ff", "ss")
 TEMPS = (-40.0, 27.0, 85.0)
 VDDS = (3.0, 3.3, 3.6)

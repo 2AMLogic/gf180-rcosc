@@ -5,7 +5,7 @@ trim-ladder resistors to 0.70x; every row-4 figure since [DR-0055](../../spec/de
 applies that factor to the *extracted* lengths in software. This directory draws it: the landed `w2.5r20` bank ([DR-0056](../../spec/decision-records/0056-row4-w2-5r20-landing-and-p3-model-supply-span.md))
 with `RFIX` and `R0`..`R7` at 0.70x in the netlist, so `layout/build_cells.py` draws them at that length, then the committed
 check recipe and the committed calibration / supply benches on the extraction of that geometry with the ladder left as extracted.
-Outcome: [DR-0057](../../spec/decision-records/0057-drawn-dr-0023-ladder-fails-phres-end-rules.md).
+Outcome: [DR-0058](../../spec/decision-records/0058-drawn-dr-0023-ladder-fails-phres-end-rules.md).
 Nothing under `layout/`, `design/` or `signoff/` is written; adoption of the ladder is not started here. Append-only. All SPICE is
 `klt sim --batch-set ... --backend batch --wait-for-capacity 600` via `sim/row4-w25r75/run.sh`; no local solver loop.
 

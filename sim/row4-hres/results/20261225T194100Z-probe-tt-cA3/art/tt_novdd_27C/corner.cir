@@ -1,0 +1,16 @@
+* klt sim -- generated corner deck, do not edit
+.lib /home/ubuntu/.ciel/gf180mcuC/libs.tech/ngspice/sm141064.ngspice typical
+.lib /home/ubuntu/.ciel/gf180mcuC/libs.tech/ngspice/sm141064.ngspice res_typical
+.lib /home/ubuntu/.ciel/gf180mcuC/libs.tech/ngspice/sm141064.ngspice mimcap_typical
+.lib /home/ubuntu/.ciel/gf180mcuC/libs.tech/ngspice/sm141064.ngspice cap_mim
+.include /home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-676/sim/row4-hres/results/20261225T194100Z-probe-tt-cA3/tb_tt_cA3.spice
+.temp 27.0
+.meas tran f_ta WHEN v(clk)=1.6500 RISE=5
+.meas tran f_tb WHEN v(clk)=1.6500 RISE=25
+.meas tran fosc PARAM='20/(f_tb-f_ta)'
+.control
+save all
+tran 200p 1200n
+quit
+.endc
+.end

@@ -53,7 +53,7 @@ class Plant:
         if self.side == "sch":
             return math.exp(self.a + self.b * LNTT(c))
         sh = SHAPE(c)
-        return math.exp(self.a + self.b * sh + getattr(self, "k", 0.0) * sh * (1 - sh))
+        return math.exp(self.a + self.b * sh)
 
     def gain(self, T, V):
         T = min(max(T, TS[0]), TS[-1]); V = min(max(V, VS[0]), VS[-1])
@@ -114,14 +114,10 @@ def build():
         cal = [r for r in grd if r["kind"] == "calibration" and r["side"] == "extracted" and r["process"] == p][0]
         f0, f255 = float(cal["f_code0x00_hz"]), float(cal["f_code0xff_hz"])
         b = math.log(f255 / f0); a = math.log(f0)   # ln F = a + b*SHAPE(c)
-        k = 0.0   # a 3-point (cal-anchored) fit was tried and rejected: it worsened the independent 0xA3 check (ss: -6.2 % vs +1.2 %)
+        # a 3-point (cal-anchored) fit was tried and rejected: it worsened the independent 0xA3 check (ss: -6.2 % vs +1.2 %)
         er = {(float(r["temp_c"]), float(r["vdd_v"])): float(r["extracted_f_hz"]) for r in ext if r["process"] == p}
         g = {k: er[k] / er[(27.0, 3.3)] for k in er}
-        pl = Plant(p, "ext", a, b, g, {"f0": f0, "f255": f255}) if False else None
-        Plant.k = 0.0
-        pl = Plant.__new__(Plant)
-        pl.k = k
-        Plant.__init__(pl, p, "ext", a, b, g, {"f0": f0, "f255": f255})
+        pl = Plant(p, "ext", a, b, g, {"f0": f0, "f255": f255})
         pl.cal_code = int(cal["code"])
         ccal = pl.cal_code
         checks.append({"plant": f"{p}/ext", "check": "model f at measured per-corner cal code (independent check) vs measured",
@@ -149,7 +145,6 @@ def trim_math(pl):
             fs = [pl.f(c, T, V) for c in range(256)]
             errs = [(f / F_TARGET - 1) * 100 for f in fs]
             cbest = min(range(256), key=lambda c: abs(errs[c]))
-            ups = [errs[c] for c in range(255)]
             # smallest code at which f >= target ("first crossing from below") and its neighbour error
             cross = sum(1 for c in range(255) if (errs[c] < 0) != (errs[c + 1] < 0))
             loc_step = ((fs[min(cbest + 1, 255)] / fs[max(cbest - 1, 0)]) ** 0.5 - 1) * 100 if 0 < cbest < 255 else float("nan")
@@ -205,7 +200,7 @@ POLICIES = (BangBang, Deadband, AvgStep, FracDither)
 
 
 # ---------------------------------------------------------------- loop sim
-def run_loop(pl, policy, c0, profile, jitter_ns, rng, trace=False):
+def run_loop(pl, policy, c0, profile, jitter_ns, rng):
     """profile: list of (T, V) per frame. Returns per-frame true error % (list), codes."""
     ctl = policy(c0); code = c0
     errs, codes = [], []
@@ -254,7 +249,6 @@ def main():
         sys.exit(f"refusing to overwrite {outdir} (results/ is append-only)")
     plants, checks, curve = build()
     os.makedirs(outdir)
-    csvrows = []
 
     tm = [trim_math(p) for p in plants]
     with open(os.path.join(outdir, "trim_math.csv"), "w", newline="") as f:

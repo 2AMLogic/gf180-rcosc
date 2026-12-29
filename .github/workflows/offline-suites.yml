@@ -39,14 +39,49 @@ name: Offline suites
 #   - recentre-pexlib-offline: the DR-0023 P3 ladder transform in sim/recentre/pexlib.py
 #     scales every trim-ladder resistor and fails loudly on a partial transform (issue #337).
 #   - row4-w25r75-dut-offline: the DUT extracted from the rebuilt layout is the
-#     simulated w2.5r75 variant at the device level (issue #337).
+#     simulated w2.5r75 variant at the device level (issue #337). The #676
+#     benches use the as-drawn deck with just the subcircuit pins reordered.
+#   - row4-stage-tables-offline: the row 4 stage table shared by the
+#     sim/row4-w25r75 and sim/row4-layout-gap commands (issue #649). The
+#     layout-gap command reports the dies that have stage reports, and both
+#     commands reject a reported die whose grid is incomplete.
+#   - lef-abstract-offline: a job of its own (layout/views/check_lef.py and
+#     its tests, issue #656), because it is the one suite that needs a module
+#     beyond pytest: the `klayout` wheel, to read the committed GDS. It fails
+#     when the committed LEF abstract of rcosc_top no longer matches the GDS,
+#     its socket descriptor, its generation report, or the facts
+#     layout/README.md restates. The same job runs the tests of
+#     layout/views/lef-abstract.sh (issue #707), the driver that regenerates
+#     the view and leaves every report verdict to check_lef.py, against a
+#     stub generator.
+#   - hres-geometry-offline: a job of its own (it needs the `klayout` wheel):
+#     layout/check_hres.py on the committed rcosc_top.gds and its tests
+#     (issue #676). LVS cannot see a resistor body that carries Pplus.
+#     The same job checks the gate geometry on all five cells (issue #675).
+#   - supply-em-offline: sim/supply-em per-tap supply-current request
+#     generator and electromigration report (issue #658).
+#   - supply-taps-offline: a job of its own for the same reason as
+#     lef-abstract-offline (layout/power/supply_taps.py and its tests,
+#     issue #658): it needs the `klayout` wheel, and it fails when the
+#     committed tap map of rcosc_top no longer matches the committed GDS and
+#     the extraction of it.
+#   - manufacturing-grid-offline: also needs the `klayout` wheel (issue
+#     #677): layout/check_grid.py fails when any vertex of any committed cell
+#     GDS is off gf180mcu's 0.005 um manufacturing grid, which the pinned 0.4.0
+#     curated deck has no rule for. Its tests build synthetic GDS fixtures
+#     and, needing the geometry pin's `klayout-tools` as well, pin the
+#     resistor length disclosure table to the committed schematic and LVS
+#     tolerance. The same job runs layout/test_gen_lib.py (issue #678): the
+#     MiM capacitor's Metal5 jumper, which the curated deck has no rule for
+#     either, is drawn at least as wide as the top metal's PDK minimum.
 #   - row4-p3-drawn-offline: the DR-0023 ladder drawn at 0.70x (issue #633) --
 #     the scratch-tree netlist and override edits on the committed text, the
 #     control build's byte-identity with the committed GDS / extraction, the
 #     candidate's lengths and check verdicts, and the row 4 signed-error table
 #     replayed read-only from the committed reports (no klt, klayout or solver).
 # PDK-free, simulator-free,
-# cloud-free: python3 + pytest only. Fixtures are synthetic (built in memory /
+# cloud-free: python3 + pytest only (plus the `klayout` wheel in that one
+# job). Fixtures are synthetic (built in memory /
 # temporary directories) or committed sim/ runs replayed read-only; this job
 # never writes into sim/ results and produces no signoff evidence. A separate
 # workflow from signoff.yml on
@@ -116,13 +151,17 @@ jobs:
           - name: iq-attribution-offline
             tests: sim/iq-attribution/test_iq_report.py sim/iq-attribution/test_stage_map.py
           - name: pvt-postlayout-offline
-            tests: sim/pvt-postlayout/test_pex_pvt_sweep.py
+            tests: sim/pvt-postlayout/test_pex_pvt_sweep.py sim/pvt-postlayout/klt-trim/test_klt_trim.py
           - name: row2-trimsize-offline
             tests: sim/row2-trimsize/test_toolchain.py
           - name: recentre-pexlib-offline
             tests: sim/recentre/test_pexlib.py
           - name: row4-w25r75-dut-offline
-            tests: sim/row4-w25r75/test_compare_dut.py
+            tests: sim/row4-w25r75/test_compare_dut.py sim/row4-w25r75/test_set_request.py sim/row4-hres/test_prepare_dut.py
+          - name: row4-stage-tables-offline
+            tests: sim/row4-layout-gap/test_stage_tables.py sim/row4-hres/test_calib_sweep.py
+          - name: supply-em-offline
+            tests: sim/supply-em/test_gen_tap_iq_requests.py sim/supply-em/test_em_report.py
           - name: row4-p3-drawn-offline
             tests: sim/row4-p3-drawn/test_build_p3.py
     steps:
@@ -134,3 +173,67 @@ jobs:
         run: python3 -m pip install pytest
       - name: Run ${{ matrix.name }} fixture suite (offline fixtures, not evidence)
         run: python3 -I -m pytest -p no:cacheprovider ${{ matrix.tests }}
+
+  lef-abstract-offline:
+    name: lef-abstract-offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install pytest and the klayout module (the geometry pin's klayout)
+        run: python3 -m pip install pytest "klayout==0.30.12"
+      - name: Committed LEF abstract matches the GDS, its descriptor, its report and the README
+        run: python3 -B -I layout/views/check_lef.py
+      - name: Checker tests (offline fixtures, not evidence)
+        run: python3 -B -I -m pytest -p no:cacheprovider layout/views/test_check_lef.py
+      - name: Driver tests, lef-abstract.sh on a stub generator (offline fixtures, not evidence)
+        run: python3 -B -I -m pytest -p no:cacheprovider layout/views/test_lef_abstract.py
+
+  hres-geometry-offline:
+    name: hres-geometry-offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install pytest and the klayout module (the geometry pin's klayout)
+        run: python3 -m pip install pytest "klayout==0.30.12"
+      - name: Committed high-sheet resistors have the PDK's Pplus/SAB/marker shape
+        run: python3 -B -I layout/check_hres.py
+      - name: Check MOS gate geometry
+        run: python3 -B -I layout/check_gate_geometry.py
+      - name: Checker tests (offline fixtures, not evidence)
+        run: python3 -B -I -m pytest -p no:cacheprovider layout/test_check_hres.py
+
+  supply-taps-offline:
+    name: supply-taps-offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install pytest and the klayout module (the geometry pin's klayout)
+        run: python3 -m pip install pytest "klayout==0.30.12"
+      - name: Committed tap map matches the GDS and the extraction of it
+        run: python3 -B -I layout/power/supply_taps.py --deck sim/pvt-postlayout/results/20261226T045955Z-extract/rcosc_top.pex.spice --out layout/power/rcosc_top.supply-taps.json --check
+      - name: Tracer tests (offline fixtures, not evidence)
+        run: python3 -B -I -m pytest -p no:cacheprovider layout/power/test_supply_taps.py
+
+  manufacturing-grid-offline:
+    name: manufacturing-grid-offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install pytest and the geometry pin (klayout reads the GDS; klayout_tools for the resistor disclosure test)
+        run: python3 -m pip install pytest "klayout-tools==0.4.0" "klayout==0.30.12"
+      - name: Every vertex of every committed cell is on the 0.005 um manufacturing grid
+        run: python3 -B -I layout/check_grid.py
+      - name: Checker tests (offline fixtures, not evidence)
+        run: python3 -B -I -m pytest -p no:cacheprovider layout/test_check_grid.py layout/test_gen_lib.py

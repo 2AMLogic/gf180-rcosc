@@ -14,8 +14,6 @@ Run:  python3 -I -m pytest -p no:cacheprovider sim/temperature sim/waveform
 import bisect
 import csv
 import json
-import math
-import shutil
 import socket
 import subprocess
 import sys
@@ -37,7 +35,6 @@ def _load(name, path):
 tp = _load("rcosc_temperature_prepare", HERE / "prepare.py")
 ta = _load("rcosc_temperature_analyze", HERE / "analyze.py")
 wp = tp.wp
-wa = ta.wa
 
 CAL_RUN = tp.REPO / "sim" / "pvt" / "results" / "20260923T030125Z"
 PROBE_RUN = tp.REPO / "sim" / "pvt" / "results" / "20260923T030905Z"
@@ -438,7 +435,6 @@ def test_classify_and_monotonicity_units():
 
 # -------------------------------------------- end-to-end synthetic reports --
 
-P_TEST = wa.Params(window_s=300 * NS, min_cycles=10)
 CLI_P = ["--window-ns", "300", "--min-cycles", "10"]
 
 

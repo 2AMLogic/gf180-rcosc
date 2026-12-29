@@ -1,0 +1,3 @@
+# The three ../item5/ request_c80_v*.json (row 3) whose first fleet jobs never launched (cancelled: ../cancel-log.txt).
+# Byte-identical copies of ../item5/.
+klt sim --batch-set request_c80_v30.json request_c80_v33.json request_c80_v36.json --backend batch --wait-for-capacity 600 --max-in-flight 3 --portable-paths --format json -o art > batch-report.json 2> batch-stderr.txt

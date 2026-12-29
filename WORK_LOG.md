@@ -9,8 +9,86 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #712**: chore(loom): resync installed Loom to v0.20.196
+
+### 2026-12-27
+
+- **PR #711**: sim: measure rows 1-4 on the as-drawn high-sheet resistors (issue #676)
+- **PR #709**: chore(loom): resync installed Loom to v0.20.192
+- **PR #708**: Single-source LEF generation report verdicts in check_lef.py
+- **Issue #676** (closed): layout: high-sheet poly resistor marker, SAB and Pplus geometry violates PDK rules
+- **Issue #707** (closed): Single-source LEF generation report verdicts in check_lef.py
+
+### 2026-12-26
+
+- **PR #705**: chore(loom): resync installed Loom to v0.20.187
+- **PR #704**: trim-dense: reuse the verified manifest and DUT hashes in the dense-trim preflight
+- **PR #703**: Post-layout trim sweep on the current extraction; item-7 PVT rerun refused by the fleet (part of #693)
+- **PR #700**: refactor(sim): reuse harness.bench.fosc_meas in five ta/tb request generators
+- **PR #701**: Remove eight unread module-level constants
+- **PR #697**: fix(supply-em): generate tap-Iq requests from the extraction the tap map pins (issue #695)
+- **PR #699**: chore(loom): resync installed Loom to v0.20.186
+- **PR #690**: layout: draw MOS implants, body taps and a substrate tie (post-layout sim still owed)
+- **PR #692**: layout: fix high-sheet resistor marker, SAB and Pplus geometry (#676)
+- **PR #689**: layout: fix MOSFET gate end cap, contact-to-gate and gate-pad space (post-layout sims still owed)
+- **PR #694**: fix(layout): widen the MiM Metal5 jumper to the top-metal minimum and guard it
+- **Issue #702** (closed): Reuse the verified manifest and DUT hashes in dense-trim preflight
+- **Issue #698** (closed): Reuse the shared frequency measurement in five ta/tb request generators
+- **Issue #688** (closed): Remove eight unread module-level constants from design/, signoff/ and sim/ scripts
+- **Issue #695** (closed): Supply-EM request generation defaults to an extraction older than its tap map
+- **Issue #674** (closed): layout: MOSFETs have no Nplus/Pplus implant, taps have no Nplus extension, and there is no substrate tap
+- **Issue #678** (closed): layout: MiM Metal5 jumper is narrower than the minimum top-metal width
+
+### 2026-12-25
+
+- **PR #691**: fix(layout): snap every cell to the 0.005 um manufacturing grid and guard it
+- **PR #685**: chore(loom): resync installed Loom to v0.20.184
+- **PR #687**: refactor: remove uncalled tap_ids and seven unread parameters from sim/ scripts
+- **PR #686**: signoff: item 3 is unmet; cite the PDK-deck DRC report (8 of 11)
+- **PR #683**: refactor: remove inert fit scaffolding and unread locals from sim/discipline models
+- **PR #680**: layout: PDK and current curated DRC cross-check of rcosc_top (not clean)
+- **Issue #677** (closed): layout: 4820 off-grid vertex markers from off-grid placements, routing and resistor lengths
+- **Issue #682** (closed): Remove the uncalled tap_ids function and seven unread parameters from sim/ scripts
+- **Issue #679** (closed): signoff: item 3 is graded met from a deck that cannot see the known DRC defects
+- **Issue #681** (closed): Remove inert fit scaffolding and unread locals from sim/discipline models
+- **Issue #672** (closed): Run the PDK's native DRC deck and a current curated deck on rcosc_top and classify the findings
+
+### 2026-12-24
+
+- **PR #671**: refactor: remove nine unreferenced module-level names from sim/ scripts
+- **PR #670**: feat: measure the last 18 supply-tap cells as one batch job; the ladder tap and its return are over their 85 C via limit at trim 0xFF
+- **PR #668**: refactor: remove unused imports and dead local bindings from sim/ campaign scripts
+- **PR #666**: fix: trace a riser's Via2 cuts as one tap and rate a via by its cut count
+- **Issue #669** (closed): Remove nine unreferenced module-level functions and constants from sim/ scripts
+- **Issue #667** (closed): Remove unused imports and dead local bindings from sim/ campaign scripts
+- **Issue #662** (closed): sim/supply-em: the tap tracer refuses a stacked Via2 and the report rates any via as one cut
+- **PR #664**: feat: run the refused trim codes of the supply-tap set; the pin Via2 crosses at 0xE0, the 0xFF verdict stays open
+- **PR #663**: chore(loom): resync installed Loom to v0.20.176
+- **PR #661**: feat: trace the supply taps of rcosc_top and rate their currents
+- **PR #659**: feat: add a generated LEF abstract of rcosc_top with its checker
+- **Issue #656** (closed): rcosc_top: a LEF abstract and pin geometry for placing the oscillator in a chip
+
+### 2026-12-23
+
+- **PR #645**: Bump Repo Skills 0.29.20 -> 0.29.29
+
+### 2026-12-22
+
+- **PR #653**: refactor: build the calibrated-Iq code search from the shared builder
+- **PR #651**: refactor: share the row 4 stage supply-span report
+- **PR #650**: refactor: share the startup measurement request across benches
+- **Issue #652** (closed): Build the calibrated-Iq trim-code search from the shared calibration builder
+- **Issue #649** (closed): Reuse the w25r75 supply-span calculation in the layout-gap stage report
+- **Issue #647** (closed): Share the startup request definition across the schematic, extracted and row 8 benches
+- **PR #646**: chore(loom): resync installed Loom to v0.20.165
+- **PR #643**: chore(loom): resync installed Loom to v0.20.164
+
 ### 2026-12-21
 
+- **PR #638**: fix(sim): calibrated-Iq run.sh reuses run-lever.sh and run-ctl.sh
+- **Issue #636** (closed): Reduce sim/row4-calibrated-iq/run.sh to gen.py + run-lever.sh + run-ctl.sh: its own submit loops kept a shard size klt refuses
 - **PR #632**: docs: refresh the roadmap to 2026-12-21
 - **Issue #204** (closed): Keep the layout geometry pin at klt 0.4.0 and decouple netlisting and ERC from it
 
@@ -435,24 +513,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 ### 2026-10-29
 
 - **Issue #59** (closed): README: embed the fleet burndown chart (one line)
-
-### 2026-10-28
-
-- **PR #208**: docs: state graded T1 verdict and missed ratified rows in README status
-- **Issue #207** (closed): T1 status: correct README status and maturity-ladder claim — graded 8/11, items 5/6/7 unmet, two ratified rows missed
-
-### 2026-10-27
-
-- **PR #205**: chore: move signoff and ERC klt pins to 0.8.0
-- **Issue #203** (closed): Bump klayout-tools pin 0.4.0, 0.7.0, 2b1e55e51bb8 → 0.8.0
-
-### 2026-10-23
-
-- **PR #197**: feat(sim): store new campaign evidence via klt artifact manifests
-- **Issue #196** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-
-### 2026-10-21
-
-- **PR #183**: ci: fold five offline-suite workflows into offline-suites matrix
-- **Issue #182** (closed): Consolidate five remaining offline-suite workflows into offline-suites.yml matrix
 

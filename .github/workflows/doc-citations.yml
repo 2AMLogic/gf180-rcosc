@@ -37,7 +37,8 @@ jobs:
         run: python signoff/verify-doc-citations.py
       # Pin-restatement guard (issue #408): prose must not restate the klt
       # pin values. The declarations (run_checks.sh, signoff.yml's grader
-      # install, regen-netlist.sh) are the only sanctioned value statements;
+      # install, regen-netlist.sh, views/lef-abstract.sh) are the only
+      # sanctioned value statements;
       # dated history, report quotations and the canonical grader-pin
       # statement are exempt via signoff/pin-restatements.json. signoff.yml
       # is read as a declaration but never edited by this guard (#358).

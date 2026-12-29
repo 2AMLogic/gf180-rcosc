@@ -44,7 +44,6 @@ CHAIN = {f"c{i}" for i in range(1, 9)}
 TIMING = {"vc"} | CHAIN
 CMP = {"cmph_out", "cmpl_out", "qbar", "mid1", "mid2", "dpH", "dnH", "tailH",
        "dpL", "outbL", "dnL", "tailL", "clk"}
-BIAS = {"vh", "vl", "pb", "ibias", "n2s"}
 
 GROUPS = [  # removal order for the telescoping (cumulative) ablation
     "vc_groundC", "vc_couplingC", "chain_C", "cmp_latch_C", "other_C",
@@ -103,8 +102,7 @@ def classify(card: str) -> str | None:
     return None
 
 
-def variant(cards: list[str], drop: set[str], *, tie_substrate: bool = False,
-            devices_only_bulk: bool = False) -> list[str]:
+def variant(cards: list[str], drop: set[str], *, tie_substrate: bool = False) -> list[str]:
     """Copy of the cards with every parasitic card of the listed groups
     removed.  Parasitic capacitors are deleted; parasitic star resistors are
     replaced by 1 mohm (deleting them would disconnect the device terminals
@@ -122,12 +120,6 @@ def variant(cards: list[str], drop: set[str], *, tie_substrate: bool = False,
             c = "Rvsubs_dctie vsubs 0 1m"
         out.append(c)
     return out
-
-
-def mim_law_f(w_um: float, l_um: float) -> float:
-    """The deck's own two-term MiM law for cap_mim_1f0_m4m5_noshield
-    (layout/lvs_ref/rcosc_top.spice header): 9.87e-16 F/um^2, 3.3e-16 F/um."""
-    return 9.87e-16 * w_um * l_um + 3.3e-16 * 2.0 * (w_um + l_um)
 
 
 #: The trim ladder the DR-0023 P3 transform re-scales as one: RFIX + R0..R7 (nine

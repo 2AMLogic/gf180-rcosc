@@ -20,6 +20,7 @@ are fresh objects per call so no two requests alias one another.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 
 from _module_loader import load_module
@@ -29,9 +30,8 @@ ENGINE = "ngspice"
 MEASUREPREC_INIT = "set measureprec=8"
 
 
-def _models() -> dict:
-    """Fresh copy of ``pvt_sweep.PDK_MODELS``, the one PDK / model selection (#526)."""
-    return dict(load_module("pvt_sweep", _PVT_SWEEP, reuse=True).PDK_MODELS)
+def _pvt_sweep():
+    return load_module("pvt_sweep", _PVT_SWEEP, reuse=True)
 
 
 def build_request(netlist: str, *, netlist_source: str, corners: dict, capacity_wait_s, timeout_s,
@@ -52,7 +52,7 @@ def build_request(netlist: str, *, netlist_source: str, corners: dict, capacity_
         "netlist": netlist,
         "engine": ENGINE,
         "netlist_source": netlist_source,
-        "models": _models(),
+        "models": dict(_pvt_sweep().PDK_MODELS),
         "corners": corners,
     }
     if analysis is not None:
@@ -71,3 +71,24 @@ def build_request(netlist: str, *, netlist_source: str, corners: dict, capacity_
         options["ngspice_init"] = [MEASUREPREC_INIT]
     req["options"] = options
     return req
+
+
+def build_startup_request(netlist: str, *, netlist_source: str, vdd: float,
+                          processes: Iterable[str], temps: Iterable[float], capacity_wait_s: int) -> dict:
+    """Measure the first and fiftieth rising clk edges at half VDD during startup."""
+    pvt = _pvt_sweep()
+    vmid = vdd / 2
+    return build_request(
+        netlist, netlist_source=netlist_source,
+        corners={
+            "process": [{"name": name, "sections": pvt.process_sections(name)} for name in processes],
+            "temperature_c": list(temps),
+        },
+        analysis={"kind": "tran", "args": "200p 20000n"},
+        measurements=[
+            {"name": "t_first_edge", "unit": "s",
+             "spice": f".meas tran t_first_edge WHEN v(clk)={vmid:.4f} RISE=1"},
+            {"name": "t_edge_50", "unit": "s",
+             "spice": f".meas tran t_edge_50 WHEN v(clk)={vmid:.4f} RISE=50"},
+        ],
+        capacity_wait_s=capacity_wait_s, timeout_s=1800, waveforms=True)

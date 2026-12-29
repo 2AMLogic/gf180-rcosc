@@ -2,6 +2,26 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-28
+
+- **PR #208**: docs: state graded T1 verdict and missed ratified rows in README status
+- **Issue #207** (closed): T1 status: correct README status and maturity-ladder claim — graded 8/11, items 5/6/7 unmet, two ratified rows missed
+
+### 2026-10-27
+
+- **PR #205**: chore: move signoff and ERC klt pins to 0.8.0
+- **Issue #203** (closed): Bump klayout-tools pin 0.4.0, 0.7.0, 2b1e55e51bb8 → 0.8.0
+
+### 2026-10-23
+
+- **PR #197**: feat(sim): store new campaign evidence via klt artifact manifests
+- **Issue #196** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
+
+### 2026-10-21
+
+- **PR #183**: ci: fold five offline-suite workflows into offline-suites matrix
+- **Issue #182** (closed): Consolidate five remaining offline-suite workflows into offline-suites.yml matrix
+
 ### 2026-10-17
 
 - **PR #191**: sim(mc-groundwork): record retried batch smoke as a second diagnostic
