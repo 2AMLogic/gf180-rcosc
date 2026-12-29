@@ -35,7 +35,6 @@ sys.path.insert(0, str(REPO_ROOT / "sim"))
 from harness import evidence_store as store_mod  # noqa: E402
 
 StoreError = store_mod.StoreError
-STAGE_ROOT = REPO_ROOT / "sim" / "build" / "evidence"
 SUMMARY = "summary.md"
 #: Exit status a driver returns when the run finished but could not be stored.
 EXIT_NOT_STORED = 10

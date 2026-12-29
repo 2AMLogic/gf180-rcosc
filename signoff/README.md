@@ -135,11 +135,21 @@ unchanged manifest was graded under both builds:
 Today the machine grades this block (`klt signoff --manifest`, committed
 `signoff-report.json`):
 
-- **met, 8 of 11: item 1 (Design sources), item 2 (Layout), item 3 (DRC
-  clean), item 4 (LVS clean), item 8 (Characterization report), item 9
-  (Testbenches shipped), item 10 (Repo hygiene), item 11 (Power delivery,
-  structural)**
-- **unmet: item 5 (`check_failed`), item 6 (`negative_control_not_detected`), item 7 (`no_evidence`)**
+- **met, 7 of 11: item 1 (Design sources), item 2 (Layout), item 4 (LVS
+  clean), item 8 (Characterization report), item 9 (Testbenches shipped),
+  item 10 (Repo hygiene), item 11 (Power delivery, structural)**
+- **unmet: item 3 (DRC clean, `check_failed`), item 5 (`check_failed`), item 6
+  (`negative_control_not_detected`)**
+- **`no_evidence`: item 7 (Post-layout verification), citation withdrawn**
+
+Item 3 has been `unmet` since 2026-12-25 (issue #679): the manifest now cites
+the PDK-deck DRC report, which finds violations (see the item-3 section).
+
+Item 7 was `met` from 2026-12-19, when the first `klt pex` report was cited
+(issue #70), until issue #677 rebuilt the layout on the manufacturing grid on
+2026-12-25. That report pins the previous GDS, so the citation is withdrawn
+and the item reads `no_evidence` until the campaign is rerun on the current
+GDS. The item-7 section records the later attempts and their outcomes.
 
 The block therefore still grades **below T1** (`tier: null`, exit `3`).
 
@@ -155,8 +165,9 @@ and turns `unmet` (`stale_evidence`) the moment those bytes change.
 
 `no_evidence` means exactly what it says mechanically: the manifest names no
 citation for that item. It is **not** an assertion that the underlying work is
-absent — for items 5 and 7 the substance exists but no envelope of the kind
-the item requires backs it. What exists, per item, is stated below — this is
+absent — that was item 7's standing until 2026-12-19: the post-layout
+campaign existed, but no envelope of the kind the item requires backed it.
+What exists, per item, is stated below — this is
 the claim side the grader cannot grade, and it is stated here precisely so
 nobody has to guess whether an unmet row means "missing" or "present but
 ungradeable".
@@ -185,43 +196,57 @@ design meets the spec (that is item 8's record, and issue #66).
 ### met — item 2 (Layout): `signoff/layout-envelope.json` → `layout/cells/rcosc_top.gds`
 
 The envelope binds directly to the committed GDS, the same bytes items 3
-and 11 pin (`sha256:8cd7c47a…`). Until issue #64 this row was met through
+and 11 pin (`sha256:fee9a23c…`). Until issue #64 this row was met through
 the `klt extract` report (`layout/reports/rcosc_top.extract.json`). The
 grader accepts any passing native envelope for item 2 without checking
 that it bears on the item (no `artifact_binding` on the row), so that
 citation was replaced. The extraction report is still committed and still
-the documented-provenance statement of the GDS: on the current, issue-#50
-re-spun GDS it records **95 devices** (53 `nfet` + 28 `pfet` + 13
-`ppolyf_u_1k` + 1 MiM cap; the #44 re-spin GDS recorded 71 devices, the
-pre-#44 one 60), **45 nets, 11 pins**. `rcosc_top.gds` instantiates
+the device inventory for this GDS. It records **99 devices** (46 NFETs,
+39 PFETs, 13 resistors and one MiM capacitor), **45 nets and 11 pins**. `rcosc_top.gds` instantiates
 `rcosc_bias`, `rcosc_trim_bank`, `rcosc_comparator` and
 `rcosc_comparator_p` as real GDS sub-cells, so the pinned artifact is the
 composed whole block. The manifest pin, the envelope's recorded hash, and
 the current bytes of the GDS are cross-checked on every CI run by
 `verify-report.py`.
 
-### met — item 3 (DRC clean): `layout/reports/rcosc_top.drc.json`
+### unmet — item 3 (DRC clean): `layout/reports/rcosc_top.drc-pdk.json`, `check_failed`
 
-`status: clean`, 0 violations, deck `gf180mcu`, pinned to the same GDS hash as
-item 2. **Coverage disclosure (the part the grader does not grade — quoted from
-the cited envelope's own `coverage` block, not from memory):**
+The PDK deck reports eight markers on the unfilled macro, one for each
+die-level density rule (`DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`,
+`M4.4`, `M5.4`, `MT.3`). The cited file is the decompressed
+`native.json.gz` for the GDS pinned by item 2. The released curated deck
+reports zero markers. Both decks detected the planted Metal3 spacing defect.
+[Combined-layout cross-check](../layout/drc-crosscheck/2026-12-26-hres-and-taps/README.md)
 
-- `layers_in_stream_without_rules` — 8 layers drawn in this stream the deck
-  has no rule for: `31/0`, `32/0`, `36/10`, `49/0`, `62/0`, `110/5`, `117/5`,
-  `117/10`
-- `rules_skipped` — 6 rules the deck carries but this run did not evaluate:
-  `bjt.separation.comp.1`, `comp.space.mv.1`, `comp.width.mv.1`,
-  `metaltop.space.1`, `metaltop.width.1`, `pad.enclosing.metal5.1`
-- `deck_scope` — which DRM chapters the deck transcribes at all:
-  `10.4.2 MIM Option B`, `10.7 DRC_BJT Mark Layer`, `7.12 Contact`,
-  `7.13 Metaln`, `7.14 Vian`, `7.15 MetalTop`, `7.4 Nwell`, `7.5 Comp`,
-  `7.7 Poly2`, `9.1 Bond Pad`
+The older curated-deck report, `layout/reports/rcosc_top.drc.json`
+(`status: clean`, deck `gf180mcu`), is still committed and regenerated by
+`layout/run_checks.sh`, but is no longer cited: it is correct about its own
+rules and has no rule for any of these defects. The standalone sub-block DRC
+reports under `layout/reports/` come from that same deck, so their `clean` has
+the same limit.
 
-"Clean" therefore means *clean within that scope* — a defect class outside it
-(for instance on a rule-free drawn layer) is not excluded by this verdict. The
-three sub-blocks are additionally committed with their own standalone
-DRC reports (`rcosc_bias`, `rcosc_trim_bank`, `rcosc_comparator` — all `clean`,
-all under `layout/reports/`), regenerated by the same flow.
+**What restores item 3:** satisfy the density rules with fill, or explicitly
+scope them out and disclose that scope, then cite a clean PDK report.
+The claim must disclose the cited report's `coverage` gaps,
+as the tier doc requires. `layout/run_checks.sh` does not write the PDK-deck
+report: after a layout change, re-run
+[`run.sh`](../layout/drc-crosscheck/2026-12-25/run.sh) into a new dated
+directory and refresh the cited report from its `native.json.gz`.
+
+**The PDK deck confirms the grid, top-metal width, gate and resistor fixes.** Until
+#677, this report carried 21 `*_OFFGRID` rules with 4820 markers; on the
+rebuilt GDS both decks report none, and no other rule appeared or changed
+count ([rerun](../layout/drc-crosscheck/2026-12-25-grid/README.md)). The grid
+is guarded from here on by `layout/check_grid.py`, which
+`layout/run_checks.sh` and CI run, because the pinned curated deck has no
+rule for it. Until #678 it carried `MT.1` for the MiM jumper's top-metal
+width; on the rebuilt GDS the PDK deck reports no top-metal width, spacing,
+wide-run or area marker, and again nothing else changed. The curated deck
+has no top-metal rule either, so a `clean` from it was never evidence for
+this one. The combined layout also clears `PL.4_LV`, `DF.6_LV`, `CO.7`,
+`PL.5a_LV` and `PL.5b_LV` for the #675 gate redraw. The #674 implant coverage and
+well-tap enclosure markers also clear. CI checks implant polarity, 0.16 um
+enclosure at each body tap, its supply connection and its reach in the GDS.
 
 ### met — item 4 (LVS clean): `layout/reports/rcosc_top.lvs.json`
 
@@ -231,14 +256,15 @@ all under `layout/reports/`), regenerated by the same flow.
 geometry via `layout/netlist_parse.py`). Two disclosures the grader does not
 grade:
 
-- **Warnings-only mismatches (7, all disclosed by the envelope itself):**
-  6× `device.parameter_tolerated` (matched resistor `r` differing by
-  0.27%–0.34% ×10⁻¹ scale within the requested 0.1% `parameter_tolerance` —
-  the sub-0.1% grid-rounding deltas the 1 nm database unit introduces on the
-  trim bank's short segments; both original values are in the JSON) and
-  1× `topology.flattened` (the hierarchical reference flattened to meet the
-  extract's flat netlist). No error-count entries; `category_error_counts` is
-  empty.
+- **Warnings-only mismatches (9, all disclosed by the envelope itself):**
+  8× `device.parameter_tolerated` (matched resistor `r` differing by
+  0.005%–0.24% within the requested 0.3% `parameter_tolerance` — the 5 nm
+  manufacturing-grid snap of the trim bank's segment lengths, issue #677:
+  the reference keeps each schematic `r_length`, the layout draws it snapped;
+  both original values are in the JSON, and the table is in
+  `layout/README.md`) and 1× `topology.flattened` (the hierarchical reference
+  flattened to meet the extract's flat netlist). No error-count entries;
+  `category_error_counts` is empty.
 - **No pin.** The committed envelope was generated by klt 0.4.0, which predates
   the `provenance.input.content_hash` population that `klt lvs` gained later
   (klayout-tools#1969) — there is no recorded input hash a manifest pin could
@@ -297,9 +323,7 @@ grader does not grade:
   `checked` in the envelope's `erc_coverage`, so the zero is graded
   evidence, not an uncomputed absence. Disclosed, not graded: the report's
   overall `status` is `"violations"` from its `erc.floating_gate`
-  findings (60 on the current, issue-#50 re-spun GDS — the #44 re-spin's
-  36 plus the re-spun trim bank's 24 additional contacted gates; 32
-  pre-#44) — the
+  findings (62 on the current GDS) — the
   pre-declared artifact of omitting `Contact` from `vias[]`
   (klayout-tools#2183, declared non-blocking by item 11's own text,
   klayout-tools#1994); and this tie grades the *drawn-well* half only —
@@ -391,78 +415,225 @@ and a pilot (N = 40, DR-0043 extraction): 11 of 12 measurement verdicts detected
 `unratified_rows` (`met` once DR-0019 is ratified); this committed report is unchanged and the re-grade
 stays with #202.
 
-### unmet — item 7 (Post-layout verification): campaign committed, not a `klt pex` report
+### no_evidence — item 7 (Post-layout verification): withdrawn until the rerun lands
 
-The post-layout re-verification is committed under
+Cited from 2026-12-19 (issue #70) to 2026-12-25 (issue #677):
+`sim/pvt-postlayout/results/20261219T162816Z-klt-pex/rcosc_top.klt-pex.json`,
+a `klt pex` envelope (kind `pex`, `check_status: pass`), pinned in the
+manifest by the sha256 of the layout it ran on — `2452839b…`,
+`layout/cells/rcosc_top.gds` as it stood then (the DR-0056 trim-bank build).
+It is the first `klt pex` report this repo cited.
+
+**Withdrawn.** Item 7 grades `no_evidence`. The combined GDS has the
+manufacturing-grid snap, gate and resistor redraws, body taps and wider MiM jumper. Its
+[raw extraction](../sim/pvt-postlayout/results/20261226T045955Z-extract/README.md)
+supplies the EM and as-drawn trim benches. The manifest omits item 7 and `verify-report.py`
+sets `ITEM7_WITHDRAWN`.
+
+The three grid-only attempts on 2026-12-25 shared a byte-identical
+extraction. The fleet refused two and the third was stopped while pending.
+The fleet also refused the subsequent launches on the body-tap layout
+(`5db7b48d…`) and the widened-jumper layout (`179407db…`). Their extraction
+and launch records are listed in the [post-layout run history](../sim/pvt-postlayout/README.md).
+The final-layout PVT and trim campaign is tracked in
+[#693](https://github.com/2AMLogic/gf180-rcosc/issues/693).
+
+A further attempt on the combined #677 and #675 GDS
+(`20261225T214700Z-klt-pex`, `--wait-for-capacity` 420 s) was refused with
+`batch_no_capacity` after 5 launch attempts. It kept the extracted deck only.
+
+The next extraction includes the widened #678 jumper as well
+(`sim/pvt-postlayout/results/20261226T020520Z-klt-pex/`, GDS `e2820e21…`).
+The batch client lacked its AWS submission profile and stopped before uploading
+the first request. That extraction predates the body taps. Item 7 remains open.
+
+**The attempt on the current GDS (2026-12-26, #693).**
+[`sim/pvt-postlayout/results/20261226T065843Z-klt-pex/`](../sim/pvt-postlayout/results/20261226T065843Z-klt-pex/COMMAND.txt)
+reran the item-7 command on `fee9a23c…` as a `--submit-only` run with a
+capacity wait of 600 s or longer per window, from a client of the published
+runner's own build. The
+extraction ran on the client and is byte-identical to the raw extraction
+above; every launch of the first leg was refused `batch_no_capacity` from
+06:59 to 08:44 UTC (48 to 96 vCPU running, 160 to 224 vCPU of launches in
+flight and 64 vCPU held by two durable request holds of finished jobs, against
+the fleet's 224 vCPU budget; `submit-attempts.txt`, and
+2am#10366 for the holds). No leg was submitted, so no `klt pex` report exists
+and item 7 stays withdrawn.
+
+**Partly submitted campaign (2026-12-29, #693).**
+[`20261229T062515Z-klt-pex`](../sim/pvt-postlayout/results/20261229T062515Z-klt-pex/README.md)
+has legs on the fleet but no `klt pex` report yet, so item 7 stays withdrawn.
+Resume it rather than starting the fresh campaign described below.
+
+**Post-layout trim on the current extraction.** The three fleet jobs measured
+66 codes at each of 27 points. Both 48.000 MHz and the ratified 28.8–67.2 MHz
+window lie between the endpoint frequencies at every point. All 34 rising
+brackets around 48 MHz span four codes. Their mean slopes are
+347.449–1309.669 kHz/code against the item-5 row 2 LSB of 150.588 kHz/code.
+The three intervening codes in each bracket are unmeasured. Seven brackets
+fall back below 48 MHz, five at `0xBC`→`0xC0` and two at `0xDC`→`0xE0`.
+[Corrected analysis of the trim sweep](../sim/pvt-postlayout/results/20261226T071133Z-klt-trim/row2-reanalysis/summary.md)
+
+**To re-cite item 7**, start a fresh PVT campaign using the
+[batch submit and attach commands](../sim/pvt-postlayout/README.md#retry-the-item-7-pvt-campaign).
+The refused run has no legs to resume. Keep the extraction, artifacts,
+logs and final report under the new run directory, and resume subsequent
+submissions there. After a successful 27-point run, add
+item 7 back to `block-manifest.json` pinned to the new report's layout hash,
+set `ITEM7_WITHDRAWN = False` and re-point
+`PINNED_ARTIFACTS["7"]` in `verify-report.py`, and re-grade. The rest of this
+section describes the 2026-12-19 report, of the previous GDS.
+
+**What ran.** The command is the directory's `COMMAND.txt`: the 2026-10-14
+command verbatim but for the client and `--wait-for-capacity 600` — `klt pex`
+on the three committed requests `sim/pvt-postlayout/klt-pex/request_v30.json`,
+`request_v33.json` and `request_v36.json` (tt/ff/ss x −40/27/85 °C each, one
+per VDD; together the 27-point corner-endpoint subset, trim code `0xA3`
+held), with `--deck gf180mcu --top rcosc_top --pdk gf180mcuC`,
+`poly_res=1k`, `mim_cap=cap_mim_1f0_m4m5_noshield` and
+`--pins vdd,vss,clk,t0,…,t7`, `--backend batch`. The client was
+`klayout-tools==0.10.0` with `klayout==0.30.13` in a throwaway `uvx`
+environment; the report records client `0.10.0` and engine `0.30.13` (why
+not the grader pin: below). The grid was not run locally: `klt pex`
+extracted on the client (99 devices, 46 nets; the committed
+`rcosc_top.pex.spice` beside the report hashes to the `netlist_sha256`
+`db4f3511…` it records) and sent both simulation legs to the Spot batch
+fleet as six jobs, each `done` with exit 0:
+
+| request | schematic leg | extracted leg |
+|---|---|---|
+| `request_v30` | `klt-sim-1f28b7620094` | `klt-sim-cb85f685d3c7` |
+| `request_v33` | `klt-sim-5b3ae5b3700b` | `klt-sim-869d44202391` |
+| `request_v36` | `klt-sim-cc30635ec08c` | `klt-sim-d8cbda435a85` |
+
+Every job records `runner_klt_version` = `client_klt_version`,
+`runner_compatibility: match`, and the worker PDK variant `gf180mcuC`
+(open_pdks `f6eeac7d…`) — the variant the 2026-10-14 campaign lacked.
+
+**What it shows.** 81 delta rows (3 requests x 9 corners x the measurements
+`ta`, `tb`, `fosc`), all `pass` with finite values on both legs, 81 of 81
+comparisons checked and none skipped. `fosc` runs 39.36–71.78 MHz schematic
+against 28.30–48.75 MHz extracted over the 27 points: the extracted
+oscillator is **slower at every point, by 27.21 % to 32.34 % (mean
+−29.97 %)** — the widest gap at `ff`/85 °C/3.0 V, the narrowest at
+`ss`/−40 °C/3.6 V. That is the expected, honest outcome (issue #70's scope
+note): the parasitic shift DR-0018 first recorded on an earlier GDS pair
+persists on the current pair. Nothing was tuned to shrink it; re-centring
+the design is separate work and not this item's.
+
+**`pass` is not an accuracy verdict.** The requests declare no `limits` (the
+ratified accuracy rows are post-trim percentages against a calibrated
+reference, not per-corner limits), so `klt signoff` passed item 7 because
+the report compared both legs, and `klt pex` passes every row that returned
+a number. `met` there meant a post-layout re-simulation of the committed
+layout existed and was pinned to it; it did not say any spec row passes
+post-layout. The spec rows remain item 5's business (`check_failed`).
+
+**`body_bias`, read from this report as the item requires:** `status:
+"biased"`, `unbiased_device_count: 0`, `unbiased_nets: []`,
+`unbiased_pmos_body_nets: []`. Every device body in the extracted netlist
+had a DC bias path, so these post-layout numbers were measured on a properly
+biased netlist and are comparable with the schematic leg. (The extracted
+side also carries one substrate DC tie, `vsubs`, a 1e12 Ω shunt to ground.)
+The grader surfaces the block verbatim (`citation.body_bias`) and does not
+grade on it; `verify-report.py` does — `verify_post_layout_citation` fails
+the build if the cited report's `body_bias` ever stops agreeing with this
+paragraph.
+
+**Other diagnostics in the report, stated plainly.**
+
+- `pin_count_mismatch`, `pin_order_mismatch`, `flat_dut_mismatch` and
+  `backend_failure` are `null` and `unfinished` is `[]`: both legs bound the
+  same 11-pin positional testbench and every job finished.
+- `model_mismatch` (`kind: model_set`): the schematic leg instantiates four
+  local subcircuits (`rcosc_bias`, `rcosc_comparator`, `rcosc_comparator_p`,
+  `rcosc_trim_bank`) and its timing cap as the PDK subcircuit
+  `cap_mim_1f0fF` (`c_width=20u c_length=10u`); the flat extraction inlines
+  that hierarchy (46 `nfet_03v3` and 39 `pfet_03v3` in the top cell) and
+  instantiates the same drawn plate as `cap_mim_1f0_m4m5_noshield`
+  (`c_length=20U c_width=10U`, the same area and perimeter), the deck's
+  device class for it. The hierarchy half is the false-positive shape
+  `klt pex` documents for a hierarchical schematic against a flat
+  extraction (its remedy, `--flatten-schematic`, was not used); the cap half
+  is two PDK names for one drawn device, and the report does not say
+  whether the two subcircuits are electrically identical — so part of the
+  delta may be device representation, not wiring parasitics. Reported, never
+  graded: it does not change `status`.
+- `instance_params_not_carried`: the extracted cards leave out the
+  schematic's call-site `m`, `nf`, `nrd`, `nrs`, `sa`, `sb`, `sd` (fets) and
+  `m` (poly resistors), which therefore sit at the PDK model's own defaults
+  on the extracted leg. Part of the delta may be parameter default rather
+  than parasitics — a disclosure `klt pex` reports and does not enforce.
+- `extraction.parasitic_integrity`: 45 nets checked, no findings.
+- The client-side PDK search read the `~/.ciel` install of `gf180mcuC`, the
+  first of two installs (both recorded under `provenance.pdk`); the one it
+  read is the runner image's open_pdks commit, so extraction and simulation
+  used one PDK revision.
+
+**Why the generator changed.** A first single-corner probe on the committed
+inputs (`20261219T161451Z-klt-pex-probe`) returned `pin_order_mismatch`
+with the extracted leg skipped: since klayout-tools#5255 the `--pins` order
+is the extracted `.SUBCKT` header's order, so `--pins vdd,vss,clk,…` now
+writes the schematic's own pin order, and the alphabetical wrapper
+subcircuit `gen_requests.py` wrote as a workaround for klayout-tools#2890
+became the thing that disagreed. `gen_requests.py` no longer writes a
+wrapper: the schematic DUT is `pvt_tb.spice`'s unmodified `rcosc_top`
+hierarchy and the testbench instantiates it with `pvt_tb.spice`'s own
+`XXDUT` line. The corrected single-corner probe
+(`20261219T162429Z-klt-pex-probe`, tt / 27 °C / 3.3 V) passes on both legs
+and reproduces the campaign's value at that point exactly (52.784 MHz
+schematic against 36.962 MHz extracted, −29.98 %).
+
+**Why the simulation client is not the grader pin.** The batch runner
+refuses a client whose `klt` major.minor differs from the published runner
+image's; the image published for this run was `0.10.0`, so the run used a
+`klayout-tools==0.10.0` client (the pinned-client remedy the refusal itself
+names) while the grader stays at the pin declared in
+`.github/workflows/signoff.yml`. The grader reads the report unchanged —
+`schema_version: 2`, newer fields additive — and re-hashed all ten
+schematic-side inputs `verified`. The klayout engine was pinned to
+`0.30.13`, the version that build declares it was tested against: with it
+`provenance.klayout_version_mismatch` is `false`, and the extraction is
+byte-identical to the probe's run on the default-resolved engine
+(`netlist_sha256` `db4f3511…` in both reports). The build-skew marker the
+grader attaches to a report from another build is report-only. No tool
+friction was filed for this run: the pin-order check did its job.
+
+**History.** Before this report the post-layout re-verification of record
+was the custom-harness campaign
 `sim/pvt-postlayout/results/20260923T152954Z/` — a real `klt extract
---parasitics` run (`rcosc_top.pex.extract.json`, klt 0.4.0) against the same
-GDS item 2 pins (`provenance.input.content_hash` matches; the earlier runs'
-extractions were of earlier GDS and no longer match), re-simulated by the
-custom `pex_pvt_sweep.py` harness over a 27-point corner-endpoint subset at
-the post-#60 schematic campaign's calibration code `0xA3`, with the
-schematic-vs-extracted deltas recorded per point (oscillator runs −18.78% to
-−36.86% slower than schematic at every point, mean −25.65% — DR-0018). Earlier
-runs for earlier GDS pairs remain committed as the respin sequence's
-evidence (historical, superseded: DR-0013's `20260921T164434Z`;
-historical, superseded: DR-0015's `20260922T004322Z`). The grader accepts **only a `klt pex` report**
-for this item
-(a clean DRC or a custom re-sim proves nothing about post-layout behavior in
-its eyes — `wrong_kind` by design), so mechanically: `no_evidence`. Body-bias
-disclosure for the committed extractions: both the plain and the parasitic
-extraction report **no unbiased PMOS body nets** (`unbiased_pmos_body_nets:
-[]`) — the extracted netlist's device bodies have DC bias paths, so the
-post-layout numbers were not measured on a physically-wrong netlist.
+--parasitics` run (`rcosc_top.pex.extract.json`, klt 0.4.0) on the GDS of
+its day (`8cd7c47a…`; the layout has since been rebuilt for DR-0056, so that
+extraction no longer matches item 2's pin), re-simulated by
+`pex_pvt_sweep.py` over the same 27-point subset at `0xA3` (oscillator
+−18.78 % to −36.86 % slower than schematic at every point, mean −25.65 % —
+DR-0018). Earlier runs for earlier GDS pairs remain committed as the respin
+sequence's evidence (historical, superseded: DR-0013's `20260921T164434Z`;
+historical, superseded: DR-0015's `20260922T004322Z`). Both the plain and
+the parasitic extraction of that run report **no unbiased PMOS body nets**
+(`unbiased_pmos_body_nets: []`). That harness remains the broader
+post-layout evidence — per-corner trim calibration and guardrails, which
+the `klt pex` report does not do — but no such run exists yet for the
+current GDS pair.
 
-**Issue #70 status (batch campaign attempted 2026-10-14; no finite measurement, still not cited).**
-The inputs for the grader-readable layer are committed under
-`sim/pvt-postlayout/klt-pex/`: three `klt sim` requests (one per VDD, each a
-tt/ff/ss x -40/27/85 C grid, together the same 27 corner-endpoint points,
-trim code `0xA3` held), a schematic DUT wrapper, and `gen_requests.py`.
-The 27-point grid was submitted to the Spot batch fleet with the 0.7.0
-release (`klayout-tools==0.7.0`, the grader pin at the time; command and
-report in `sim/pvt-postlayout/results/20261014T1000Z-klt-pex-batch/`). The earlier
-version-skew blocker (klayout-tools#2851, closed) is cleared: the job report
-records `runner_klt_version: 0.7.0`, `client_klt_version: 0.7.0`,
-`runner_compatibility: match`. The campaign still produced nothing: the
-runner image carries the `gf180mcuD` PDK only, so all corners fail with
+The 2026-10-14 batch attempt (`20261014T1000Z-klt-pex-batch`, diagnostic
+only, not cited) produced no measurement: its job report records
+`runner_klt_version` and `client_klt_version` agreeing, but the runner image
+of the day carried `gf180mcuD` only and every corner failed with
 `no supported-layout PDK install providing variant 'gf180mcuC' was found`
-(tracked upstream as klayout-tools#3251; this design's PDK is `gf180mcuC` and
-is not changed to suit the fleet). The `klt pex` report is `status: error`
-with 81 `error` rows and 0 passed/failed, and no diagnostic text; the cause
-was read from a `klt sim` re-run of one schematic-leg request (job
-`klt-sim-f1b20c55cce8`). That report is committed as diagnostic evidence
-only. It is not a passing envelope, nothing is cited for item 7 in
-`block-manifest.json`, `signoff-report.json` is unchanged, and this section's
-mechanical grade stays `no_evidence`. The grid was not run locally. This item
-stays open until the fleet can run `gf180mcuC` (or the PDK variant question is
-otherwise settled) and the three requests return finite values on both legs.
+(klayout-tools#3251). Its 81 rows are `error`; the cause was read from a
+`klt sim` re-run of one schematic-leg request (job `klt-sim-f1b20c55cce8`).
+An earlier single-corner local probe (`20261008T220500Z/klt-pex-probe/`,
+tt / 27 °C / 3.3 V at `0xA3`, on the pre-DR-0056 GDS) first showed the flow
+working end to end (48.206 MHz schematic against 35.961 MHz extracted,
+−25.40 %); it is not cited — one corner is not the campaign — and its
+testbench carried an absolute include path.
 
-At the time of this campaign the batch client and runner agreed at 0.7.0,
-so nothing about this item's status turns on a version disagreement
-between them.
-
-One single-corner local probe (tt / 27 C / 3.3 V, `0xA3`) is committed at
-`sim/pvt-postlayout/results/20261008T220500Z/klt-pex-probe/`, produced by the
-build `0.6.0+g3a75c3ae705b` (a development build; command in `COMMAND.txt`). It is **not**
-cited in the manifest: one corner is not the item's campaign. It shows the
-flow works end to end and records the expected delta (`fosc` 48.206 MHz
-schematic vs 35.961 MHz extracted, -25.40%, consistent with DR-0018's -18.78%
-to -36.86% range; status `pass` only because no limits are declared, not an
-accuracy verdict).
-
-`body_bias` for that report: `status: "biased"`, `unbiased_device_count: 0`,
-`unbiased_pmos_body_nets: []`, matching the earlier `klt extract` records. A
-future cited report must have this block re-read and re-stated here.
-
-What a `klt pex` report would and would not cover: it re-simulates one
-frequency figure (`fosc`, with its two edge times) at one trim code on the
-schematic and the lumped-RC extracted netlist, with coupling limited to
-vertical overlap. It does not cover the trim range or resolution, the
-post-trim accuracy rows, Iq, or startup; the `pex_pvt_sweep.py` campaign
-above remains the broader post-layout evidence. The schematic leg runs on a
-generated pin-order wrapper around the unmodified schematic hierarchy
-(klayout-tools#2890), so `model_mismatch` is populated by the wrapper and
-hierarchy, which `klt pex` documents as a known false-positive shape.
+**What this report does and does not cover.** It re-simulates one frequency
+figure (`fosc`, with its two edge times) at one trim code on the schematic
+and on the lumped-RC extracted netlist, with coupling limited to vertical
+overlap (the report's `extraction.model` block). It does not cover the trim
+range or resolution, the post-trim accuracy rows, Iq, or startup.
 
 ### met — item 9 (Testbenches shipped): `signoff/testbench-envelope.json` → `signoff/testbench-inventory.md`
 
@@ -519,7 +690,12 @@ cited envelope's recorded hash == the artifact's sha256 today. For the
 artifact-bound items (1, 2, 9, 10) it also checks the envelope's `t1_item`
 and `provenance.input.path`, that the fresh grade carries
 `artifact_binding.input_verified: true`, and that every path the two
-inventories list exists. The
+inventories list exists. When item 7 is cited (it is withdrawn since issue
+#677), its `klt pex` report is pinned by its layout's sha256 the same way, and `verify_post_layout_citation` additionally holds it
+to its content: the committed requests, testbenches and schematic DUT, the
+whole corner subset compared on both legs by clean batch jobs, a biased
+extraction, and a fresh grade whose re-hashed inputs are all `verified`.
+The
 klt-0.4.0-era LVS envelope is the one citation without a manifest pin, and
 its two inputs are re-hashed against its own recorded digests instead. Write
 the pins from what the evidence actually records — never by hand from hope.
@@ -580,10 +756,11 @@ decision records) are narrative and are checked for existence only.
 pin values. The declarations are the single source of pin identity —
 `KLT_VERSION_EXPECTED` / `KLAYOUT_VERSION_EXPECTED` and the `ERC_KLT` line in
 `layout/run_checks.sh`, the grader install line in
-`.github/workflows/signoff.yml`, and `KLT_NETLIST_VERSION_EXPECTED` in
-`design/regen-netlist.sh`
+`.github/workflows/signoff.yml`, `KLT_NETLIST_VERSION_EXPECTED` in
+`design/regen-netlist.sh`, and — since issue #656 — the LEF abstract's
+`LEF_KLT_VERSION` in `layout/views/lef-abstract.sh`
 — and the guard reads them at run time. Any version mention in klt context
-in tracked prose (or in the comments of the two pin-owning scripts) fails
+in tracked prose (or in the comments of the three pin-owning scripts) fails
 unless `signoff/pin-restatements.json` exempts it with a reason; a mention
 naming a value no declaration pins fails as a stale restatement. Dated
 history, report quotations and provenance statements are the legitimate

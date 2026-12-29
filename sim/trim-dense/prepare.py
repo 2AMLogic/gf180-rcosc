@@ -56,12 +56,11 @@ sys.path.insert(0, str(HERE.parent))
 from _module_loader import load_module  # noqa: E402
 from _request_builder import build_request  # noqa: E402
 import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
-from harness.bench import STAT_PARAMS, trim_pin_sources  # noqa: E402
+from harness.bench import STAT_PARAMS, fosc_meas, trim_pin_sources  # noqa: E402
 
 N_CODES = 256
 TRIM_BITS = 8
 PINS = ["clk"] + [f"t{i}" for i in range(TRIM_BITS)] + ["vdd", "vss"]
-VARIANTS = ("sch", "ext")
 DEFAULT_CORNERS = (("tt", 27.0, 3.3), ("ss", -40.0, 3.0), ("ff", 85.0, 3.6))
 
 # Solver / measurement settings: configurable, recorded, and written into every
@@ -191,8 +190,6 @@ def tb_text(variant: str, code: int, vdd: float, dut_name: str, cfg: dict, pins:
 
 
 def request(variant: str, tb_name: str, proc: str, temp: float, vdd: float, grid: dict, cfg: dict) -> dict:
-    ta, tb = cfg["skip_edges"], cfg["skip_edges"] + cfg["periods"]
-    vmid = vdd / 2
     req = build_request(
         tb_name, netlist_source="schematic" if variant == "sch" else "extracted",
         corners={
@@ -200,11 +197,8 @@ def request(variant: str, tb_name: str, proc: str, temp: float, vdd: float, grid
             "temperature_c": [temp],
         },
         analysis={"kind": "tran", "args": f"{cfg['tstep']} {cfg['tstop']}"},
-        measurements=[
-            {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={vmid:.4f} RISE={ta}", "unit": "s"},
-            {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={vmid:.4f} RISE={tb}", "unit": "s"},
-            {"name": "fosc", "spice": f".meas tran fosc PARAM='{cfg['periods']}/(tb-ta)'", "unit": "Hz"},
-        ],
+        measurements=fosc_meas(vdd, ta="ta", tb="tb",
+                               skip_edges=cfg["skip_edges"], periods=cfg["periods"]),
         backend="batch", capacity_wait_s=cfg["capacity_wait_s"], timeout_s=cfg["timeout_s"])
     pin = engine_pin(cfg)
     if pin is not None:

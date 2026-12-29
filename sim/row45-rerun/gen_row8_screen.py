@@ -179,10 +179,7 @@ if __name__ == "__main__":
         g = _startup_gen()
         write(out, g.DUT, dut_text(name))
         for vdd in (3.3, 3.6):
-            r = g.request(vdd)
-            r["corners"] = {"process": [{"name": "fs", "sections": pvt_sweep.process_sections("fs")}],
-                            "temperature_c": [-40.0]}
-            r["batch"]["capacity_wait_s"] = 600
+            r = g.request(vdd, processes=["fs"], temps=[-40.0], capacity_wait_s=600)
             write(out, r["netlist"], g.testbench(vdd, code))
             write(out, f"request_{g.tag(vdd)}.json", json.dumps(r, indent=2) + "\n")
     else:

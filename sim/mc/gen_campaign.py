@@ -71,7 +71,6 @@ N_SENS = 100
 N_ZERO = 3
 TSTEP = "200p"  # the committed campaign timestep (DR-0030 sensitivity miss, issue #461)
 TSTEP_FINE = "50p"  # the finer-timing sensitivity arm
-N_PILOT = 40  # issue #461 pilot: reduced draws per corner (production claim stays N_MAIN)
 VCAL = 3.3
 PROC = {n: process_sections(n) for n in ("tt", "ff", "ss")}
 # Ratified limits (README target-specification table; DR-0003 Row 3, DR-0017).

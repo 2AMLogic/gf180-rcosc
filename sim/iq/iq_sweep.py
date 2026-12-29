@@ -76,7 +76,6 @@ import time
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 NETLIST_DIR = os.path.join(REPO_ROOT, "design", "netlist")
-SIM_IQ = os.path.join(REPO_ROOT, "sim", "iq")
 SIM_PVT = os.path.join(REPO_ROOT, "sim", "pvt")
 
 # Reuse sim/pvt/pvt_sweep.py's corner machinery verbatim (issue #35) so the

@@ -1,0 +1,21 @@
+Spot calibration attempt, 2026-12-26 02:14 UTC
+
+layout/cells/rcosc_top.gds
+  sha256 6edb63c0ba4bda4f51fb880c5f4d4729be2bc3ecf987914fbf5e5a64636ed915
+sim/row4-hres/results/20261226T021200Z-extract-as-drawn/rcosc_top.pex.spice
+  sha256 9f1f111209b0d24f16de188e1726b9a22a32e4cc401c18bfb447fc74685538aa
+calib/rcosc_top_variant.spice (bench pin order, RFIX 3.440 um)
+  sha256 7633b345327204ae56863b1c4956a9e231a473f8fd1f0e4dd002721771151142
+
+Commands from the repository root, with RUN set to a new scratch directory
+and KLT_BATCH_PROVISION_SCRIPT set to the fleet provisioner:
+
+python3 -I sim/row4-hres/prepare_dut.py "$RUN/rcosc_top_as_drawn.spice"
+python3 -I sim/row4-layout-gap/gen.py "$RUN/rcosc_top_as_drawn.spice" calib "$RUN/calib" \
+  tt:0xBD,0xBE,0xBF,0xC0,0xC1 ff:0xA3,0xA4,0xA5,0xA6,0xA7 ss:0xDB,0xDC,0xDD,0xDE,0xDF
+(cd "$RUN/calib" && uv run --no-project --with klayout-tools==0.10.0 --with awscli -- \
+  klt sim --batch-set request_*.json --backend batch --wait-for-capacity 600 \
+  --max-in-flight 3 --portable-paths --format json -o art > batch-report.json)
+
+klt exited 1. The aggregate is committed alongside this file. All 15 S3 uploads
+failed before launch (aws exit 255, batch-runner-submit profile unavailable).

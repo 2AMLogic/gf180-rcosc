@@ -109,7 +109,6 @@ def main() -> None:
                     lo = mid
                 else:
                     hi = mid
-            flo_ = probe(name, text, lo, "cal") if False else None
             # closest of the final bracket (cache-free: values already logged)
             best = min((lo, hi), key=lambda c: abs(next(
                 r["f_hz"] for r in rows if r["candidate"] == name and r["code"] == c) - TARGET))

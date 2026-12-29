@@ -44,8 +44,6 @@ from gen_row5_iq_schematic import TEMPS  # noqa: E402
 
 CONTROL_L1 = REPO / "sim" / "cmph-fix" / "rcosc_top_p3_cmphfix.spice"   # L=1U control (DR-0044's)
 CURRENT_STAGES = list(smapp.CURRENT_STAGES)
-# wave 1 carries the two back-to-back cells (tt/27C/3.3V and ff/85C/3.6V, both code 0xFF)
-WAVE1 = ("cFF_v33", "cFF_v36")
 # (tag, code, processes): the code-0xFF cells over 500 uA in DR-0044's table, the 0xA4 item-5
 # failing cells (ff x -40/27/85 at 3.3 and 3.6 V), the C0/80 ff-hot cells, the tt/27C/3.3V
 # reference, ss at one supply for process scaling
@@ -141,7 +139,7 @@ def bench_lines(code, vdd, stages_devices, dut="rcosc_top_probed.spice"):
             + "* per-stage integrators are inside the probed DUT; pins pq_<stage> expose v(qint_<stage>)\n")
 
 
-def make_request(tag, code, procs, stages_devices):
+def make_request(tag, procs, stages_devices):
     vdd = VDD[tag.split("_")[1]]
     r = build_request(f"tb_{tag}.spice", netlist_source="extracted",
                       corners={"process": [{"name": p, "sections": process_sections(p)} for p in procs],
@@ -180,7 +178,7 @@ def generate(out: Path, map_path: Path, sets=None):
         f"vdd_side_devices: {m['vdd_side_summary']['devices']} terminals: {m['vdd_side_summary']['terminals']}\n")
     names = []
     for tag, code, procs in (sets or SETS):
-        (out / f"request_{tag}.json").write_text(json.dumps(make_request(tag, code, procs, stages_devices), indent=2) + "\n")
+        (out / f"request_{tag}.json").write_text(json.dumps(make_request(tag, procs, stages_devices), indent=2) + "\n")
         (out / f"tb_{tag}.spice").write_text(bench_lines(code, VDD[tag.split("_")[1]], stages_devices))
         names.append(f"request_{tag}.json")
     return names

@@ -20,7 +20,7 @@ across all three DUTs. All SPICE `klt sim --backend batch --wait-for-capacity 60
 Append-only.
 
 ```
-run.sh RUNID [pilot]                                    # full driver (cand + ctl, batch fleet)
+run.sh RUNID [pilot]                                    # full driver: gen.py + run-lever.sh + run-ctl.sh (batch fleet)
                                                         # exits non-zero if any leg still fails after its one --resume; logs are kept
 python3 -I sim/row4-calibrated-iq/gen.py cand w3r65 OUTDIR [N]          # benches + MC requests
 python3 -I sim/row4-calibrated-iq/gen.py ctl OUTDIR CANDRUNDIR [N]      # control deck list from a cand run
@@ -61,8 +61,8 @@ sim/row4-calibrated-iq/run-lever.sh RUNID VARIANT [VARIANT ...]   # submits gen.
                                                                    # (tt/ff/ss together, one --resume pass; batch fleet only)
 python3 -I sim/row4-calibrated-iq/gen.py ctl OUTDIR CANDRUNDIR [COVERED_CODES_JSON]
                                                                    # control decks for the dice not in COVERED
-klt sim request_decks_<proc>.json --backend batch --max-units-per-job 15 --max-concurrent-jobs 10 \
-  --capacity-retries 2 --wait-for-capacity 600 -o art_decks_<proc>   # per process, as run.sh
+sim/row4-calibrated-iq/run-ctl.sh OUTDIR                          # submits OUTDIR's request_decks_<proc>.json
+                                                                   # (tt/ff/ss together, sharded, one --resume pass; batch fleet only)
 sim/row4-calibrated-iq/strip-ctl-units.sh OUTDIR                   # before committing the control dir
 python3 -I sim/row4-calibrated-iq/lever_tables.py lever CANDDIR OUTDIR [CTLDIR_NEW]   # vs w2.5r75 + control
 python3 -I sim/row4-calibrated-iq/lever_tables.py cross OUTDIR SUMMARY_JSON [...]     # one table across levers

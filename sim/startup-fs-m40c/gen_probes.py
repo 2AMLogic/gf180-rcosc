@@ -17,7 +17,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS  # noqa: E402
+from harness.bench import STAT_PARAMS, fosc_meas  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
 
 SRC = REPO / "sim" / "recentre" / "p3" / "rcosc_top_p3.spice"
@@ -45,7 +45,6 @@ PROBES = {
 
 
 def meas(vdd, dut="p3", iq=("200n", "1200n")):
-    vmid = vdd / 2
     extra = []
     if dut == "schem":
         extra = [{"name": "n_" + n.replace(".", "_"),
@@ -53,10 +52,7 @@ def meas(vdd, dut="p3", iq=("200n", "1200n")):
                   "unit": "V"} for n in SCHEM_NODES]
     iqm = [] if iq is None else [
         {"name": "iq_run_ua", "spice": f".meas tran iq_run_ua AVG v(iq_ua) FROM={iq[0]} TO={iq[1]}", "unit": "uA"}]
-    return extra + [
-        {"name": "ta", "spice": f".meas tran ta WHEN v(clk)={vmid:.4f} RISE=5", "unit": "s"},
-        {"name": "tb", "spice": f".meas tran tb WHEN v(clk)={vmid:.4f} RISE=25", "unit": "s"},
-        {"name": "fosc", "spice": ".meas tran fosc PARAM='20/(tb-ta)'", "unit": "Hz"},
+    return extra + fosc_meas(vdd, ta="ta", tb="tb") + [
         {"name": "clk_max", "spice": ".meas tran clk_max MAX v(clk) FROM=200n", "unit": "V"},
         {"name": "clk_min", "spice": ".meas tran clk_min MIN v(clk) FROM=200n", "unit": "V"},
     ] + iqm

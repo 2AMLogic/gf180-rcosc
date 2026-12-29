@@ -55,7 +55,6 @@ import argparse
 import concurrent.futures
 import csv
 import json
-import re
 import subprocess
 import sys
 import time

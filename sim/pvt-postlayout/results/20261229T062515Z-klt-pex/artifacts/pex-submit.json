@@ -1,0 +1,116 @@
+{
+  "schema_version": 2,
+  "complete": false,
+  "extracted_netlist_sha256": "71ec54c8daffc1820b1654e8e585f0ad5d8238979644305b3ddfafb860889b02",
+  "testbenches": [
+    {
+      "label": "00-request_v30",
+      "request_sha256": "sha256:fa6319b96f9dfa489d1186e6c035391cb5753c9d89b1bea058f1295c3ea2813f"
+    },
+    {
+      "label": "01-request_v33",
+      "request_sha256": "sha256:dfac9c9b196060a7b16c6161755497536a2ecd2f93e00760c699bdd63bad3e0c"
+    },
+    {
+      "label": "02-request_v36",
+      "request_sha256": "sha256:e9742755cef1d51eb5c1ffa92970c725dfd502dbeb15683c077ccf4bb441e565"
+    }
+  ],
+  "legs": [
+    {
+      "testbench": "00-request_v30",
+      "side": "schematic",
+      "sharded": false,
+      "attach": "klt-sim-fe74d66ea943",
+      "unit_count": 9
+    },
+    {
+      "testbench": "00-request_v30",
+      "side": "extracted",
+      "sharded": false,
+      "attach": "klt-sim-6f79feeea10a",
+      "unit_count": 9
+    },
+    {
+      "testbench": "01-request_v33",
+      "side": "schematic",
+      "sharded": false,
+      "attach": "klt-sim-40477d59a71c",
+      "unit_count": 9
+    },
+    {
+      "testbench": "01-request_v33",
+      "side": "extracted",
+      "sharded": false,
+      "attach": "klt-sim-0d91af3a7201",
+      "unit_count": 9
+    },
+    {
+      "testbench": "02-request_v36",
+      "side": "schematic",
+      "sharded": false,
+      "attach": "klt-sim-f42877030604",
+      "unit_count": 9
+    }
+  ],
+  "request": {
+    "tie_declared_pins": false,
+    "layout": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-693/layout/cells/rcosc_top.gds",
+    "testbenches": [
+      "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-693/sim/pvt-postlayout/klt-pex/request_v30.json",
+      "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-693/sim/pvt-postlayout/klt-pex/request_v33.json",
+      "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-693/sim/pvt-postlayout/klt-pex/request_v36.json"
+    ],
+    "measure_command": null,
+    "reference_netlist": null,
+    "measure_timeout_s": null,
+    "schematic_top": null,
+    "flatten_schematic": false,
+    "device_only_leg": false,
+    "extract_only": false,
+    "deck": "gf180mcu",
+    "output": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-693/sim/pvt-postlayout/results/20261229T062515Z-klt-pex/rcosc_top.pex.spice",
+    "top": "rcosc_top",
+    "pdk": "gf180mcuC",
+    "pdk_root": null,
+    "outdir": "/home/ubuntu/GitHub/gf180-rcosc/.loom/worktrees/issue-693/sim/pvt-postlayout/results/20261229T062515Z-klt-pex/artifacts",
+    "backend": "batch",
+    "max_units_per_job": null,
+    "max_concurrent_jobs": null,
+    "hosts": null,
+    "wait_for_capacity": 600.0,
+    "resume": null,
+    "deck_options": [
+      "poly_res=1k",
+      "mim_cap=cap_mim_1f0_m4m5_noshield"
+    ],
+    "pins": "vdd,vss,clk,t0,t1,t2,t3,t4,t5,t6,t7",
+    "rename_declared_pins": false,
+    "label_layers": null,
+    "tie_nets": null,
+    "device_models": null,
+    "critical_nets": null,
+    "critical_net_patterns": null,
+    "critical_net_all": false,
+    "critical_net_excludes": null,
+    "distributed_rc": false,
+    "resistance_graph": false,
+    "resistance_network": false,
+    "resistance_graph_r_cut": null,
+    "resistance_graph_max_terminals": null,
+    "resistance_graph_max_cells": null,
+    "resistance_graph_max_nodes": null,
+    "resistance_graph_max_edges": null,
+    "parasitic_variants": null,
+    "substrate_tie_ohms": null,
+    "mom_rlc_net": null,
+    "mom_rlc_resistance_ohm": null,
+    "mom_rlc_capacitance_ff": null,
+    "mom_rlc_inductance_nh": null,
+    "engine": "klayout",
+    "deck_file": null,
+    "deck_var": null,
+    "device_params": null,
+    "runset_timeout": null
+  }
+}

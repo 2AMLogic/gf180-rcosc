@@ -31,14 +31,19 @@
 #     (design/regen-netlist.sh without --check) and committed, never silently
 #     refreshed as a side effect.
 #   - ERC envelope: the ERC_KLT build below, via a separate ephemeral uv run
-#     (see the ERC step below).
+#     (see the ERC step below);
+#   - LEF abstract: views/lef-abstract.sh check, the last step, under that
+#     view's own pin (LEF_KLT_VERSION in views/lef-abstract.sh).
 set -euo pipefail
 
 LAYOUT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$LAYOUT_DIR/.." && pwd)"
-CELLS_DIR="$LAYOUT_DIR/cells"
-LVS_REF_DIR="$LAYOUT_DIR/lvs_ref"
-REPORTS_DIR="$LAYOUT_DIR/reports"
+# The evidence records the paths passed to klt. Keep them reproducible from
+# the repository root, including when the driver is invoked from elsewhere.
+cd "$REPO_ROOT"
+CELLS_DIR=layout/cells
+LVS_REF_DIR=layout/lvs_ref
+REPORTS_DIR=layout/reports
 
 # ---------------------------------------------------------------------------
 # Preflight: toolchain pins + netlist currency. Everything in this block is
@@ -148,6 +153,29 @@ mkdir -p "$REPORTS_DIR"
 echo "== building layout/cells/*.gds from klt gen primitives =="
 "${PYTHON[@]}" "$LAYOUT_DIR/build_cells.py"
 
+# Check body-tap implant enclosure, distance to each device, and metal to supply.
+echo "== implants and body taps (check_implants.py) =="
+"${PYTHON[@]}" "$LAYOUT_DIR/check_implants.py"
+
+# Resistor body shape (issue #676): LVS cannot see a Pplus-doped body.
+echo "== checking high-sheet resistor geometry =="
+"${PYTHON[@]}" "$LAYOUT_DIR/check_hres.py"
+
+# MOSFET gate end cap, contact-to-gate and gate-pad space (issue #675): the
+# pinned curated deck has no rule for any of the three.
+echo "== layout/cells/*.gds: gate geometry (PL.4 / CO.7 / PL.5) =="
+"${PYTHON[@]}" "$LAYOUT_DIR/check_gate_geometry.py"
+
+# Manufacturing grid (issue #677): every vertex of every rebuilt cell on
+# gf180mcu's 0.005 um grid. The pinned geometry build's curated deck below
+# (KLT_VERSION_EXPECTED) has no grid rule -- which is how 4820 off-grid
+# markers once sat under a `clean` DRC report -- so the grid is guarded
+# here, before any report is written. The checker fails on the previous
+# `2452839b...` cells and passes on the snapped ones; layout/test_check_grid.py
+# pins that.
+echo "== manufacturing grid (layout/check_grid.py) =="
+"${PYTHON[@]}" -I "$LAYOUT_DIR/check_grid.py"
+
 CELLS=(rcosc_bias rcosc_trim_bank rcosc_comparator rcosc_comparator_p rcosc_top)
 
 declare -A PINS=(
@@ -174,10 +202,17 @@ declare -A DECK_OPTIONS=(
 
 # Per-cell `klt lvs` options, each disclosed in the report it produces:
 #
-#   parameter_tolerance  absorbs the sub-0.1% grid-rounding deltas the 1nm
-#                        database unit introduces on the trim bank's short
-#                        segments (every tolerated delta is listed with both
-#                        original values in the JSON -- see layout/README.md)
+#   parameter_tolerance  absorbs the grid-rounding deltas the manufacturing
+#                        grid's 5 nm snap (issue #677) introduces on the trim
+#                        bank's short segments, drawn at their r_length
+#                        snapped to the grid while the reference keeps the
+#                        schematic value: worst case R0 at +0.24 %, then R1
+#                        at -0.10 %, the rest under 0.07 % (the 1 nm
+#                        database unit alone needed 0.001). Every tolerated
+#                        delta is listed with both original values in the
+#                        JSON -- see layout/README.md, and
+#                        `build_cells.py --resistor-deltas` regenerates the
+#                        table
 #   combine_devices      folds an 8-finger nfet -- the comparator's MTAIL
 #                        and (since issue #44's re-spin) the bias core's N2,
 #                        both extracting (correctly) as 8 parallel W=2u
@@ -197,10 +232,10 @@ declare -A DECK_OPTIONS=(
 #                        side flat, so the reference is flattened to meet it.
 declare -A LVS_OPTIONS=(
   [rcosc_bias]='{"combine_devices": ["nfet"]}'
-  [rcosc_trim_bank]='{"parameter_tolerance": 0.001}'
+  [rcosc_trim_bank]='{"parameter_tolerance": 0.003}'
   [rcosc_comparator]='{"combine_devices": ["nfet"]}'
   [rcosc_comparator_p]='{"combine_devices": ["pfet"]}'
-  [rcosc_top]='{"combine_devices": ["nfet", "pfet"], "flatten_reference": true, "parameter_tolerance": 0.001}'
+  [rcosc_top]='{"combine_devices": ["nfet", "pfet"], "flatten_reference": true, "parameter_tolerance": 0.003}'
 )
 
 for cell in "${CELLS[@]}"; do
@@ -326,5 +361,15 @@ print('rcosc_top ERC: vdd and vss each resolve to exactly one island '
       f'{floating} floating-gate finding(s) = the disclosed Contact-omission '
       'artifact (klayout-tools#2183), graded as absent by item 11')
 "
+
+# LEF abstract (issue #656): views/rcosc_top.lef is generated from the
+# committed rcosc_top.gds through views/rcosc_top.socket.json, so it goes
+# stale exactly when the GDS moves. views/lef-abstract.sh check regenerates
+# it, compares it byte for byte with the committed view and runs the
+# PDK-free views/check_lef.py (PIN + OBS against the drawn metal, the
+# descriptor, the report's hash of the GDS and verdicts, and the facts
+# layout/README.md restates). To rewrite the view deliberately: views/lef-abstract.sh regen.
+echo "== rcosc_top: LEF abstract (views/lef-abstract.sh check) =="
+"$LAYOUT_DIR/views/lef-abstract.sh" check
 
 echo "== all checks passed =="
