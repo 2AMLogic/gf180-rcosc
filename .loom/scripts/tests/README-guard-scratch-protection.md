@@ -10,7 +10,7 @@ this repository and changes no guard behavior.
 | Case | Expected decision | Reason must name |
 |---|---|---|
 | `rm -rf "$UNKNOWN_RESULTS_ROOT/sim/iq/results"` and other recursive removals of a variable-rooted `sim/` path | `deny` (`.claude/hooks/guard-scratch-rm.sh`) | the variable-rooted `sim/` path |
-| Routine cleanup: `rm -f "$f"`, removals under `$TMPDIR` or a same-command `mktemp -d` directory | allow | — |
+| Routine cleanup: `rm -f "$f"`, removals under `$TMPDIR` or a directory the variable holds from `mktemp` when the removal runs; quoted text, comments and heredoc bodies that only mention a removal | allow | — |
 | `git stash -q` from a linked managed `issue-N` worktree (two `.loom-managed` worktrees active, real `worktree.sh` at the main checkout) | `deny` (`stash-scope:worktree-create`) | the shared `refs/stash` stack and `worktree.sh stash-push <N>` |
 | `git stash -q` with cwd = main checkout (control) | allow (create-side deny is worktree-only by design) | — |
 | `git status --short` with cwd = managed worktree (control) | allow | — |
@@ -39,8 +39,19 @@ raises only the stash rule:
 and in `deny` it blocks routine cleanup. The `rm` case is denied by the
 repo-owned `.claude/hooks/guard-scratch-rm.sh`, registered in
 `.claude/settings.json`. It reads command text and catches an accident, not an
-evasion: `find -exec rm`, `xargs rm`, `bash -c` and variable-rooted paths that
-do not name `sim/` are not denied by it.
+evasion: `find -exec rm`, `xargs rm`, `bash -c`, backticks, heredoc bodies and
+variable-rooted paths that do not name `sim/` are not denied by it.
+
+The `mktemp` exemption needs `NAME=$(mktemp ...)` as a whole command that runs
+unconditionally (or earlier in the same `&&` chain) before the `rm`, with no
+later assignment to `NAME`. In any doubt (inside a loop, `if`, group or
+subshell) the removal is denied.
+
+**The `rm` denial covers Claude Code only.** Codex and Antigravity reach the
+guard through their bridges, which call the Loom-managed dispatcher. That
+dispatcher has no seam for a narrow repo-owned rule, only the whole-rule
+`guards.modes` and `guards.engine` settings, and both also block routine
+cleanup. The stash denial does not depend on this hook.
 
 The fixture commits the repo's own config, settings and hook, so removing the
 stash entry, the hook or its registration fails the suite.

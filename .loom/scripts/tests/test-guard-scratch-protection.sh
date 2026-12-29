@@ -422,6 +422,22 @@ DENIED_COMMANDS=(
     'rm -fR ${ROOT}/sim'
     'cd /tmp && rm --recursive --force "$ROOT"/sim/iq/results'
     'for c in a b; do rm -rf "$ROOT/sim/$c"; done'
+    'x=$(rm -rf "$ROOT/sim")'
+    $'echo ok # note\nrm -rf "$ROOT/sim"'
+    $'cat <<EOF\nnotes\nEOF\nrm -rf "$ROOT/sim"'
+    # mktemp only exempts the value the variable holds when rm runs.
+    'rm -rf "$D/sim"; D=$(mktemp -d)'
+    'D=$(mktemp -d); D=$ROOT; rm -rf "$D/sim"'
+    'D=$(mktemp -d); export D="$ROOT"; rm -rf "$D/sim"'
+    'D=$(mktemp -d); read -r D; rm -rf "$D/sim"'
+    'D=$(mktemp -d) rm -rf "$D/sim"'
+    'false && D=$(mktemp -d); rm -rf "$D/sim"'
+    'true || D=$(mktemp -d); rm -rf "$D/sim"'
+    'if false; then :; D=$(mktemp -d); fi; rm -rf "$D/sim"'
+    '(D=$(mktemp -d)); rm -rf "$D/sim"'
+    $'# D=$(mktemp -d)\nrm -rf "$D/sim"'
+    'echo "D=$(mktemp -d)"; rm -rf "$D/sim"'
+    'TMPDIR=$ROOT; rm -rf "$TMPDIR/sim"'
 )
 for command in "${DENIED_COMMANDS[@]}"; do
     run_hook "$WT1" "$command"
@@ -445,6 +461,15 @@ ALLOWED_COMMANDS=(
     'for f in /tmp/a*; do rm -f "$f"; done'
     'rm -rf "$BUILD_DIR"'
     'rm -f "$ROOT/sim/iq/scratch.log"'
+    'mkdir -p out && D=$(mktemp -d) && rm -rf "$D/sim"'
+    $'D=$(mktemp -d)\ncp -r x "$D"\nrm -rf "$D/sim"'
+    # Quoted and literal text is data, not a command.
+    "printf '%s\\n' 'cleanup example; rm -rf \"\$ROOT/sim\"'"
+    'echo "cleanup example; rm -rf $ROOT/sim"'
+    'git commit -m "drop the rm -rf \"$ROOT/sim\" step"'
+    $'cat <<\'EOF\'\nrm -rf "$ROOT/sim"\nEOF'
+    'ls # rm -rf "$ROOT/sim"'
+    "rm -rf '\$ROOT/sim'"
 )
 for command in "${ALLOWED_COMMANDS[@]}"; do
     for cwd in "$MAIN" "$WT1"; do
