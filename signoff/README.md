@@ -460,6 +460,11 @@ the fleet's 224 vCPU budget; `submit-attempts.txt`, and
 2am#10366 for the holds). No leg was submitted, so no `klt pex` report exists
 and item 7 stays withdrawn.
 
+**Partly submitted campaign (2026-12-29, #693).**
+[`20261229T062515Z-klt-pex`](../sim/pvt-postlayout/results/20261229T062515Z-klt-pex/README.md)
+has legs on the fleet but no `klt pex` report yet, so item 7 stays withdrawn.
+Resume it rather than starting the fresh campaign described below.
+
 **Post-layout trim on the current extraction.** The three fleet jobs measured
 66 codes at each of 27 points. Both 48.000 MHz and the ratified 28.8–67.2 MHz
 window lie between the endpoint frequencies at every point. All 34 rising
