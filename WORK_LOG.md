@@ -9,8 +9,20 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #720**: sim(pvt-postlayout): record refused attempts at the missing item-7 PEX leg
+- **PR #721**: chore(loom): resync installed Loom to v0.20.203
+- **PR #718**: sim(pvt-postlayout): record the partly submitted item-7 PEX campaign (#693)
+- **PR #642**: feat(row4): measure the DR-0032 calibration trace on the drawn ladder
+- **PR #639**: feat(row4): draw the DR-0023 ladder at 0.70x and measure row 4 on its extraction
+- **PR #716**: chore(loom): resync installed Loom to v0.20.200
+- **Issue #633** (closed): Measure row 4 on a physically resized DR-0023 ladder
+- **Issue #640** (closed): Measure the DR-0032 calibration trace for the drawn ladder in PR #639
+
 ### 2026-12-28
 
+- **PR #714**: chore(loom): resync installed Loom to v0.20.199
 - **PR #712**: chore(loom): resync installed Loom to v0.20.196
 
 ### 2026-12-27
@@ -509,8 +521,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **Issue #216** (closed): Consolidate duplicated git-revision helpers across sim drivers (inconsistent provenance on failure)
 - **PR #214**: docs: record failed batch preflight for waveform campaign
 - **Issue #91** (closed): Characterize clk output pulse width and period jitter (unspecified quantities the discipline model assumes)
-
-### 2026-10-29
-
-- **Issue #59** (closed): README: embed the fleet burndown chart (one line)
 
