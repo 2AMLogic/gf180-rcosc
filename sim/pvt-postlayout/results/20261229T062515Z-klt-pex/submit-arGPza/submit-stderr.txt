@@ -1,0 +1,9 @@
+klt: batch job klt-sim-4cecf11c90d4 submitting to s3://<bucket>/jobs/klt-sim-4cecf11c90d4
+{
+  "schema_version": 1,
+  "error": {
+    "command": "pex",
+    "message": "testbench '02-request_v36': extracted-side submit failed: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 19 instance(s) already running + 16 instance(s) in flight from 16 reservation(s) (admitted, not yet in the inventory, 2am#9936) + 37 instance(s) held by 37 other launch(es) with unconfirmed admission, counted here (2am#10327) + 30 instance(s) held by 30 other waiting launch(es), not counted here (2am#10172) + 1 requested exceeds BATCH_MAX_CONCURRENT_INSTANCES=64 (capacity wait budget of 600s exhausted after 4 launch attempt(s))",
+    "code": "batch_concurrency_cap"
+  }
+}
