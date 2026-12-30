@@ -7,8 +7,8 @@ tail W factor (the X$39..X$46 fingers, MTAIL) and/or mirror-load L (X$65/X$66, M
 via variant.first_stage.  The generic variant.build() (bank switches x2) is NOT applied, so the
 comparison isolates the comparator-H lever named by DR-0046.  Control = the unmodified DUT.
 Calibration / Iq benches reuse gen_calib_requests.py and gen_row5_iq_schematic.py unchanged; the
-startup bench reuses sim/startup-settled/gen_requests.py's testbench and request (corners reduced
-to fs / -40 C, the historically failing corner, at 3.3 / 3.6 V).  Launches nothing.
+startup bench is sim/startup-settled's (harness.bench.startup_bench, build_startup_request), with
+corners reduced to fs / -40 C, the historically failing corner, at 3.3 / 3.6 V.  Launches nothing.
 
   gen_row8_screen.py dut OUTDIR NAME                 write OUTDIR/rcosc_top_variant.spice (NAME in VARIANTS)
   gen_row8_screen.py check CONTROL NAME:OUTDIR [...]  verify only tail/load devices moved against the control
@@ -29,8 +29,8 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 sys.path.insert(0, str(HERE))
-from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, fosc_meas, probe_taps, trim_pin_sources, vdd_tag  # noqa: E402
+from _request_builder import build_request, build_startup_request  # noqa: E402
+from harness.bench import STAT_PARAMS, fosc_meas, probe_taps, startup_bench, trim_pin_sources, vdd_tag  # noqa: E402
 import pvt_sweep  # noqa: E402  process_sections
 import variant  # noqa: E402
 import gen_calib_requests as gc  # noqa: E402
@@ -121,12 +121,6 @@ def iq_request(proc: str, code: int, vdd: float) -> dict:
     return gi.request([proc], code, vdd, netlist=f"tb_iq_{proc}_c{code:02X}_{vdd_tag(vdd)}.spice", netlist_source="extracted")
 
 
-def _startup_gen():
-    sys.path.insert(0, str(REPO / "sim" / "startup-settled"))
-    import gen_requests  # noqa: E402  sim/startup-settled bench, reused read-only
-    return gen_requests
-
-
 def write(out: Path, name: str, text: str) -> None:
     p = out / name
     p.write_text(text)
@@ -176,11 +170,14 @@ if __name__ == "__main__":
         out, name = Path(sys.argv[2]), sys.argv[3]
         code = int(sys.argv[4], 0)
         out.mkdir(parents=True, exist_ok=True)
-        g = _startup_gen()
-        write(out, g.DUT, dut_text(name))
+        dut = "rcosc_top_p3.spice"  # the settled bench's include name, not gc.DUT
+        write(out, dut, dut_text(name))
         for vdd in (3.3, 3.6):
-            r = g.request(vdd, processes=["fs"], temps=[-40.0], capacity_wait_s=600)
-            write(out, r["netlist"], g.testbench(vdd, code))
-            write(out, f"request_{g.tag(vdd)}.json", json.dumps(r, indent=2) + "\n")
+            r = build_startup_request(f"tb_{vdd_tag(vdd)}.spice", netlist_source="extracted", vdd=vdd,
+                                      processes=["fs"], temps=[-40.0], capacity_wait_s=600)
+            write(out, r["netlist"], startup_bench(vdd, code, dut=dut,
+                                                   title="rcosc_top settled-netlist startup bench",
+                                                   generator="gen_requests.py"))
+            write(out, f"request_{vdd_tag(vdd)}.json", json.dumps(r, indent=2) + "\n")
     else:
         sys.exit(__doc__)

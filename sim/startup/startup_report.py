@@ -37,7 +37,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import git_provenance  # noqa: E402  shared git HEAD/dirty helper (#216)
 import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
-RAMP_NS = 1000
+from harness.bench import STARTUP_RAMP_NS as RAMP_NS  # noqa: E402  the bench's own ramp (#715)
+
 TAIL_NS = 2000
 TAIL_TOL = 0.005
 WIN = 8  # cycles averaged per period sample (edge-time numerical noise ~0.2 ns/cycle)

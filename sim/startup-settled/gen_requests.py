@@ -22,34 +22,23 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 from _request_builder import build_startup_request  # noqa: E402
-from harness.bench import STAT_PARAMS, vdd_tag as tag  # noqa: E402
+from harness.bench import startup_bench, vdd_tag as tag  # noqa: E402
 from pvt_sweep import PROCESS_CORNERS, TEMPS_C, VDDS_V  # noqa: E402
 
 DEFAULT_CODE = 0xA9  # settled-netlist calibration code (issue #227); --code overrides
-RAMP_NS = 1000
 SRC = REPO / "sim" / "recentre" / "p3" / "rcosc_top_p3.spice"
 DUT = "rcosc_top_p3.spice"
 
 
 def testbench(vdd, code=DEFAULT_CODE):
-    r = RAMP_NS
-    lines = [
-        f"* rcosc_top settled-netlist startup bench, VDD ramp 0->{vdd:g} V in {r} ns, trim 0x{code:02X} (gen_requests.py)",
-        STAT_PARAMS,
-        f'.include "{DUT}"',
-        "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top",
-        f"VDD vdd 0 PWL(0 0 {r}n {vdd:g})",
-    ]
-    for i in range(8):
-        lines.append(f"VT{i} t{i} 0 PWL(0 0 {r}n {vdd:g})" if (code >> i) & 1 else f"VT{i} t{i} 0 DC 0")
-    lines.append(".save v(clk) v(vdd)")
-    return "\n".join(lines) + "\n"
+    return startup_bench(vdd, code, dut=DUT, title="rcosc_top settled-netlist startup bench",
+                         generator="gen_requests.py")
 
 
-def request(vdd, *, processes=PROCESS_CORNERS, temps=TEMPS_C, capacity_wait_s=1200):
+def request(vdd):
     return build_startup_request(
         f"tb_{tag(vdd)}.spice", netlist_source="extracted", vdd=vdd,
-        processes=processes, temps=temps, capacity_wait_s=capacity_wait_s)
+        processes=PROCESS_CORNERS, temps=TEMPS_C, capacity_wait_s=1200)
 
 
 def main():
