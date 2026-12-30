@@ -39,11 +39,10 @@ import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
 from _request_builder import build_request  # noqa: E402
 from harness.bench import STAT_PARAMS, vdd_tag as tag_of  # noqa: E402
 from pvt_sweep import (  # noqa: E402
-    PROCESS_CORNERS, PDK_MODELS, REF_TEMP_C, REF_VDD_V, TEMPS_C, VDDS_V, process_sections, process_library_mapping,
+    PROCESSES, PROCESS_CORNERS, PDK_MODELS, REF_TEMP_C, REF_VDD_V, TEMPS_C, VDDS_V, process_sections, process_library_mapping,
     schematic_dut_lines,
 )
 
-PROCESSES = ("tt", "ss", "ff")
 SRC = REPO / "design" / "netlist" / "pvt_tb.spice"
 MODELS = dict(PDK_MODELS)
 

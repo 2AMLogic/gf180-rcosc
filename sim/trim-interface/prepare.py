@@ -13,9 +13,9 @@ Case matrix (1296 cases):
     x 3 bank-terminal bias points (m = 0.25/0.50/0.75 VDD, p = VDD)
     x 27 PVT points (process tt/ss/ff x -40/27/85 C x VDD 3.0/3.3/3.6 V)
 One netlist + request per (VDD, pin, background, m-bias) = 144 requests, each
-carrying 9 process x temperature corners.  Process-section definitions, TEMPS_C
-and VDDS_V come from sim/pvt/pvt_sweep.py (not re-typed); model identity comes
-from sim/waveform/prepare.py.
+carrying 9 process x temperature corners.  The process order,
+process-section definitions, TEMPS_C, VDDS_V and model identity come from
+sim/pvt/pvt_sweep.py (not re-typed).
 
 Usage:
     python3 -I sim/trim-interface/prepare.py --out /tmp/trim-interface-req
@@ -33,23 +33,17 @@ REPO = HERE.parent.parent
 _SIM = Path(__file__).resolve().parent.parent
 if str(_SIM) not in sys.path:
     sys.path.insert(0, str(_SIM))
-from _module_loader import load_module  # noqa: E402
 from _request_builder import build_request  # noqa: E402
 import git_provenance  # noqa: E402  shared git HEAD/dirty helper (#216)
 import evidence_common  # noqa: E402  shared sha256/banner/new-run guard (#260)
 from harness.bench import STAT_PARAMS, vdd_tag as tag_of  # noqa: E402
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
 from pvt_sweep import (  # noqa: E402
-    PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections, process_library_mapping)
+    PDK_MODELS, PROCESSES, PROCESS_CORNERS, TEMPS_C, VDDS_V, process_sections,
+    process_library_mapping)
 
 
-def _load_waveform_prepare():
-    return load_module('wf_prepare_for_ti', REPO / "sim" / "waveform" / "prepare.py", reuse=False)
-
-
-wf = _load_waveform_prepare()
-PROCESSES = wf.PROCESSES
-MODELS = wf.MODELS
+MODELS = dict(PDK_MODELS)
 SRC = REPO / "design" / "netlist" / "pvt_tb.spice"
 SUBCKT = "rcosc_trim_bank"
 BANK_PINS = ["p", "m", "vss"] + [f"t{i}" for i in range(8)] + ["vdd"]
