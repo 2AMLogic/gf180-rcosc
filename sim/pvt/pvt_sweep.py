@@ -172,6 +172,11 @@ def process_library_mapping(name: str) -> dict:
     return {"fets": fets, "res": res, "mimcap": mimcap, "extra": EXTRA_SECTION}
 
 
+# Ordered process subset the representative 27-point request generators sweep
+# (waveform and trim-interface); the order fixes their case and request order.
+PROCESSES = ("tt", "ss", "ff")
+
+
 def schematic_dut_lines(src: Path = NETLIST) -> list[str]:
     """Fresh ``list[str]`` of the schematic ``rcosc_top`` DUT xschem embeds in
     ``design/netlist/pvt_tb.spice`` (#529).
