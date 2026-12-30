@@ -6,7 +6,9 @@ the flat-extracted-DUT 1 mOhm probe-tap insertion (``probe_taps``) shared across
 ``sim/`` request generators, plus the total supply-current integrator bench text
 (``INTEG_LINES``) and its ``q_a`` / ``q_b`` / ``iq_run`` measurement entries
 (``iq_run_measurements``, issue #573), plus the rising-edge / frequency
-measurement triple (``fosc_meas``, issues #578, #698).  Stdlib only; launches nothing.
+measurement triple (``fosc_meas``, issues #578, #698), and the startup ramp
+deck (``startup_bench``) with its duration ``STARTUP_RAMP_NS`` (issue #715).
+Stdlib only; launches nothing.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 TRIM_BITS = 8
+STARTUP_RAMP_NS = 1000  # 0 -> VDD supply ramp of the startup bench, also reported by its reporters
 STAT_PARAMS = ".param sw_stat_global=0 sw_stat_mismatch=0 mc_skew=3 res_mc_skew=3 cap_mc_skew=3 fnoicor=0"
 # Both post-layout PVT benches connect the DUT's VSS port to node 0.
 PVT_SUBSTRATE_MODEL = "ideal-vsubs-to-vss"
@@ -43,6 +46,26 @@ def trim_pin_sources(code: int, vdd: float) -> list[str]:
     ):
         raise ValueError(f"8-bit trim code out of range: {code!r}")
     return [f"VT{i} t{i} 0 DC {vdd * ((code >> i) & 1):g}" for i in range(TRIM_BITS)]
+
+
+def startup_bench(vdd: float, code: int, *, dut: str, title: str, generator: str) -> str:
+    """Startup deck: VDD and the set trim pins ramp 0 -> ``vdd`` in ``STARTUP_RAMP_NS``.
+
+    Clear trim pins are held at DC 0.  ``dut`` is the included netlist's name;
+    ``title`` and ``generator`` are the caller's parts of the header comment.
+    """
+    r = STARTUP_RAMP_NS
+    ramp = f"PWL(0 0 {r}n {vdd:g})"
+    lines = [
+        f"* {title}, VDD ramp 0->{vdd:g} V in {r} ns, trim 0x{code:02X} ({generator})",
+        STAT_PARAMS,
+        f'.include "{dut}"',
+        "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top",
+        f"VDD vdd 0 {ramp}",
+        *(f"VT{i} t{i} 0 {ramp if (code >> i) & 1 else 'DC 0'}" for i in range(TRIM_BITS)),
+        ".save v(clk) v(vdd)",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def probe_taps(text: str, probes: Iterable[tuple[str, str]], note: str) -> str:
