@@ -344,16 +344,12 @@ supply_rules = ('erc.unconnected_net', 'erc.supply_short',
                 'erc.multiply_driven_net', 'erc.missing_tie')
 bad = [f for f in d['erc_findings'] if f['rule'] in supply_rules]
 assert not bad, 'rcosc_top ERC supply findings: ' + json.dumps(bad)
-# klt erc 0.4.0 emits no provenance block, so the content-hash pin can only
-# be checked when present -- noted loudly rather than skipped silently.
 prov = d.get('provenance')
 if prov is None:
-    print('note: klt erc 0.4.0 writes no provenance block -- ERC report '
-          'content-hash pin unavailable (pre-existing; see issue #57 PR)')
-else:
-    h = hashlib.sha256(open('$CELLS_DIR/rcosc_top.gds', 'rb').read()).hexdigest()
-    assert prov['input']['content_hash'] == 'sha256:' + h, \
-        'rcosc_top ERC report does not pin the GDS it was run against'
+    raise SystemExit('rcosc_top ERC report is missing provenance')
+h = hashlib.sha256(open('$CELLS_DIR/rcosc_top.gds', 'rb').read()).hexdigest()
+if prov['input']['content_hash'] != 'sha256:' + h:
+    raise SystemExit('rcosc_top ERC report does not pin the GDS it was run against')
 floating = sum(1 for f in d['erc_findings'] if f['rule'] == 'erc.floating_gate')
 print('rcosc_top ERC: vdd and vss each resolve to exactly one island '
       '(zero unconnected_net/supply_short), and every merged n-well '
