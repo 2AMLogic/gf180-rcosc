@@ -9,6 +9,15 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #725**: Require ERC provenance during layout regeneration
+- **PR #723**: Share the startup ramp deck and remove the row 8 generator import
+- **PR #724**: refactor(sim): drop waveform generator import from trim-interface
+- **Issue #696** (closed): Remove the provenance-free ERC fallback from layout regeneration
+- **Issue #715** (closed): Share the startup ramp deck and remove the row 8 generator import
+- **Issue #719** (closed): Remove the waveform generator import from trim-interface
+
 ### 2026-12-29
 
 - **PR #720**: sim(pvt-postlayout): record refused attempts at the missing item-7 PEX leg
