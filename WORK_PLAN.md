@@ -3,7 +3,7 @@
 Loom Guide generates this backlog snapshot from GitHub labels. The [project roadmap](docs/ROADMAP.md) describes the engineering priorities.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-29T22:27:58Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T00:16:21Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -49,7 +49,7 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#717**: fix(guard): deny the two #150 scratch-work rules and update the suite for the Rust guard *(held)*
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -71,9 +71,6 @@ Issues carrying `loom:curated`.
 
 - **#634**: Refresh T1 item 5 corner evidence on the settled row 4 netlist *(architect)* *(held)*
 - **#635**: Re-measure the 63-point startup time on the final trim bank *(architect)* *(held)*
-- **#696**: Remove the provenance-free ERC fallback from layout regeneration *(hermit)* *(held)*
-- **#715**: Share the startup ramp deck and remove the row 8 generator import *(hermit)*
-- **#719**: Remove the waveform generator import from trim-interface *(hermit)*
 
 ## Epics
 
@@ -89,9 +86,9 @@ Issues carrying `loom:curated`.
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 1 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 5 |
-| Architect / Hermit proposals | 5 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
