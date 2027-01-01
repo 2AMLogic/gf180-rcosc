@@ -78,6 +78,11 @@ name: Offline suites
 #     the scratch-tree netlist edits, grid-snapped lengths and archived build
 #     checks, plus the DR-0032 trace and row 4 signed errors replayed from
 #     the committed reports (no klt, klayout or solver).
+#   - row4-w25r20-offline: the landed w2.5r20 bank's as-drawn model replays the
+#     committed P3 recipe and keeps the extracted ladder lengths; its dense
+#     256-code trim requests are sim/trim-dense's bench with the code on the
+#     klt sim parameter axis; its sharded batch driver and table writers refuse
+#     every report gap (issue #614).
 # PDK-free, simulator-free,
 # cloud-free: python3 + pytest only (plus the `klayout` wheel in that one
 # job). Fixtures are synthetic (built in memory /
@@ -157,6 +162,8 @@ jobs:
             tests: sim/recentre/test_pexlib.py
           - name: row4-w25r75-dut-offline
             tests: sim/row4-w25r75/test_compare_dut.py sim/row4-w25r75/test_set_request.py sim/row4-hres/test_prepare_dut.py
+          - name: row4-w25r20-offline
+            tests: sim/row4-w25r20/test_gen_asdrawn.py sim/row4-w25r20/test_dense.py sim/row4-w25r20/test_population.py
           - name: row4-stage-tables-offline
             tests: sim/row4-layout-gap/test_stage_tables.py sim/row4-hres/test_calib_sweep.py
           - name: supply-em-offline

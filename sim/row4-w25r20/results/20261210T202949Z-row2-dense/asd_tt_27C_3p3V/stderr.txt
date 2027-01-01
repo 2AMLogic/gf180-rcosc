@@ -1,0 +1,47 @@
+klt sim: notice: splitting 256 units into 5 batch jobs of at most 52 units each (request.batch.job_ceiling_check / max_units_per_job)
+klt: batch job klt-sim-336a916eafb7 submitting to s3://<bucket>/jobs/klt-sim-336a916eafb7
+klt: batch job klt-sim-5d10bcef35b1 submitting to s3://<bucket>/jobs/klt-sim-5d10bcef35b1
+klt: batch job klt-sim-2dc06b86f544 submitting to s3://<bucket>/jobs/klt-sim-2dc06b86f544
+klt: batch job klt-sim-53394fb5d2c1 submitting to s3://<bucket>/jobs/klt-sim-53394fb5d2c1
+klt: batch job klt-sim-55a2ca198106 submitting to s3://<bucket>/jobs/klt-sim-55a2ca198106
+klt sim: batch job klt-sim-53394fb5d2c1: submitted
+klt sim: shards 0/5 launched, 1 launching, 4 pending, 0 collected; launch rate unknown, ETA unknown
+klt sim: batch job klt-sim-5d10bcef35b1: submitted
+klt sim: batch job klt-sim-336a916eafb7: submitted
+klt sim: batch job klt-sim-55a2ca198106: submitted
+klt sim: batch job klt-sim-2dc06b86f544: submitted
+klt sim: waiting for capacity: 5 of 5 shards pending, 1 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: waiting for capacity: 5 of 5 shards pending, 2 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: waiting for capacity: 5 of 5 shards pending, 3 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: waiting for capacity: 5 of 5 shards pending, 4 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: waiting for capacity: 5 of 5 shards pending, 5 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: batch job klt-sim-336a916eafb7 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-336a916eafb7`
+klt sim: batch job klt-sim-336a916eafb7 state=no status.json yet elapsed=1s
+klt sim: batch job klt-sim-336a916eafb7: running
+klt sim: batch job klt-sim-336a916eafb7 state=running elapsed=32s
+klt sim: waiting for capacity: 5 of 5 shards pending, 4 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: batch job klt-sim-336a916eafb7: done
+klt sim: batch job klt-sim-55a2ca198106 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-55a2ca198106`
+klt sim: batch job klt-sim-2dc06b86f544 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-2dc06b86f544`
+klt sim: batch job klt-sim-5d10bcef35b1 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-5d10bcef35b1`
+klt sim: batch job klt-sim-55a2ca198106 state=no status.json yet elapsed=1s
+klt sim: batch job klt-sim-2dc06b86f544 state=no status.json yet elapsed=1s
+klt sim: batch job klt-sim-5d10bcef35b1 state=no status.json yet elapsed=1s
+klt sim: batch job klt-sim-55a2ca198106: running
+klt sim: batch job klt-sim-55a2ca198106 state=running elapsed=32s
+klt sim: batch job klt-sim-2dc06b86f544: running
+klt sim: batch job klt-sim-2dc06b86f544 state=running elapsed=32s
+klt sim: batch job klt-sim-5d10bcef35b1: running
+klt sim: batch job klt-sim-5d10bcef35b1 state=running elapsed=32s
+klt sim: shards 4/5 launched, 1 launching, 0 pending, 1 collected; launch rate 1.5/min, ETA 1m
+klt sim: waiting for capacity: 4 of 5 shards pending, 1 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: batch job klt-sim-55a2ca198106: done
+klt sim: batch job klt-sim-2dc06b86f544: done
+klt sim: batch job klt-sim-5d10bcef35b1: done
+klt sim: shards 5/5 launched, 0 launching, 0 pending, 4 collected; launch rate 0.9/min, ETA 0m
+klt sim: batch job klt-sim-53394fb5d2c1 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-53394fb5d2c1`
+klt sim: batch job klt-sim-53394fb5d2c1 state=no status.json yet elapsed=1s
+klt sim: batch job klt-sim-53394fb5d2c1: running
+klt sim: batch job klt-sim-53394fb5d2c1 state=running elapsed=32s
+klt sim: batch job klt-sim-53394fb5d2c1: done
+klt: warning: 2 installs provide PDK variant 'gf180mcuC'; read ~/.ciel (search root: ~/.ciel), skipped ~/.volare (search root: ~/.volare). Resolution is first-match-wins, so a pinned open_pdks build may not be the one this client read -- set $PDK_ROOT to choose which install this client resolves (the only client-side pin backend 'batch' accepts); the runner reads its own install, selected by models.pdk.
