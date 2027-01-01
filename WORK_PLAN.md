@@ -3,7 +3,7 @@
 Loom Guide generates this backlog snapshot from GitHub labels. The [project roadmap](docs/ROADMAP.md) describes the engineering priorities.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T00:16:21Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T03:05:02Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -14,7 +14,7 @@ _None._
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-_None._
+- **#614**: Row 4: land the w2.5r20 trim bank (DR-0055) in schematic, netlist, layout and extraction
 
 ## Important
 
@@ -22,8 +22,8 @@ _None._
 
 - **#202**: T1 item 6 (Monte Carlo): klt yield campaigns for DR-0019 statistical rows 2, 4 and 5 *(held)*
 - **#317**: Rows 4/5: trim-bank switch supply dependence (ss) and comparator-H hot/low-V delay collapse (ff) *(held)*
-- **#614**: Row 4: land the w2.5r20 trim bank (DR-0055) in schematic, netlist, layout and extraction
 - **#634**: Refresh T1 item 5 corner evidence on the settled row 4 netlist *(held)*
+- **#635**: Re-measure the 63-point startup time on the final trim bank *(held)*
 - **#675**: layout: MOSFET gate end cap, contact-to-gate space and gate-pad space violate PDK rules *(held)*
 - **#693**: Rerun post-layout PVT/trim on the on-grid layout and re-cite signoff item 7 *(held)*
 
@@ -71,6 +71,7 @@ Issues carrying `loom:curated`.
 
 - **#634**: Refresh T1 item 5 corner evidence on the settled row 4 netlist *(architect)* *(held)*
 - **#635**: Re-measure the 63-point startup time on the final trim bank *(architect)* *(held)*
+- **#727**: Share the parameterized trim sweep deck between post-layout and as-drawn calibration *(hermit)*
 
 ## Epics
 
@@ -81,7 +82,7 @@ Issues carrying `loom:curated`.
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 0 |
-| Very important | 0 |
+| Very important | 1 |
 | Important | 6 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
@@ -89,6 +90,6 @@ Issues carrying `loom:curated`.
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 5 |
-| Architect / Hermit proposals | 2 |
+| Architect / Hermit proposals | 3 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
