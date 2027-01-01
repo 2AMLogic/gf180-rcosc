@@ -32,7 +32,8 @@ def _load(name, filename):
 
 gen = _load("klt_trim_gen_requests", "gen_requests.py")
 an = _load("klt_trim_analyze", "analyze.py")
-from harness.bench import trim_pin_sources  # noqa: E402
+from harness.bench import (  # noqa: E402
+    PVT_SUBSTRATE_RETURN, bit_decode_params, trim_pin_param_sources, trim_pin_sources)
 
 EXTRACTION = (HERE / gen.EXTRACTION).resolve()
 EXTRACTION_SHA = hashlib.sha256(EXTRACTION.read_bytes()).hexdigest()
@@ -61,12 +62,12 @@ def test_code_set_is_every_fourth_plus_endpoints_and_the_pex_code():
 def test_bit_decode_matches_the_static_trim_sources(code):
     """The param-driven VT cards evaluate to the static VT cards klt-pex holds."""
     params = {}
-    for card in gen.bit_decode_params():
+    for card in bit_decode_params():
         name, expr = card.removeprefix(".param ").split("=")
         params[name] = eval(expr, {"floor": math.floor, "code": code, **params})  # noqa: S307 - fixture expression
     assert params == {f"b{i}": (code >> i) & 1 for i in range(8)}
     vdd = 3.3
-    driven = [eval(card.split(" DC ")[1].strip("{}"), {**params, str(vdd): vdd}) for card in gen.trim_pin_param_sources(vdd)]
+    driven = [eval(card.split(" DC ")[1].strip("{}"), {**params, str(vdd): vdd}) for card in trim_pin_param_sources(vdd)]
     static = [float(card.split(" DC ")[1]) for card in trim_pin_sources(code, vdd)]
     assert driven == static
 
@@ -85,6 +86,14 @@ def test_requests_are_extracted_param_sweeps_of_the_whole_subset():
         assert bench.count(f"VDD vdd 0 DC {vdd:g}") == 1
         assert gen.EXTRACTION in bench and ".param code=0" in bench
         assert "Vsubstrate_return vsubs 0 0" in bench
+
+
+def test_each_bench_supplies_the_only_substrate_return():
+    """The raw extraction has no return of its own, so each setup gets exactly one, from the bench."""
+    assert "Vsubstrate_return" not in EXTRACTION.read_text()
+    for _, vdd in VDDS:
+        deck = gen.bench(vdd)
+        assert deck.count(PVT_SUBSTRATE_RETURN) == 1 and deck.count("Vsubstrate_return") == 1
 
 
 # ------------------------------------------------------------------ analyzer

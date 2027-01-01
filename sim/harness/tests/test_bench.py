@@ -1,4 +1,4 @@
-"""Offline tests and defined-once guards for sim/harness/bench.py (issues #531, #573, #578, #698).
+"""Offline tests and defined-once guards for sim/harness/bench.py (issues #531, #573, #578, #698, #727).
 
 ``STAT_PARAMS``, ``trim_pin_sources(code, vdd)`` and ``probe_taps(text, probes,
 note)`` consolidate the verbatim SPICE bench header, 8-bit DC trim-pin driver
@@ -7,6 +7,8 @@ generators.  ``INTEG_LINES`` and ``iq_run_measurements(vdd)`` consolidate the
 DR-0009 running-Iq supply-current integrator bench and its ``q_a`` / ``q_b`` /
 ``iq_run`` entries.  ``fosc_meas(vdd)`` consolidates the rising-edge / frequency
 measurement triple, under the caller's timestamp names and cycle window.
+``trim_sweep_bench`` consolidates the ``.param code`` trim-sweep deck, its bit
+decode (``bit_decode_params``) and ``VT<i>`` cards (``trim_pin_param_sources``).
 Simulator- and PDK-free.
 """
 
@@ -40,6 +42,9 @@ INLINE_INTEGRATOR = re.compile(r"Bint 0 qint I=-i\(VDD\)")
 INLINE_IQ_RUN_ENTRIES = re.compile(r"q_a FIND v\(qint\)|iq_run PARAM='\(q_b-q_a\)")
 INLINE_FOSC = re.compile(r"fosc PARAM='(?:\d+|\{[^}]*\})/\(\w+-\w+\)'")
 INLINE_VDD_TAG = re.compile(r"int\(round\(vdd\s*\*\s*10\)\)")
+INLINE_BIT_DECODE = re.compile(r"floor\(code/")
+INLINE_TRIM_PARAM_LOOP = re.compile(r"VT\{i\} t\{i\} 0 DC \{\{\{")
+INLINE_TRIM_SWEEP_DECK = re.compile(r"\.param code=0")
 
 FAKE_EXTRACTED_DUT = """\
 * flat extracted DUT fixture
@@ -114,6 +119,55 @@ def test_trim_pin_sources_returns_fresh_list_and_validates_code():
     for bad in (-1, 256, 0x100, True, False, "0xA4"):
         with pytest.raises(ValueError, match="trim code"):
             bench.trim_pin_sources(bad, 3.3)  # type: ignore[arg-type]
+
+
+def test_bit_decode_params_exact_cards_and_fresh_list():
+    cards = bench.bit_decode_params()
+    assert cards == [
+        ".param b0=code-2*floor(code/2)",
+        ".param b1=floor(code/2)-2*floor(code/4)",
+        ".param b2=floor(code/4)-2*floor(code/8)",
+        ".param b3=floor(code/8)-2*floor(code/16)",
+        ".param b4=floor(code/16)-2*floor(code/32)",
+        ".param b5=floor(code/32)-2*floor(code/64)",
+        ".param b6=floor(code/64)-2*floor(code/128)",
+        ".param b7=floor(code/128)-2*floor(code/256)",
+    ]
+    cards.append("mutated")
+    assert len(bench.bit_decode_params()) == 8
+
+
+def test_trim_pin_param_sources_read_the_decoded_bits():
+    assert bench.trim_pin_param_sources(3.3) == [f"VT{i} t{i} 0 DC {{3.3*b{i}}}" for i in range(8)]
+    assert bench.trim_pin_param_sources(3.0)[7] == "VT7 t7 0 DC {3*b7}"
+    a = bench.trim_pin_param_sources(3.6)
+    a.append("mutated")
+    assert len(bench.trim_pin_param_sources(3.6)) == 8
+
+
+def test_trim_sweep_bench_emits_the_substrate_return_only_when_asked():
+    bare = bench.trim_sweep_bench(3.3, dut="dut.spice", header="* sweep header", substrate_return=False)
+    assert bare == "\n".join([
+        "* sweep header",
+        bench.STAT_PARAMS,
+        ".param code=0",
+        *bench.bit_decode_params(),
+        '.include "dut.spice"',
+        "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top",
+        "VDD vdd 0 DC 3.3",
+        *bench.trim_pin_param_sources(3.3),
+    ]) + "\n"
+    assert "vsubs" not in bare
+    tied = bench.trim_sweep_bench(3.3, dut="dut.spice", header="* sweep header", substrate_return=True)
+    assert tied.count(bench.PVT_SUBSTRATE_RETURN) == 1 and tied.count("Vsubstrate_return") == 1
+    # the return sits between the DUT instance and the supply; no other card moves
+    assert tied.replace(bench.PVT_SUBSTRATE_RETURN + "\n", "") == bare
+    assert tied.index("XXDUT ") < tied.index(bench.PVT_SUBSTRATE_RETURN) < tied.index("VDD vdd 0 DC")
+
+
+def test_trim_sweep_bench_has_no_default_substrate_choice():
+    with pytest.raises(TypeError, match="substrate_return"):
+        bench.trim_sweep_bench(3.3, dut="dut.spice", header="* sweep header")  # type: ignore[call-arg]
 
 
 def test_probe_taps_appends_pins_and_inserts_resistors_before_ends():
@@ -234,6 +288,9 @@ def test_bench_boilerplate_and_probe_taps_are_defined_once():
         ("iq_run_measurements", INLINE_IQ_RUN_ENTRIES),
         ("fosc_meas", INLINE_FOSC),
         ("vdd_tag", INLINE_VDD_TAG),
+        ("bit_decode_params", INLINE_BIT_DECODE),
+        ("trim_pin_param_sources", INLINE_TRIM_PARAM_LOOP),
+        ("trim_sweep_bench", INLINE_TRIM_SWEEP_DECK),
     )
     offenders = []
     for p in _sim_sources():

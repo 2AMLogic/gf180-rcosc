@@ -5,9 +5,10 @@
 so a scan needs one fleet job per code. On 2026-12-27 the Spot fleet took longer than the client's launch grace to
 start them (19 of 20 `not_launched`), so this writes the same measurement -- `fosc` over clk edges 5 and 25 at VDD/2,
 27 C / 3.3 V, `tran 200p 1200n` -- as ONE `corners.params` sweep of the top-level `.param code`, the bench
-sim/pvt-postlayout/klt-trim/gen_requests.py (#693) ran on the same extraction. The static form measured
-48.6766 MHz at `ff` / 0xAC on this deck and the sweep form 48.6766 MHz on the same raw SPICE (#693), so the two
-benches read alike; `--codes` accepts any list to extend a scan in a fresh directory.
+sim/pvt-postlayout/klt-trim/gen_requests.py (#693) ran on the same extraction; both render the deck with
+sim/harness/bench.py `trim_sweep_bench`. The static form measured 48.6766 MHz at `ff` / 0xAC on this deck and the
+sweep form 48.6766 MHz on the same raw SPICE (#693), so the two benches read alike; `--codes` accepts any list to
+extend a scan in a fresh directory.
 
 The as-drawn deck (`prepare_dut.py`) already carries the ideal-vsubs-to-vss return and the schematic pin order, so
 the bench adds neither a second substrate return nor a header rewrite. Launches nothing; submit with
@@ -24,14 +25,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "pvt"))
-from _module_loader import load_module  # noqa: E402
 from _request_builder import build_request  # noqa: E402
-from harness.bench import STAT_PARAMS, fosc_meas  # noqa: E402
+from harness.bench import fosc_meas, trim_sweep_bench  # noqa: E402
 from pvt_sweep import process_sections  # noqa: E402
-
-#: the `.param code` bit decode and `VT<i>` cards of the #693 sweep, imported rather than retyped
-klt_trim = load_module("klt_trim_gen", REPO / "sim" / "pvt-postlayout" / "klt-trim" / "gen_requests.py", reuse=False)
-bit_decode_params, trim_pin_param_sources = klt_trim.bit_decode_params, klt_trim.trim_pin_param_sources
 
 #: The 20 codes of the first static scan (sim/row4-hres/results/20261227T171655Z-as-drawn/calib): the two `ff`
 #: branches the 0xBC -> 0xC0 carry leaves (0xA9-0xAD, 0xBF-0xC2) and one window each for `tt` (0xD2-0xD6) and
@@ -43,16 +39,10 @@ DIES = ("tt", "ff", "ss")
 
 
 def bench(dut_name: str, vdd: float = VDD) -> str:
-    return "\n".join([
-        f"* rcosc_top as-drawn calibration sweep, VDD={vdd:g} V, trim code = .param code (gen_calib_sweep.py, issue #676)",
-        STAT_PARAMS,
-        ".param code=0",
-        *bit_decode_params(),
-        f'.include "{dut_name}"',
-        "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top",
-        f"VDD vdd 0 DC {vdd:g}",
-        *trim_pin_param_sources(vdd),
-    ]) + "\n"
+    """The sweep deck on the prepared as-drawn DUT, which already carries the substrate return."""
+    return trim_sweep_bench(
+        vdd, dut=dut_name, substrate_return=False,
+        header=f"* rcosc_top as-drawn calibration sweep, VDD={vdd:g} V, trim code = .param code (gen_calib_sweep.py, issue #676)")
 
 
 def request(tb: str, codes: list[int], vdd: float = VDD) -> dict:

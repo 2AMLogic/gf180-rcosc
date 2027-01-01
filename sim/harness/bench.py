@@ -6,8 +6,11 @@ the flat-extracted-DUT 1 mOhm probe-tap insertion (``probe_taps``) shared across
 ``sim/`` request generators, plus the total supply-current integrator bench text
 (``INTEG_LINES``) and its ``q_a`` / ``q_b`` / ``iq_run`` measurement entries
 (``iq_run_measurements``, issue #573), plus the rising-edge / frequency
-measurement triple (``fosc_meas``, issues #578, #698), and the startup ramp
-deck (``startup_bench``) with its duration ``STARTUP_RAMP_NS`` (issue #715).
+measurement triple (``fosc_meas``, issues #578, #698), the startup ramp
+deck (``startup_bench``) with its duration ``STARTUP_RAMP_NS`` (issue #715),
+and the trim-code sweep deck (``trim_sweep_bench``) with its ``.param code``
+bit decode (``bit_decode_params``) and the ``VT<i>`` cards the decoded bits
+drive (``trim_pin_param_sources``, issue #727).
 Stdlib only; launches nothing.
 """
 
@@ -46,6 +49,40 @@ def trim_pin_sources(code: int, vdd: float) -> list[str]:
     ):
         raise ValueError(f"8-bit trim code out of range: {code!r}")
     return [f"VT{i} t{i} 0 DC {vdd * ((code >> i) & 1):g}" for i in range(TRIM_BITS)]
+
+
+def bit_decode_params() -> list[str]:
+    """Fresh ``.param b0``..``b7`` cards decoding the 8 trim bits from the top-level ``.param code``."""
+    high = [f".param b{i}=floor(code/{1 << i})-2*floor(code/{1 << (i + 1)})" for i in range(1, TRIM_BITS)]
+    return [".param b0=code-2*floor(code/2)", *high]
+
+
+def trim_pin_param_sources(vdd: float) -> list[str]:
+    """Fresh ``VT0``..``VT7`` cards driving ``t0``..``t7`` from the decoded bits ``b0``..``b7`` at ``vdd`` V."""
+    return [f"VT{i} t{i} 0 DC {{{vdd:g}*b{i}}}" for i in range(TRIM_BITS)]
+
+
+def trim_sweep_bench(vdd: float, *, dut: str, header: str, substrate_return: bool) -> str:
+    """Trim-code sweep deck: the trim pins follow the top-level ``.param code`` at ``vdd`` V.
+
+    A ``corners.params`` axis on ``code`` re-drives ``t0``..``t7`` as the static
+    ``trim_pin_sources`` cards would.  ``dut`` is the ``.include`` path and
+    ``header`` the caller's complete first comment line.  ``substrate_return``
+    has no default: pass True when ``dut`` is a raw extraction, so the bench
+    emits ``PVT_SUBSTRATE_RETURN``, and False when ``dut`` already carries it.
+    """
+    lines = [
+        header,
+        STAT_PARAMS,
+        ".param code=0",
+        *bit_decode_params(),
+        f'.include "{dut}"',
+        "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top",
+        *([PVT_SUBSTRATE_RETURN] if substrate_return else []),
+        f"VDD vdd 0 DC {vdd:g}",
+        *trim_pin_param_sources(vdd),
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def startup_bench(vdd: float, code: int, *, dut: str, title: str, generator: str) -> str:
