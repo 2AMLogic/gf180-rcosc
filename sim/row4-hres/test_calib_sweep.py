@@ -54,6 +54,7 @@ def test_sweep_bench_reads_the_as_drawn_deck_once(tmp_path):
     assert '.include "rcosc_top_as_drawn.spice"' in tb
     assert "XXDUT vdd 0 clk t0 t1 t2 t3 t4 t5 t6 t7 rcosc_top" in tb
     assert "Vsubstrate_return" not in tb and ".global vsubs" not in tb   # the deck already ties the substrate
+    assert DECK.read_text().count("Vsubstrate_return vsubs 0 0") == 1    # ... exactly once
     assert [l for l in tb.splitlines() if l.startswith("VT")] == [f"VT{i} t{i} 0 DC {{3.3*b{i}}}" for i in range(8)]
     assert ".param b7=floor(code/128)-2*floor(code/256)" in tb
     req = json.loads((out / "request_calib.json").read_text())
@@ -63,12 +64,36 @@ def test_sweep_bench_reads_the_as_drawn_deck_once(tmp_path):
     assert len(req["corners"]["params"]["code"]) == 20
     assert req["measurements"][2]["spice"] == ".meas tran fosc PARAM='20/(tb-ta)'"
     assert req["options"]["timeout_s"] * 60 + 120 <= 3600
+    for name in ("tb_calib.spice", "request_calib.json"):   # the inputs the archived scan ran, byte for byte
+        assert (out / name).read_bytes() == (RUN / "calib-sweep" / name).read_bytes(), name
+
+
+def test_sweep_leaves_the_post_layout_generator_unloaded(tmp_path):
+    """The deck comes from sim/harness/bench.py (issue #727), so a scan does not execute the #693 CLI module."""
+    code = (
+        "import runpy, sys\n"
+        "from pathlib import Path\n"
+        "other, script = Path(sys.argv[1]), sys.argv[2]\n"
+        "sys.argv = sys.argv[2:]\n"
+        "runpy.run_path(script, run_name='__main__')\n"
+        "files = [getattr(m, '__file__', None) for m in list(sys.modules.values())]\n"
+        "loaded = sorted(f for f in files if f and Path(f).resolve() == other)\n"
+        "assert not loaded, loaded\n"
+    )
+    other = (REPO / "sim" / "pvt-postlayout" / "klt-trim" / "gen_requests.py").resolve()
+    assert other.is_file()
+    out = tmp_path / "sweep"
+    r = subprocess.run([sys.executable, "-I", "-c", code, str(other), str(HERE / "gen_calib_sweep.py"),
+                        "--dut", str(DECK), "--out", str(out)], capture_output=True, text=True, check=False)
+    assert r.returncode == 0, r.stderr
+    assert (out / "tb_calib.spice").is_file()
 
 
 def test_sweep_refuses_to_overwrite_and_takes_other_codes(tmp_path):
     out = tmp_path / "sweep"
     _run(Path("sim/row4-hres/gen_calib_sweep.py"), "--dut", str(DECK), "--out", str(out), "--codes", "0xD8,0xD9,0xDA")
     assert json.loads((out / "request_calib.json").read_text())["corners"]["params"]["code"] == [0xD8, 0xD9, 0xDA]
+    assert (out / "tb_calib.spice").read_bytes() == (RUN / "calib-sweep" / "tb_calib.spice").read_bytes()
     again = _run(Path("sim/row4-hres/gen_calib_sweep.py"), "--dut", str(DECK), "--out", str(out))
     assert again.returncode != 0
 
